@@ -1,0 +1,156 @@
+import { Clock, Trophy, TrendingUp } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+
+interface MatchCardProps {
+  homeTeam: string;
+  awayTeam: string;
+  homeScore?: number;
+  awayScore?: number;
+  status: "upcoming" | "live" | "finished";
+  startTime: string;
+  odds?: {
+    home: number;
+    draw: number;
+    away: number;
+  };
+  minute?: number;
+  leagueName: string;
+}
+
+const MatchCard = ({
+  homeTeam,
+  awayTeam,
+  homeScore,
+  awayScore,
+  status,
+  startTime,
+  odds,
+  minute,
+  leagueName
+}: MatchCardProps) => {
+  const getStatusBadge = () => {
+    switch (status) {
+      case "live":
+        return (
+          <Badge className="bg-warning text-warning-foreground animate-pulse-glow">
+            <div className="w-2 h-2 bg-warning-foreground rounded-full mr-1"></div>
+            LIVE {minute}'
+          </Badge>
+        );
+      case "finished":
+        return (
+          <Badge variant="secondary" className="bg-muted">
+            <Trophy className="w-3 h-3 mr-1" />
+            FT
+          </Badge>
+        );
+      default:
+        return (
+          <Badge variant="outline" className="border-primary text-primary">
+            <Clock className="w-3 h-3 mr-1" />
+            {startTime}
+          </Badge>
+        );
+    }
+  };
+
+  const canBet = status === "upcoming";
+
+  return (
+    <Card className="shadow-card hover:shadow-card-hover transition-all duration-300 animate-slide-up">
+      <CardContent className="p-4">
+        {/* League and Status */}
+        <div className="flex items-center justify-between mb-3">
+          <span className="text-xs text-muted-foreground font-medium">{leagueName}</span>
+          {getStatusBadge()}
+        </div>
+
+        {/* Teams and Score */}
+        <div className="space-y-3">
+          {/* Home Team */}
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 bg-gradient-to-br from-primary to-primary-hover rounded-full flex items-center justify-center">
+                <span className="text-xs font-bold text-primary-foreground">
+                  {homeTeam.substring(0, 2).toUpperCase()}
+                </span>
+              </div>
+              <span className="font-semibold text-sm">{homeTeam}</span>
+            </div>
+            {status !== "upcoming" && (
+              <span className="text-2xl font-bold text-primary">
+                {homeScore ?? 0}
+              </span>
+            )}
+          </div>
+
+          {/* Away Team */}
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 bg-gradient-to-br from-secondary to-accent rounded-full flex items-center justify-center">
+                <span className="text-xs font-bold text-secondary-foreground">
+                  {awayTeam.substring(0, 2).toUpperCase()}
+                </span>
+              </div>
+              <span className="font-semibold text-sm">{awayTeam}</span>
+            </div>
+            {status !== "upcoming" && (
+              <span className="text-2xl font-bold text-primary">
+                {awayScore ?? 0}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Betting Section */}
+        {canBet && odds && (
+          <div className="mt-4 pt-4 border-t border-border">
+            <div className="flex items-center gap-1 mb-2">
+              <TrendingUp className="w-3 h-3 text-muted-foreground" />
+              <span className="text-xs text-muted-foreground">Cotes</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <Button 
+                size="sm" 
+                variant="outline" 
+                className="text-xs font-semibold hover:bg-primary hover:text-primary-foreground"
+              >
+                1<br/>
+                <span className="text-xs opacity-80">{odds.home}</span>
+              </Button>
+              <Button 
+                size="sm" 
+                variant="outline"
+                className="text-xs font-semibold hover:bg-primary hover:text-primary-foreground"
+              >
+                X<br/>
+                <span className="text-xs opacity-80">{odds.draw}</span>
+              </Button>
+              <Button 
+                size="sm" 
+                variant="outline"
+                className="text-xs font-semibold hover:bg-primary hover:text-primary-foreground"
+              >
+                2<br/>
+                <span className="text-xs opacity-80">{odds.away}</span>
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Live Commentary */}
+        {status === "live" && (
+          <div className="mt-3 p-2 bg-muted rounded-lg">
+            <p className="text-xs text-muted-foreground">
+              ⚽ But de {homeTeam} à la {minute}e minute!
+            </p>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+};
+
+export default MatchCard;
