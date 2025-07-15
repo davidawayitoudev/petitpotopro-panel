@@ -2,6 +2,8 @@ import { Clock, Trophy, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { BettingModal } from "@/components/BettingModal";
+import { useState } from "react";
 
 interface MatchCardProps {
   homeTeam: string;
@@ -30,6 +32,18 @@ const MatchCard = ({
   minute,
   leagueName
 }: MatchCardProps) => {
+  const [bettingModal, setBettingModal] = useState<{
+    isOpen: boolean;
+    betType: '1' | 'X' | '2';
+  }>({ isOpen: false, betType: '1' });
+
+  const handleBetClick = (betType: '1' | 'X' | '2') => {
+    setBettingModal({ isOpen: true, betType });
+  };
+
+  const closeBettingModal = () => {
+    setBettingModal({ isOpen: false, betType: '1' });
+  };
   const getStatusBadge = () => {
     switch (status) {
       case "live":
@@ -116,6 +130,7 @@ const MatchCard = ({
                 size="sm" 
                 variant="outline" 
                 className="text-xs font-semibold hover:bg-primary hover:text-primary-foreground"
+                onClick={() => handleBetClick('1')}
               >
                 1<br/>
                 <span className="text-xs opacity-80">{odds.home}</span>
@@ -124,6 +139,7 @@ const MatchCard = ({
                 size="sm" 
                 variant="outline"
                 className="text-xs font-semibold hover:bg-primary hover:text-primary-foreground"
+                onClick={() => handleBetClick('X')}
               >
                 X<br/>
                 <span className="text-xs opacity-80">{odds.draw}</span>
@@ -132,6 +148,7 @@ const MatchCard = ({
                 size="sm" 
                 variant="outline"
                 className="text-xs font-semibold hover:bg-primary hover:text-primary-foreground"
+                onClick={() => handleBetClick('2')}
               >
                 2<br/>
                 <span className="text-xs opacity-80">{odds.away}</span>
@@ -149,6 +166,16 @@ const MatchCard = ({
           </div>
         )}
       </CardContent>
+      
+      <BettingModal
+        isOpen={bettingModal.isOpen}
+        onClose={closeBettingModal}
+        matchId={`${homeTeam}-${awayTeam}`}
+        homeTeam={homeTeam}
+        awayTeam={awayTeam}
+        betType={bettingModal.betType}
+        odds={odds ? odds[bettingModal.betType === '1' ? 'home' : bettingModal.betType === 'X' ? 'draw' : 'away'] : 1}
+      />
     </Card>
   );
 };
