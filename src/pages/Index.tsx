@@ -7,9 +7,14 @@ import { WalletDisplay } from "@/components/WalletDisplay";
 import { BettingHistory } from "@/components/BettingHistory";
 import { WalletProvider } from "@/contexts/WalletContext";
 import { Toaster } from "@/components/ui/toaster";
+import { useAuth } from "@/contexts/AuthContext";
+import { Button } from "@/components/ui/button";
+import { useNavigate } from "react-router-dom";
 
 const Index = () => {
   const [activeFilter, setActiveFilter] = useState<"all" | "live" | "upcoming" | "finished">("all");
+  const { user, signOut } = useAuth();
+  const navigate = useNavigate();
 
   // Filter matches based on active filter
   const filteredMatches = mockMatches.filter(match => {
@@ -42,9 +47,27 @@ const Index = () => {
             </div>
           </div>
 
-          {/* Wallet Display */}
+          {/* User Section */}
           <div className="px-4 mt-4">
-            <WalletDisplay />
+            {user ? (
+              <div className="flex justify-between items-center mb-4">
+                <WalletDisplay />
+                <div className="flex gap-2 items-center">
+                  <span className="text-sm text-muted-foreground">
+                    {user.email}
+                  </span>
+                  <Button variant="outline" size="sm" onClick={signOut}>
+                    Déconnexion
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="text-center mb-4">
+                <Button onClick={() => navigate('/auth')} className="w-full">
+                  Se connecter pour parier
+                </Button>
+              </div>
+            )}
           </div>
 
           {/* Match Filters */}
@@ -71,9 +94,11 @@ const Index = () => {
           </div>
 
           {/* Betting History */}
-          <div className="px-4 pb-4">
-            <BettingHistory />
-          </div>
+          {user && (
+            <div className="px-4 pb-4">
+              <BettingHistory />
+            </div>
+          )}
 
           {/* Quick Stats */}
           <div className="px-4 pb-6">

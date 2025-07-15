@@ -4,6 +4,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { BettingModal } from "@/components/BettingModal";
 import { useState } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import { useNavigate } from "react-router-dom";
 
 interface MatchCardProps {
   homeTeam: string;
@@ -36,8 +38,14 @@ const MatchCard = ({
     isOpen: boolean;
     betType: '1' | 'X' | '2';
   }>({ isOpen: false, betType: '1' });
+  const { user } = useAuth();
+  const navigate = useNavigate();
 
   const handleBetClick = (betType: '1' | 'X' | '2') => {
+    if (!user) {
+      navigate('/auth');
+      return;
+    }
     setBettingModal({ isOpen: true, betType });
   };
 
@@ -154,6 +162,17 @@ const MatchCard = ({
                 <span className="text-xs opacity-80">{odds.away}</span>
               </Button>
             </div>
+            {!user && (
+              <div className="mt-3">
+                <Button 
+                  onClick={() => navigate('/auth')}
+                  className="w-full text-sm"
+                  variant="secondary"
+                >
+                  Se connecter pour parier
+                </Button>
+              </div>
+            )}
           </div>
         )}
 
