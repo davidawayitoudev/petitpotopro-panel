@@ -1,0 +1,355 @@
+import React, { useState, useEffect } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/hooks/use-toast';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Badge } from '@/components/ui/badge';
+import { Plus, Edit } from 'lucide-react';
+
+interface AdminMatchesProps {
+  onStatsUpdate: () => void;
+}
+
+export const AdminMatches: React.FC<AdminMatchesProps> = ({ onStatsUpdate }) => {
+  const { toast } = useToast();
+  const [matches, setMatches] = useState<any[]>([]);
+  const [teams, setTeams] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [editingMatch, setEditingMatch] = useState<any>(null);
+  const [newMatch, setNewMatch] = useState({
+    home_team: '',
+    away_team: '',
+    home_team_id: '',
+    away_team_id: '',
+    start_time: '',
+    status: 'upcoming',
+    odds_home: '',
+    odds_draw: '',
+    odds_away: '',
+    home_score: 0,
+    away_score: 0
+  });
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      const [matchesResult, teamsResult] = await Promise.all([
+        supabase.from('matches').select('*, teams!matches_home_team_id_fkey(name), teams!matches_away_team_id_fkey(name)').order('start_time', { ascending: false }),
+        supabase.from('teams').select('*').order('name')
+      ]);
+
+      if (matchesResult.error) throw matchesResult.error;
+      if (teamsResult.error) throw teamsResult.error;
+
+      setMatches(matchesResult.data || []);
+      setTeams(teamsResult.data || []);
+    } catch (error) {
+      console.error('Error loading matches:', error);
+      toast({
+        title: "Erreur",
+        description: "Impossible de charger les matchs",
+        variant: "destructive"
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const createMatch = async () => {
+    try {
+      const selectedHomeTeam = teams.find(t => t.id === newMatch.home_team_id);
+      const selectedAwayTeam = teams.find(t => t.id === newMatch.away_team_id);
+
+      const matchData = {
+        home_team: selectedHomeTeam?.name || newMatch.home_team,
+        away_team: selectedAwayTeam?.name || newMatch.away_team,
+        home_team_id: newMatch.home_team_id || null,
+        away_team_id: newMatch.away_team_id || null,
+        start_time: newMatch.start_time,
+        status: newMatch.status,
+        odds_home: newMatch.odds_home ? parseFloat(newMatch.odds_home) : null,
+        odds_draw: newMatch.odds_draw ? parseFloat(newMatch.odds_draw) : null,
+        odds_away: newMatch.odds_away ? parseFloat(newMatch.odds_away) : null,
+        home_score: parseInt(newMatch.home_score.toString()) || 0,
+        away_score: parseInt(newMatch.away_score.toString()) || 0
+      };
+
+      const { error } = await supabase.from('matches').insert([matchData]);
+      if (error) throw error;
+
+      await supabase.rpc('log_admin_action', {
+        action_text: 'Créé un nouveau match',
+        details_json: matchData
+      });
+
+      toast({ title: "Succès", description: "Match créé avec succès" });
+      setNewMatch({
+        home_team: '',
+        away_team: '',
+        home_team_id: '',
+        away_team_id: '',
+        start_time: '',
+        status: 'upcoming',
+        odds_home: '',
+        odds_draw: '',
+        odds_away: '',
+        home_score: 0,
+        away_score: 0
+      });
+      await loadData();
+      onStatsUpdate();
+    } catch (error) {
+      console.error('Error creating match:', error);
+      toast({
+        title: "Erreur",
+        description: "Impossible de créer le match",
+        variant: "destructive"
+      });
+    }
+  };
+
+  const updateMatch = async (matchId: string, updates: any) => {
+    try {
+      const { error } = await supabase
+        .from('matches')
+        .update(updates)
+        .eq('id', matchId);
+      
+      if (error) throw error;
+
+      await supabase.rpc('log_admin_action', {
+        action_text: 'Mis à jour un match',
+        details_json: { match_id: matchId, updates }
+      });
+
+      toast({ title: "Succès", description: "Match mis à jour" });
+      await loadData();
+      onStatsUpdate();
+    } catch (error) {
+      console.error('Error updating match:', error);
+      toast({
+        title: "Erreur",
+        description: "Impossible de mettre à jour le match",
+        variant: "destructive"
+      });
+    }
+  };
+
+  const getStatusBadgeVariant = (status: string) => {
+    switch (status) {
+      case 'live': return 'default';
+      case 'finished': return 'secondary';
+      case 'upcoming': return 'outline';
+      default: return 'outline';
+    }
+  };
+
+  if (loading) {
+    return <div className="p-6 text-center">Chargement des matchs...</div>;
+  }
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center justify-between">
+            Gestion des Matchs
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Nouveau Match
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-2xl">
+                <DialogHeader>
+                  <DialogTitle>Créer un Nouveau Match</DialogTitle>
+                </DialogHeader>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label>Équipe Domicile</Label>
+                    <Select
+                      value={newMatch.home_team_id}
+                      onValueChange={(value) => setNewMatch(prev => ({ ...prev, home_team_id: value }))}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Choisir une équipe" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {teams.map(team => (
+                          <SelectItem key={team.id} value={team.id}>
+                            {team.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Input
+                      placeholder="Ou saisir manuellement"
+                      value={newMatch.home_team}
+                      onChange={(e) => setNewMatch(prev => ({ ...prev, home_team: e.target.value }))}
+                      className="mt-2"
+                    />
+                  </div>
+                  <div>
+                    <Label>Équipe Extérieur</Label>
+                    <Select
+                      value={newMatch.away_team_id}
+                      onValueChange={(value) => setNewMatch(prev => ({ ...prev, away_team_id: value }))}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Choisir une équipe" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {teams.map(team => (
+                          <SelectItem key={team.id} value={team.id}>
+                            {team.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Input
+                      placeholder="Ou saisir manuellement"
+                      value={newMatch.away_team}
+                      onChange={(e) => setNewMatch(prev => ({ ...prev, away_team: e.target.value }))}
+                      className="mt-2"
+                    />
+                  </div>
+                  <div>
+                    <Label>Date et Heure</Label>
+                    <Input
+                      type="datetime-local"
+                      value={newMatch.start_time}
+                      onChange={(e) => setNewMatch(prev => ({ ...prev, start_time: e.target.value }))}
+                    />
+                  </div>
+                  <div>
+                    <Label>Statut</Label>
+                    <Select
+                      value={newMatch.status}
+                      onValueChange={(value) => setNewMatch(prev => ({ ...prev, status: value }))}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="upcoming">À venir</SelectItem>
+                        <SelectItem value="live">En direct</SelectItem>
+                        <SelectItem value="finished">Terminé</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label>Cote Domicile</Label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      value={newMatch.odds_home}
+                      onChange={(e) => setNewMatch(prev => ({ ...prev, odds_home: e.target.value }))}
+                    />
+                  </div>
+                  <div>
+                    <Label>Cote Match Nul</Label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      value={newMatch.odds_draw}
+                      onChange={(e) => setNewMatch(prev => ({ ...prev, odds_draw: e.target.value }))}
+                    />
+                  </div>
+                  <div>
+                    <Label>Cote Extérieur</Label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      value={newMatch.odds_away}
+                      onChange={(e) => setNewMatch(prev => ({ ...prev, odds_away: e.target.value }))}
+                    />
+                  </div>
+                  <div>
+                    <Label>Score Domicile</Label>
+                    <Input
+                      type="number"
+                      value={newMatch.home_score}
+                      onChange={(e) => setNewMatch(prev => ({ ...prev, home_score: parseInt(e.target.value) || 0 }))}
+                    />
+                  </div>
+                  <div>
+                    <Label>Score Extérieur</Label>
+                    <Input
+                      type="number"
+                      value={newMatch.away_score}
+                      onChange={(e) => setNewMatch(prev => ({ ...prev, away_score: parseInt(e.target.value) || 0 }))}
+                    />
+                  </div>
+                </div>
+                <Button onClick={createMatch} className="w-full mt-4">
+                  Créer le Match
+                </Button>
+              </DialogContent>
+            </Dialog>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Match</TableHead>
+                <TableHead>Date</TableHead>
+                <TableHead>Statut</TableHead>
+                <TableHead>Score</TableHead>
+                <TableHead>Cotes</TableHead>
+                <TableHead>Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {matches.map((match) => (
+                <TableRow key={match.id}>
+                  <TableCell>{match.home_team} vs {match.away_team}</TableCell>
+                  <TableCell>{new Date(match.start_time).toLocaleString('fr-FR')}</TableCell>
+                  <TableCell>
+                    <Badge variant={getStatusBadgeVariant(match.status)}>
+                      {match.status === 'upcoming' ? 'À venir' : 
+                       match.status === 'live' ? 'En direct' : 'Terminé'}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>{match.home_score} - {match.away_score}</TableCell>
+                  <TableCell>
+                    {match.odds_home && `Dom: ${match.odds_home}`}
+                    {match.odds_draw && ` | Nul: ${match.odds_draw}`}
+                    {match.odds_away && ` | Ext: ${match.odds_away}`}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex space-x-2">
+                      <Select
+                        value={match.status}
+                        onValueChange={(value) => updateMatch(match.id, { status: value })}
+                      >
+                        <SelectTrigger className="w-32">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="upcoming">À venir</SelectItem>
+                          <SelectItem value="live">En direct</SelectItem>
+                          <SelectItem value="finished">Terminé</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+};

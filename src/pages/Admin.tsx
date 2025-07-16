@@ -2,108 +2,73 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Badge } from '@/components/ui/badge';
-import { Textarea } from '@/components/ui/textarea';
-import { Switch } from '@/components/ui/switch';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { useToast } from '@/hooks/use-toast';
-import { 
-  Users, 
-  Trophy, 
-  Wallet, 
-  Bell, 
-  BarChart3, 
-  LogOut, 
-  Plus, 
-  Edit, 
-  Upload,
-  Save,
-  Trash2
-} from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { LogOut, Users, Trophy, Wallet, Bell, Activity, Shield } from 'lucide-react';
+
+// Component imports for each admin section
+import { AdminMatches } from '@/components/admin/AdminMatches';
+import { AdminUsers } from '@/components/admin/AdminUsers';
+import { AdminWallets } from '@/components/admin/AdminWallets';
+import { AdminBets } from '@/components/admin/AdminBets';
+import { AdminTeams } from '@/components/admin/AdminTeams';
+import { AdminNotifications } from '@/components/admin/AdminNotifications';
+import { AdminLogs } from '@/components/admin/AdminLogs';
 
 const Admin = () => {
-  const navigate = useNavigate();
   const { user, signOut } = useAuth();
+  const navigate = useNavigate();
   const { toast } = useToast();
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
-  
-  // Data states
-  const [matches, setMatches] = useState([]);
-  const [teams, setTeams] = useState([]);
-  const [users, setUsers] = useState([]);
-  const [bets, setBets] = useState([]);
-  const [transactions, setTransactions] = useState([]);
-  const [notifications, setNotifications] = useState([]);
-  const [wallets, setWallets] = useState([]);
-  const [adminLogs, setAdminLogs] = useState([]);
-
-  // Form states
-  const [newMatch, setNewMatch] = useState({
-    home_team: '',
-    away_team: '',
-    start_time: '',
-    status: 'upcoming',
-    odds_home: '',
-    odds_draw: '',
-    odds_away: ''
-  });
-  
-  const [newTeam, setNewTeam] = useState({
-    name: '',
-    logo: null
-  });
-  
-  const [newNotification, setNewNotification] = useState({
-    message: '',
-    type: 'system',
-    match_id: null
+  const [stats, setStats] = useState({
+    totalUsers: 0,
+    totalMatches: 0,
+    totalBets: 0,
+    totalWalletBalance: 0
   });
 
-  const [walletAction, setWalletAction] = useState({
-    user_id: '',
-    amount: '',
-    type: 'topup'
-  });
-
-  // Check admin access
+  // Check if admin and hostname
   useEffect(() => {
     const checkAdminAccess = async () => {
-      // Check hostname restriction
-      const hostname = window.location.hostname;
-      if (hostname !== 'updates.petitpoto.pro' && hostname !== 'localhost') {
-        toast({
-          title: "Access Denied",
-          description: "Admin panel is only accessible from updates.petitpoto.pro",
-          variant: "destructive"
-        });
-        navigate('/');
-        return;
-      }
-
-      if (!user) {
-        navigate('/auth');
-        return;
-      }
-
       try {
-        const { data: profile } = await supabase
+        // Check hostname
+        const hostname = window.location.hostname;
+        if (hostname !== 'updates.petitpoto.pro' && hostname !== 'localhost') {
+          toast({
+            title: "Accès refusé",
+            description: "Cette page n'est accessible que depuis updates.petitpoto.pro",
+            variant: "destructive"
+          });
+          navigate('/');
+          return;
+        }
+
+        // Check if user is authenticated
+        if (!user) {
+          toast({
+            title: "Connexion requise",
+            description: "Vous devez être connecté pour accéder à cette page",
+            variant: "destructive"
+          });
+          navigate('/auth');
+          return;
+        }
+
+        // Check if user is admin
+        const { data: profile, error } = await supabase
           .from('user_profiles')
           .select('is_admin')
           .eq('user_id', user.id)
           .single();
 
-        if (!profile?.is_admin) {
+        if (error || !profile?.is_admin) {
           toast({
-            title: "Access Denied",
-            description: "You don't have admin privileges",
+            title: "Accès refusé",
+            description: "Vous n'avez pas les permissions administrateur",
             variant: "destructive"
           });
           navigate('/');
@@ -111,7 +76,7 @@ const Admin = () => {
         }
 
         setIsAdmin(true);
-        await loadAllData();
+        await loadStats();
       } catch (error) {
         console.error('Error checking admin access:', error);
         navigate('/');
@@ -121,52 +86,38 @@ const Admin = () => {
     };
 
     checkAdminAccess();
-  }, [user, navigate]);
+  }, [user, navigate, toast]);
 
-  const loadAllData = async () => {
+  const loadStats = async () => {
     try {
-      // Load all admin data
-      const [
-        matchesData,
-        teamsData,
-        usersData,
-        betsData,
-        transactionsData,
-        notificationsData,
-        walletsData,
-        logsData
-      ] = await Promise.all([
-        supabase.from('matches').select('*').order('start_time', { ascending: false }),
-        supabase.from('teams').select('*').order('name'),
-        supabase.from('user_profiles').select('*').order('created_at', { ascending: false }),
-        supabase.from('bets').select('*, matches(home_team, away_team)').order('created_at', { ascending: false }),
-        supabase.from('transactions').select('*').order('created_at', { ascending: false }),
-        supabase.from('notifications').select('*').order('created_at', { ascending: false }),
-        supabase.from('wallets').select('*'),
-        supabase.from('admin_logs').select('*').order('created_at', { ascending: false }).limit(50)
+      // Load dashboard statistics
+      const [usersResult, matchesResult, betsResult, walletsResult] = await Promise.all([
+        supabase.from('user_profiles').select('id', { count: 'exact' }),
+        supabase.from('matches').select('id', { count: 'exact' }),
+        supabase.from('bets').select('id', { count: 'exact' }),
+        supabase.from('wallets').select('balance')
       ]);
 
-      setMatches(matchesData.data || []);
-      setTeams(teamsData.data || []);
-      setUsers(usersData.data || []);
-      setBets(betsData.data || []);
-      setTransactions(transactionsData.data || []);
-      setNotifications(notificationsData.data || []);
-      setWallets(walletsData.data || []);
-      setAdminLogs(logsData.data || []);
-    } catch (error) {
-      console.error('Error loading admin data:', error);
-      toast({
-        title: "Error",
-        description: "Failed to load admin data",
-        variant: "destructive"
+      const totalWalletBalance = walletsResult.data?.reduce((sum, wallet) => sum + (wallet.balance || 0), 0) || 0;
+
+      setStats({
+        totalUsers: usersResult.count || 0,
+        totalMatches: matchesResult.count || 0,
+        totalBets: betsResult.count || 0,
+        totalWalletBalance
       });
+    } catch (error) {
+      console.error('Error loading stats:', error);
     }
   };
 
   const handleSignOut = async () => {
-    await signOut();
-    navigate('/');
+    try {
+      await signOut();
+      navigate('/');
+    } catch (error) {
+      console.error('Error signing out:', error);
+    }
   };
 
   const createMatch = async () => {

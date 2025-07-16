@@ -1,0 +1,283 @@
+import React, { useState, useEffect } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/hooks/use-toast';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { TrendingUp, Filter } from 'lucide-react';
+
+interface AdminBetsProps {
+  onStatsUpdate: () => void;
+}
+
+export const AdminBets: React.FC<AdminBetsProps> = ({ onStatsUpdate }) => {
+  const { toast } = useToast();
+  const [bets, setBets] = useState<any[]>([]);
+  const [matches, setMatches] = useState<any[]>([]);
+  const [users, setUsers] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState({
+    result: 'all',
+    match_id: 'all',
+    user_id: 'all'
+  });
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      const [betsResult, matchesResult, usersResult] = await Promise.all([
+        supabase.from('bets').select('*, matches(home_team, away_team)').order('created_at', { ascending: false }),
+        supabase.from('matches').select('id, home_team, away_team').order('start_time', { ascending: false }),
+        supabase.from('user_profiles').select('user_id, phone')
+      ]);
+
+      if (betsResult.error) throw betsResult.error;
+      if (matchesResult.error) throw matchesResult.error;
+      if (usersResult.error) throw usersResult.error;
+
+      setBets(betsResult.data || []);
+      setMatches(matchesResult.data || []);
+      setUsers(usersResult.data || []);
+    } catch (error) {
+      console.error('Error loading bets data:', error);
+      toast({
+        title: "Erreur",
+        description: "Impossible de charger les données des paris",
+        variant: "destructive"
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const updateBetResult = async (betId: string, result: string) => {
+    try {
+      const bet = bets.find(b => b.id === betId);
+      if (!bet) return;
+
+      const { error } = await supabase
+        .from('bets')
+        .update({ result })
+        .eq('id', betId);
+      
+      if (error) throw error;
+
+      // If bet won, process payout
+      if (result === 'won') {
+        const payout = bet.amount * bet.odds;
+        
+        // Get current wallet balance
+        const { data: wallet, error: walletError } = await supabase
+          .from('wallets')
+          .select('balance')
+          .eq('id', bet.user_id)
+          .single();
+
+        if (walletError) throw walletError;
+
+        // Update wallet balance
+        const { error: updateError } = await supabase
+          .from('wallets')
+          .update({ balance: wallet.balance + payout })
+          .eq('id', bet.user_id);
+
+        if (updateError) throw updateError;
+
+        // Record transaction
+        const { error: transactionError } = await supabase.from('transactions').insert([{
+          user_id: bet.user_id,
+          amount: payout,
+          type: 'bet_win',
+          match_id: bet.match_id
+        }]);
+
+        if (transactionError) throw transactionError;
+
+        toast({ 
+          title: "Succès", 
+          description: `Pari marqué comme gagné. Paiement de ${payout}€ effectué.` 
+        });
+      } else {
+        toast({ title: "Succès", description: "Résultat du pari mis à jour" });
+      }
+
+      await supabase.rpc('log_admin_action', {
+        action_text: 'Mis à jour le résultat d\'un pari',
+        details_json: { bet_id: betId, result }
+      });
+
+      await loadData();
+      onStatsUpdate();
+    } catch (error) {
+      console.error('Error updating bet result:', error);
+      toast({
+        title: "Erreur",
+        description: "Impossible de mettre à jour le résultat du pari",
+        variant: "destructive"
+      });
+    }
+  };
+
+  const getUserPhone = (userId: string) => {
+    const user = users.find(u => u.user_id === userId);
+    return user?.phone || 'N/A';
+  };
+
+  const getMatchDisplay = (matchId: string) => {
+    const match = matches.find(m => m.id === matchId);
+    return match ? `${match.home_team} vs ${match.away_team}` : 'N/A';
+  };
+
+  const getBetResultBadgeVariant = (result: string) => {
+    switch (result) {
+      case 'won': return 'default';
+      case 'lost': return 'destructive';
+      case 'pending': return 'secondary';
+      default: return 'outline';
+    }
+  };
+
+  const getBetResultText = (result: string) => {
+    switch (result) {
+      case 'won': return 'Gagné';
+      case 'lost': return 'Perdu';
+      case 'pending': return 'En attente';
+      default: return result;
+    }
+  };
+
+  const filteredBets = bets.filter(bet => {
+    if (filter.result !== 'all' && bet.result !== filter.result) return false;
+    if (filter.match_id !== 'all' && bet.match_id !== filter.match_id) return false;
+    if (filter.user_id !== 'all' && bet.user_id !== filter.user_id) return false;
+    return true;
+  });
+
+  if (loading) {
+    return <div className="p-6 text-center">Chargement des paris...</div>;
+  }
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center justify-between">
+            <div className="flex items-center space-x-2">
+              <TrendingUp className="h-5 w-5" />
+              <span>Gestion des Paris</span>
+            </div>
+            <div className="flex items-center space-x-2">
+              <Filter className="h-4 w-4" />
+              <span className="text-sm">Filtres:</span>
+              <Select
+                value={filter.result}
+                onValueChange={(value) => setFilter(prev => ({ ...prev, result: value }))}
+              >
+                <SelectTrigger className="w-32">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tous</SelectItem>
+                  <SelectItem value="pending">En attente</SelectItem>
+                  <SelectItem value="won">Gagnés</SelectItem>
+                  <SelectItem value="lost">Perdus</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Utilisateur</TableHead>
+                <TableHead>Match</TableHead>
+                <TableHead>Prédiction</TableHead>
+                <TableHead>Mise</TableHead>
+                <TableHead>Cote</TableHead>
+                <TableHead>Gain Potentiel</TableHead>
+                <TableHead>Résultat</TableHead>
+                <TableHead>Date</TableHead>
+                <TableHead>Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredBets.map((bet) => (
+                <TableRow key={bet.id}>
+                  <TableCell>
+                    <div className="flex flex-col">
+                      <span>{getUserPhone(bet.user_id)}</span>
+                      <span className="text-sm text-muted-foreground">
+                        {bet.user_id.slice(0, 8)}...
+                      </span>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <span className="text-sm">
+                      {bet.matches ? `${bet.matches.home_team} vs ${bet.matches.away_team}` : getMatchDisplay(bet.match_id)}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="outline">
+                      {bet.prediction === 'home' ? 'Domicile' : 
+                       bet.prediction === 'away' ? 'Extérieur' : 
+                       bet.prediction === 'draw' ? 'Match Nul' : bet.prediction}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>{bet.amount}€</TableCell>
+                  <TableCell>{bet.odds}</TableCell>
+                  <TableCell>
+                    <span className="font-medium text-green-600">
+                      {(bet.amount * bet.odds).toFixed(2)}€
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={getBetResultBadgeVariant(bet.result)}>
+                      {getBetResultText(bet.result)}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    {new Date(bet.created_at).toLocaleDateString('fr-FR')}
+                  </TableCell>
+                  <TableCell>
+                    {bet.result === 'pending' && (
+                      <div className="flex space-x-1">
+                        <Button
+                          size="sm"
+                          variant="default"
+                          onClick={() => updateBetResult(bet.id, 'won')}
+                        >
+                          Gagné
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          onClick={() => updateBetResult(bet.id, 'lost')}
+                        >
+                          Perdu
+                        </Button>
+                      </div>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          
+          {filteredBets.length === 0 && (
+            <div className="text-center py-8 text-muted-foreground">
+              Aucun pari trouvé avec les filtres actuels
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+};
