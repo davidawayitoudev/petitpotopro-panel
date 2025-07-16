@@ -319,7 +319,9 @@ export const AdminMatches: React.FC<AdminMatchesProps> = ({ onStatsUpdate }) => 
             <TableBody>
               {matches.map((match) => (
                 <TableRow key={match.id}>
-                  <TableCell>{match.home_team} vs {match.away_team}</TableCell>
+                  <TableCell>
+                    {match.home_team_ref?.name || match.home_team} vs {match.away_team_ref?.name || match.away_team}
+                  </TableCell>
                   <TableCell>{new Date(match.start_time).toLocaleString('fr-FR')}</TableCell>
                   <TableCell>
                     <Badge variant={getStatusBadgeVariant(match.status)}>
@@ -375,7 +377,7 @@ export const AdminMatches: React.FC<AdminMatchesProps> = ({ onStatsUpdate }) => 
           <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>
-                Événements du Match: {selectedMatchForEvents.home_team} vs {selectedMatchForEvents.away_team}
+                Événements du Match: {selectedMatchForEvents.home_team_ref?.name || selectedMatchForEvents.home_team} vs {selectedMatchForEvents.away_team_ref?.name || selectedMatchForEvents.away_team}
               </DialogTitle>
             </DialogHeader>
             <AdminMatchEvents
