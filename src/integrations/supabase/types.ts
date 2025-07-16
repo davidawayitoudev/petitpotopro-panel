@@ -14,6 +14,95 @@ export type Database = {
   }
   public: {
     Tables: {
+      bets: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          match_id: string
+          odds: number
+          prediction: string
+          result: string | null
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          id?: string
+          match_id: string
+          odds: number
+          prediction: string
+          result?: string | null
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          match_id?: string
+          odds?: number
+          prediction?: string
+          result?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bets_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "matches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      matches: {
+        Row: {
+          away_score: number | null
+          away_team: string
+          created_at: string
+          home_score: number | null
+          home_team: string
+          id: string
+          league_name: string | null
+          minute: number | null
+          odds_away: number | null
+          odds_draw: number | null
+          odds_home: number | null
+          start_time: string
+          status: string
+        }
+        Insert: {
+          away_score?: number | null
+          away_team: string
+          created_at?: string
+          home_score?: number | null
+          home_team: string
+          id?: string
+          league_name?: string | null
+          minute?: number | null
+          odds_away?: number | null
+          odds_draw?: number | null
+          odds_home?: number | null
+          start_time: string
+          status?: string
+        }
+        Update: {
+          away_score?: number | null
+          away_team?: string
+          created_at?: string
+          home_score?: number | null
+          home_team?: string
+          id?: string
+          league_name?: string | null
+          minute?: number | null
+          odds_away?: number | null
+          odds_draw?: number | null
+          odds_home?: number | null
+          start_time?: string
+          status?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           address: string
@@ -47,6 +136,59 @@ export type Database = {
           phone_number?: string
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      transactions: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          match_id: string | null
+          type: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          id?: string
+          match_id?: string | null
+          type: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          match_id?: string | null
+          type?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transactions_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "matches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wallets: {
+        Row: {
+          balance: number
+          id: string
+          updated_at: string
+        }
+        Insert: {
+          balance?: number
+          id: string
+          updated_at?: string
+        }
+        Update: {
+          balance?: number
+          id?: string
+          updated_at?: string
         }
         Relationships: []
       }
