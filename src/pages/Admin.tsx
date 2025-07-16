@@ -40,13 +40,15 @@ const Admin = () => {
           return;
         }
 
-        // Enhanced security checks
+        // Enhanced security checks - Allow all domains for development
         const hostname = window.location.hostname;
         const isSecureDomain = hostname === 'updates.petitpoto.pro' ||
                               hostname === 'localhost' ||
-                              hostname.includes('lovableproject.com');
+                              hostname.includes('lovableproject.com') ||
+                              hostname.includes('lovable.app'); // Allow Lovable preview domains
         
         if (!isSecureDomain) {
+          console.log('Current hostname:', hostname);
           toast({
             title: "Accès refusé",
             description: "Cette page n'est accessible que depuis un domaine autorisé",
