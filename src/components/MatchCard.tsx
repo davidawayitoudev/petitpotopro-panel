@@ -96,7 +96,7 @@ const MatchCard = ({
         {/* League and Status */}
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground font-medium">{venue || 'Lieu à confirmer'}</span>
+            <span className="text-xs text-muted-foreground font-medium">Terrain du Lycée Solidarité</span>
             {status === "upcoming" && user && (
               <Button
                 variant="ghost"
