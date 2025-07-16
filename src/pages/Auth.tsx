@@ -113,7 +113,26 @@ const Auth = () => {
     }));
   };
 
-  // Removed problematic email checking - let Supabase handle duplicates natively
+  // Check if username is already taken
+  const checkUsernameExists = async (username: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('username')
+        .eq('username', username)
+        .maybeSingle();
+      
+      if (error) {
+        console.error('Error checking username:', error);
+        return false;
+      }
+      
+      return !!data;
+    } catch (error) {
+      console.error('Error checking username existence:', error);
+      return false;
+    }
+  };
 
   const handleStepProgression = async () => {
     if (!isStep1Valid) return;
@@ -152,6 +171,19 @@ const Auth = () => {
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+
+    // Check if username already exists
+    const usernameExists = await checkUsernameExists(formData.username);
+    if (usernameExists) {
+      toast({
+        variant: "destructive",
+        title: "Nom d'utilisateur déjà pris",
+        description: "Ce nom d'utilisateur est déjà utilisé. Veuillez en choisir un autre."
+      });
+      setLoading(false);
+      return;
+    }
+
     const userData = {
       firstName: formData.firstName,
       lastName: formData.lastName,
