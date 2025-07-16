@@ -107,9 +107,32 @@ export function NotificationCenter() {
         return '🟨';
       case 'red_card':
         return '🟥';
+      case 'wallet_topup':
+        return '💳';
+      case 'wallet_withdraw':
+        return '💳';
+      case 'bet_placed':
+        return '🏆';
+      case 'bet_won':
+        return '🏆';
+      case 'bet_lost':
+        return '🏆';
       default:
         return '📢';
     }
+  };
+
+  const getNotificationCategory = (type: string) => {
+    if (['goal', 'match_start', 'card', 'red_card'].includes(type)) {
+      return 'Match';
+    }
+    if (['wallet_topup', 'wallet_withdraw'].includes(type)) {
+      return 'Wallet';
+    }
+    if (['bet_placed', 'bet_won', 'bet_lost'].includes(type)) {
+      return 'Paris';
+    }
+    return 'Général';
   };
 
   if (!user) return null;
@@ -174,6 +197,11 @@ export function NotificationCenter() {
                       {getNotificationIcon(notification.type)}
                     </span>
                     <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1">
+                        <Badge variant="outline" className="text-xs">
+                          {getNotificationCategory(notification.type)}
+                        </Badge>
+                      </div>
                       <p className={`text-sm ${
                         notification.is_read ? 'text-muted-foreground' : 'text-foreground font-medium'
                       }`}>
