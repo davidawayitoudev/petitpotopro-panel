@@ -31,10 +31,12 @@ const Header = () => {
             className="flex items-center gap-2 cursor-pointer" 
             onClick={() => navigate('/')}
           >
-            <div className="w-8 h-8 bg-accent rounded-full flex items-center justify-center font-bold text-accent-foreground">
-              Z
-            </div>
-            <h1 className="text-xl font-bold">Zemoz</h1>
+            <img 
+              src="/lovable-uploads/2f0cd80f-d8e7-418e-b3d9-1999906915b2.png" 
+              alt="Zemoz Petitpoto Logo" 
+              className="w-8 h-8 object-contain"
+            />
+            <h1 className="text-xl font-bold">Zemoz Petitpoto</h1>
           </div>
 
           {/* User Actions - only show when authenticated */}
