@@ -37,7 +37,9 @@ const Admin = () => {
       try {
         // Check hostname
         const hostname = window.location.hostname;
-        if (hostname !== 'updates.petitpoto.pro' && hostname !== 'localhost') {
+        if (hostname !== 'updates.petitpoto.pro' && 
+            hostname !== 'localhost' && 
+            !hostname.includes('lovableproject.com')) {
           toast({
             title: "Accès refusé",
             description: "Cette page n'est accessible que depuis updates.petitpoto.pro",
