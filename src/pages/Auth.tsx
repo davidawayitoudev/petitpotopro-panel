@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -29,6 +29,7 @@ interface ValidationState {
 const Auth = () => {
   const { user, signInWithGoogle, signInWithEmail, signUpWithEmail } = useAuth();
   const { toast } = useToast();
+  const navigate = useNavigate();
   
   const [isLogin, setIsLogin] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
@@ -178,7 +179,17 @@ const Auth = () => {
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary/10 to-secondary/20 flex items-center justify-center p-4">
       <Card className="w-full max-w-md mx-auto">
-        <CardHeader className="text-center">
+        <CardHeader className="text-center relative">
+          {!isLogin && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate('/')}
+              className="absolute top-0 right-0 text-muted-foreground hover:text-foreground"
+            >
+              🔙 Retour à l'accueil
+            </Button>
+          )}
           <CardTitle className="text-2xl font-bold text-primary">Zemoz</CardTitle>
           <CardDescription>
             {isLogin ? "Connectez-vous pour parier" : "Créez votre compte"}

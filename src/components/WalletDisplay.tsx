@@ -18,17 +18,17 @@ export function WalletDisplay() {
   return (
     <>
       {/* Wallet Balance Display for Header */}
-      <div className="flex items-center gap-3">
-        <div className="bg-primary-hover/30 px-3 py-1.5 rounded-lg flex items-center gap-2">
+      <div className="flex items-center gap-3 sm:flex-row flex-col sm:space-y-0 space-y-2 w-full">
+        <div className="bg-primary-hover/30 px-3 py-2 rounded-lg flex items-center gap-2 justify-center sm:justify-start w-full sm:w-auto">
           <Wallet className="h-4 w-4 text-primary-foreground" />
-          <span className="text-sm font-semibold text-primary-foreground">{balance.toLocaleString()} FCFA</span>
+          <span className="text-sm font-semibold text-primary-foreground whitespace-nowrap">{balance.toLocaleString()} FCFA</span>
         </div>
         
         <Button 
           onClick={() => setShowTopUpModal(true)}
           variant="secondary"
           size="sm"
-          className="bg-accent hover:bg-accent/90 text-accent-foreground"
+          className="bg-accent hover:bg-accent/90 text-accent-foreground w-full sm:w-auto min-w-[120px]"
         >
           <Plus className="h-4 w-4 mr-1" />
           Recharger

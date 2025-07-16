@@ -58,7 +58,9 @@ const Header = () => {
                   {/* Show wallet on mobile in menu */}
                   <div className="sm:hidden">
                     <div className="px-3 py-2 border-b border-border">
-                      <WalletDisplay />
+                      <div className="flex flex-col items-center space-y-2 text-center">
+                        <WalletDisplay />
+                      </div>
                     </div>
                   </div>
                   
