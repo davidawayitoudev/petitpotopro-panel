@@ -330,7 +330,7 @@ const AdminMatchEvents: React.FC<AdminMatchEventsProps> = ({
                       )}
                     </div>
                     <div className="text-sm text-muted-foreground">
-                      {event.players ? `${event.players.first_name} ${event.players.last_name}` : 'Joueur non spécifié'} 
+                      {event.players ? `${event.players.first_name} ${event.players.last_name}` : "Joueur non spécifié"} 
                       {event.teams?.name && ` (${event.teams.name})`}
                     </div>
                   </div>
