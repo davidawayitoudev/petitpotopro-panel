@@ -45,7 +45,11 @@ export const AdminMatches: React.FC<AdminMatchesProps> = ({ onStatsUpdate }) => 
     try {
       setLoading(true);
       const [matchesResult, teamsResult] = await Promise.all([
-        supabase.from('matches').select('*, teams!matches_home_team_id_fkey(name), teams!matches_away_team_id_fkey(name)').order('start_time', { ascending: false }),
+        supabase.from('matches').select(`
+          *,
+          home_team:teams!matches_home_team_id_fkey(name),
+          away_team_ref:teams!matches_away_team_id_fkey(name)
+        `).order('start_time', { ascending: false }),
         supabase.from('teams').select('*').order('name')
       ]);
 

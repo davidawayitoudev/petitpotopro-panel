@@ -311,10 +311,10 @@ const AdminPlayers: React.FC<AdminPlayersProps> = ({ teamId }) => {
                 <TableHead>Numéro</TableHead>
                 <TableHead>Actions</TableHead>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {players.map((player) => (
-                <TableRow key={player.id}>
+                </TableHeader>
+                 <TableBody>
+                   {players.map((player) => (
+                     <TableRow key={player.id}>
                   <TableCell className="font-medium">
                     {player.first_name} {player.last_name}
                   </TableCell>
