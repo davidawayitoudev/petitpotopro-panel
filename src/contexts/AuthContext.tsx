@@ -117,28 +117,16 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       email,
       password,
       options: {
-        emailRedirectTo: `${window.location.origin}/`
-      }
-    });
-
-    if (data.user && !error) {
-      // Create profile
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .insert({
-          user_id: data.user.id,
+        emailRedirectTo: `${window.location.origin}/`,
+        data: {
           first_name: userData.firstName,
           last_name: userData.lastName,
           age: userData.age,
           address: userData.address,
           phone_number: userData.phoneNumber
-        });
-
-      if (profileError) {
-        console.error('Profile creation error:', profileError);
-        return { error: profileError };
+        }
       }
-    }
+    });
 
     return { error };
   };
