@@ -22,6 +22,7 @@ interface MatchCardProps {
   };
   minute?: number;
   leagueName: string;
+  venue?: string;
   matchId?: string;
 }
 
@@ -35,6 +36,7 @@ const MatchCard = ({
   odds,
   minute,
   leagueName,
+  venue,
   matchId = `${homeTeam}-${awayTeam}`
 }: MatchCardProps) => {
   const [bettingModal, setBettingModal] = useState<{
@@ -90,7 +92,7 @@ const MatchCard = ({
         {/* League and Status */}
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground font-medium">{leagueName}</span>
+            <span className="text-xs text-muted-foreground font-medium">{venue || 'Lieu à confirmer'}</span>
             {status === "upcoming" && user && (
               <Button
                 variant="ghost"
