@@ -46,14 +46,20 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [loading, setLoading] = useState(true);
 
   const fetchProfile = async (userId: string) => {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('user_id', userId)
-      .single();
-    
-    if (data && !error) {
-      setProfile(data);
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('user_id', userId)
+        .maybeSingle();
+      
+      if (data && !error) {
+        setProfile(data);
+      } else if (error) {
+        console.error('Error fetching profile:', error);
+      }
+    } catch (error) {
+      console.error('Error in fetchProfile:', error);
     }
   };
 
@@ -113,23 +119,28 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   };
 
   const signUpWithEmail = async (email: string, password: string, userData: any) => {
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: `${window.location.origin}/auth`,
-        data: {
-          first_name: userData.firstName,
-          last_name: userData.lastName,
-          age: userData.age,
-          address: userData.address,
-          phone_number: userData.phoneNumber,
-          username: userData.username
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/`,
+          data: {
+            first_name: userData.firstName,
+            last_name: userData.lastName,
+            age: userData.age,
+            address: userData.address,
+            phone_number: userData.phoneNumber,
+            username: userData.username
+          }
         }
-      }
-    });
+      });
 
-    return { error };
+      return { error };
+    } catch (error) {
+      console.error('Error in signUpWithEmail:', error);
+      return { error };
+    }
   };
 
   const value = {
