@@ -42,7 +42,7 @@ const Index = () => {
             <h2 className="text-lg font-bold mb-1">
               Bienvenue {user?.user_metadata?.first_name || 'sur Zemoz'}!
             </h2>
-            <p className="text-sm opacity-90">Pariez sur vos équipes préférées du Tournoi Zemoz</p>
+            <p className="text-sm opacity-90">Pariez sur vos équipes préférées du Tournoi</p>
             <div className="flex items-center gap-4 mt-3 text-sm">
               <div className="flex items-center gap-1">
                 <div className="w-2 h-2 bg-warning rounded-full animate-pulse"></div>
