@@ -17,6 +17,7 @@ import { AdminBets } from '@/components/admin/AdminBets';
 import { AdminTeams } from '@/components/admin/AdminTeams';
 import { AdminNotifications } from '@/components/admin/AdminNotifications';
 import { AdminLogs } from '@/components/admin/AdminLogs';
+import { AdminInformations } from '@/components/admin/AdminInformations';
 
 const Admin = () => {
   const { user, signOut, loading: authLoading } = useAuth();
@@ -216,10 +217,11 @@ const Admin = () => {
 
         {/* Admin Tabs */}
         <Tabs defaultValue="matches" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-3 lg:grid-cols-7">
+          <TabsList className="grid w-full grid-cols-3 lg:grid-cols-8">
             <TabsTrigger value="matches">Matchs</TabsTrigger>
             <TabsTrigger value="bets">Paris</TabsTrigger>
             <TabsTrigger value="teams">Équipes</TabsTrigger>
+            <TabsTrigger value="informations">Actualités</TabsTrigger>
             <TabsTrigger value="users">Utilisateurs</TabsTrigger>
             <TabsTrigger value="wallets">Portefeuilles</TabsTrigger>
             <TabsTrigger value="notifications">Notifications</TabsTrigger>
@@ -236,6 +238,10 @@ const Admin = () => {
 
           <TabsContent value="teams">
             <AdminTeams />
+          </TabsContent>
+
+          <TabsContent value="informations">
+            <AdminInformations />
           </TabsContent>
 
           <TabsContent value="users">
