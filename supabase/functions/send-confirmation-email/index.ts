@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
 
         // Send email via Resend
         const { error } = await resend.emails.send({
-          from: 'Zemoz <getintouch@tensecursarl.com>',
+          from: 'Zemoz <noreply@petitpoto.pro>',
           to: [user.email],
           subject: '🏆 Confirmez votre inscription au tournoi Zemoz',
           html,
@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
 
       // Send email via Resend
       const { error } = await resend.emails.send({
-        from: 'Zemoz <getintouch@tensecursarl.com>',
+        from: 'Zemoz <noreply@petitpoto.pro>',
         to: [user_email],
         subject: '🏆 Confirmez votre inscription au tournoi Zemoz',
         html,
