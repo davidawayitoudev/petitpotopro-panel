@@ -47,10 +47,21 @@ export default function Wallet() {
         .from('wallets')
         .select('balance')
         .eq('id', user.id)
-        .single();
+        .maybeSingle();
 
       if (walletError) throw walletError;
-      setBalance(walletData?.balance || 0);
+      
+      // If no wallet exists, create one
+      if (!walletData) {
+        const { error: createError } = await supabase
+          .from('wallets')
+          .insert({ id: user.id, balance: 0 });
+        
+        if (createError) throw createError;
+        setBalance(0);
+      } else {
+        setBalance(walletData.balance || 0);
+      }
 
       // Fetch transactions with match details
       const { data: transactionsData, error: transactionsError } = await supabase
