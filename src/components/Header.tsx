@@ -1,4 +1,4 @@
-import { Menu, Wallet, ChevronDown, User, Info, Trophy } from "lucide-react";
+import { Menu, Wallet, ChevronDown, User, Info, Trophy, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -26,7 +26,10 @@ const Header = () => {
       <div className="container mx-auto px-4 py-3">
         <div className="flex items-center justify-between">
           {/* Logo */}
-          <div className="flex items-center gap-2">
+          <div 
+            className="flex items-center gap-2 cursor-pointer" 
+            onClick={() => navigate('/')}
+          >
             <div className="w-8 h-8 bg-accent rounded-full flex items-center justify-center font-bold text-accent-foreground">
               Z
             </div>
@@ -35,19 +38,30 @@ const Header = () => {
 
           {/* User Actions - only show when authenticated */}
           {user ? (
-            <div className="flex items-center gap-3">
-              <WalletDisplay />
+            <div className="flex items-center gap-2 md:gap-3">
+              {/* Wallet Display - hide on small screens */}
+              <div className="hidden sm:block">
+                <WalletDisplay />
+              </div>
+              
               <NotificationCenter />
 
               {/* User Menu */}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="text-primary-foreground hover:bg-primary-hover flex items-center gap-2">
+                  <Button variant="ghost" className="text-primary-foreground hover:bg-primary-hover flex items-center gap-2 px-2 md:px-3">
                     <Menu className="h-5 w-5" />
-                    <ChevronDown className="h-4 w-4" />
+                    <ChevronDown className="h-4 w-4 hidden sm:block" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuContent align="end" className="w-48 bg-background border border-border z-50">
+                  {/* Show wallet on mobile in menu */}
+                  <div className="sm:hidden">
+                    <div className="px-3 py-2 border-b border-border">
+                      <WalletDisplay />
+                    </div>
+                  </div>
+                  
                   <DropdownMenuItem onClick={() => navigate('/wallet')}>
                     <Wallet className="mr-2 h-4 w-4" />
                     Wallet
@@ -64,13 +78,20 @@ const Header = () => {
                     <User className="mr-2 h-4 w-4" />
                     Profile
                   </DropdownMenuItem>
+                  
+                  <DropdownMenuSeparator />
+                  
+                  <DropdownMenuItem onClick={handleSignOut} className="text-destructive focus:text-destructive">
+                    <LogOut className="mr-2 h-4 w-4" />
+                    Se déconnecter
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
           ) : (
             <Button 
               onClick={() => navigate('/auth')}
-              className="bg-accent hover:bg-accent/90 text-accent-foreground"
+              className="bg-accent hover:bg-accent/90 text-accent-foreground px-3 md:px-4 text-sm md:text-base"
             >
               Se connecter
             </Button>
