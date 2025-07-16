@@ -39,7 +39,9 @@ const Index = () => {
         <div className="container mx-auto max-w-md">
           {/* Welcome Section */}
           <div className="bg-gradient-to-r from-primary to-primary-hover text-primary-foreground p-6 mx-4 mt-4 rounded-xl shadow-card">
-            <h2 className="text-lg font-bold mb-1">Bienvenue sur Zemoz!</h2>
+            <h2 className="text-lg font-bold mb-1">
+              Bienvenue {user?.user_metadata?.first_name || 'sur Zemoz'}!
+            </h2>
             <p className="text-sm opacity-90">Pariez sur vos équipes préférées du Togo</p>
             <div className="flex items-center gap-4 mt-3 text-sm">
               <div className="flex items-center gap-1">
