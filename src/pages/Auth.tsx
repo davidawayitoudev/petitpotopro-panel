@@ -113,46 +113,11 @@ const Auth = () => {
     }));
   };
 
-  const checkEmailExists = async (email: string) => {
-    try {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: email,
-        password: 'dummy_password_for_check'
-      });
-      
-      // If we get an "Invalid login credentials" error, the email exists
-      // If we get a "User not found" error, the email doesn't exist
-      if (error) {
-        return error.message.includes('Invalid login credentials') || 
-               error.message.includes('Email not confirmed') ||
-               error.message.includes('Too many requests');
-      }
-      
-      return false;
-    } catch (error) {
-      console.error('Error checking email existence:', error);
-      return false;
-    }
-  };
+  // Removed problematic email checking - let Supabase handle duplicates natively
 
   const handleStepProgression = async () => {
     if (!isStep1Valid) return;
-    
-    setLoading(true);
-    const emailExists = await checkEmailExists(formData.email);
-    
-    if (emailExists) {
-      toast({
-        variant: "destructive",
-        title: "Email déjà utilisé",
-        description: "Cette adresse email est déjà associée à un compte existant."
-      });
-      setLoading(false);
-      return;
-    }
-    
     setStep(2);
-    setLoading(false);
   };
 
   const handleGoogleSignIn = async () => {
