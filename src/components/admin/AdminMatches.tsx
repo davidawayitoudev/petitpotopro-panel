@@ -47,8 +47,8 @@ export const AdminMatches: React.FC<AdminMatchesProps> = ({ onStatsUpdate }) => 
       const [matchesResult, teamsResult] = await Promise.all([
         supabase.from('matches').select(`
           *,
-          home_team:teams!matches_home_team_id_fkey(name),
-          away_team_ref:teams!matches_away_team_id_fkey(name)
+          home_team_rel:teams!matches_home_team_id_fkey(name),
+          away_team_rel:teams!matches_away_team_id_fkey(name)
         `).order('start_time', { ascending: false }),
         supabase.from('teams').select('*').order('name')
       ]);
@@ -320,7 +320,7 @@ export const AdminMatches: React.FC<AdminMatchesProps> = ({ onStatsUpdate }) => 
               {matches.map((match) => (
                 <TableRow key={match.id}>
                   <TableCell>
-                    {match.home_team_ref?.name || match.home_team} vs {match.away_team_ref?.name || match.away_team}
+                    {match.home_team_rel?.name || match.home_team} vs {match.away_team_rel?.name || match.away_team}
                   </TableCell>
                   <TableCell>{new Date(match.start_time).toLocaleString('fr-FR')}</TableCell>
                   <TableCell>
@@ -377,7 +377,7 @@ export const AdminMatches: React.FC<AdminMatchesProps> = ({ onStatsUpdate }) => 
           <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>
-                Événements du Match: {selectedMatchForEvents.home_team_ref?.name || selectedMatchForEvents.home_team} vs {selectedMatchForEvents.away_team_ref?.name || selectedMatchForEvents.away_team}
+                Événements du Match: {selectedMatchForEvents.home_team_rel?.name || selectedMatchForEvents.home_team} vs {selectedMatchForEvents.away_team_rel?.name || selectedMatchForEvents.away_team}
               </DialogTitle>
             </DialogHeader>
             <AdminMatchEvents
