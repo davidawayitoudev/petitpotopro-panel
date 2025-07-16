@@ -6,14 +6,23 @@ interface MatchFiltersProps {
   onFilterChange: (filter: "all" | "live" | "upcoming" | "finished") => void;
   liveCount: number;
   upcomingCount: number;
+  finishedCount?: number;
+  totalCount?: number;
 }
 
-const MatchFilters = ({ activeFilter, onFilterChange, liveCount, upcomingCount }: MatchFiltersProps) => {
+const MatchFilters = ({ 
+  activeFilter, 
+  onFilterChange, 
+  liveCount, 
+  upcomingCount, 
+  finishedCount = 0,
+  totalCount = 0
+}: MatchFiltersProps) => {
   const filters = [
-    { key: "all", label: "Tous", count: null },
+    { key: "all", label: "Tous", count: totalCount },
     { key: "live", label: "En Direct", count: liveCount },
     { key: "upcoming", label: "À Venir", count: upcomingCount },
-    { key: "finished", label: "Terminés", count: null }
+    { key: "finished", label: "Terminés", count: finishedCount }
   ] as const;
 
   return (

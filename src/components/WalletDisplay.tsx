@@ -17,28 +17,23 @@ export function WalletDisplay() {
 
   return (
     <>
-      <Card className="bg-gradient-to-r from-primary/20 to-secondary/20 border-primary/20">
-        <CardContent className="p-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Wallet className="h-5 w-5 text-primary" />
-              <div>
-                <p className="text-sm text-muted-foreground">Mon solde</p>
-                <p className="text-xl font-bold text-foreground">{balance.toLocaleString()} FCFA</p>
-              </div>
-            </div>
-            <Button 
-              variant="outline" 
-              size="sm"
-              onClick={() => setShowTopUpModal(true)}
-              className="gap-1"
-            >
-              <Plus className="h-4 w-4" />
-              Recharger
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+      {/* Wallet Balance Display for Header */}
+      <div className="flex items-center gap-3">
+        <div className="bg-primary-hover/30 px-3 py-1.5 rounded-lg flex items-center gap-2">
+          <Wallet className="h-4 w-4 text-primary-foreground" />
+          <span className="text-sm font-semibold text-primary-foreground">{balance.toLocaleString()} FCFA</span>
+        </div>
+        
+        <Button 
+          onClick={() => setShowTopUpModal(true)}
+          variant="secondary"
+          size="sm"
+          className="bg-accent hover:bg-accent/90 text-accent-foreground"
+        >
+          <Plus className="h-4 w-4 mr-1" />
+          Recharger
+        </Button>
+      </div>
 
       <Dialog open={showTopUpModal} onOpenChange={setShowTopUpModal}>
         <DialogContent className="bg-background border-border">

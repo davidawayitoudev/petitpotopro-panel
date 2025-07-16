@@ -1,4 +1,4 @@
-import { Menu, Bell, Wallet, ChevronDown, User, LogOut, Info, Trophy } from "lucide-react";
+import { Menu, Wallet, ChevronDown, User, Info, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -9,6 +9,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
+import { NotificationCenter } from "./NotificationCenter";
+import { WalletDisplay } from "./WalletDisplay";
 
 const Header = () => {
   const { user, signOut } = useAuth();
@@ -32,19 +34,10 @@ const Header = () => {
           </div>
 
           {/* User Actions - only show when authenticated */}
-          {user && (
+          {user ? (
             <div className="flex items-center gap-3">
-              {/* Wallet Balance */}
-              <div className="bg-primary-hover/30 px-3 py-1.5 rounded-lg flex items-center gap-2">
-                <Wallet className="h-4 w-4" />
-                <span className="text-sm font-semibold">2,500 FCFA</span>
-              </div>
-              
-              {/* Notifications */}
-              <Button variant="ghost" size="icon" className="text-primary-foreground hover:bg-primary-hover relative">
-                <Bell className="h-5 w-5" />
-                <span className="absolute -top-1 -right-1 w-3 h-3 bg-secondary rounded-full text-xs"></span>
-              </Button>
+              <WalletDisplay />
+              <NotificationCenter />
 
               {/* User Menu */}
               <DropdownMenu>
@@ -71,14 +64,16 @@ const Header = () => {
                     <User className="mr-2 h-4 w-4" />
                     Profile
                   </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={handleSignOut}>
-                    <LogOut className="mr-2 h-4 w-4" />
-                    Se déconnecter
-                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
+          ) : (
+            <Button 
+              onClick={() => navigate('/auth')}
+              className="bg-accent hover:bg-accent/90 text-accent-foreground"
+            >
+              Se connecter
+            </Button>
           )}
         </div>
       </div>

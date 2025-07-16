@@ -1,4 +1,4 @@
-import { Clock, Trophy, TrendingUp } from "lucide-react";
+import { Clock, Trophy, TrendingUp, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -6,6 +6,7 @@ import { BettingModal } from "@/components/BettingModal";
 import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
+import { useFavorites } from "@/hooks/useFavorites";
 
 interface MatchCardProps {
   homeTeam: string;
@@ -21,6 +22,7 @@ interface MatchCardProps {
   };
   minute?: number;
   leagueName: string;
+  matchId?: string;
 }
 
 const MatchCard = ({
@@ -32,7 +34,8 @@ const MatchCard = ({
   startTime,
   odds,
   minute,
-  leagueName
+  leagueName,
+  matchId = `${homeTeam}-${awayTeam}`
 }: MatchCardProps) => {
   const [bettingModal, setBettingModal] = useState<{
     isOpen: boolean;
@@ -40,6 +43,7 @@ const MatchCard = ({
   }>({ isOpen: false, betType: '1' });
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { isFavorite, toggleFavorite, loading } = useFavorites();
 
   const handleBetClick = (betType: '1' | 'X' | '2') => {
     if (!user) {
@@ -85,7 +89,25 @@ const MatchCard = ({
       <CardContent className="p-4">
         {/* League and Status */}
         <div className="flex items-center justify-between mb-3">
-          <span className="text-xs text-muted-foreground font-medium">{leagueName}</span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground font-medium">{leagueName}</span>
+            {status === "upcoming" && user && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className={`h-6 px-2 text-xs ${
+                  isFavorite(matchId) 
+                    ? 'text-yellow-600 hover:text-yellow-700' 
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+                onClick={() => toggleFavorite(matchId)}
+                disabled={loading}
+              >
+                <Star className={`h-3 w-3 mr-1 ${isFavorite(matchId) ? 'fill-current' : ''}`} />
+                {isFavorite(matchId) ? 'Favori' : 'Favoris'}
+              </Button>
+            )}
+          </div>
           {getStatusBadge()}
         </div>
 

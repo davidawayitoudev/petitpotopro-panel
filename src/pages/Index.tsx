@@ -10,11 +10,15 @@ import { Toaster } from "@/components/ui/toaster";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
+import { useNotificationSimulator } from "@/hooks/useNotificationSimulator";
 
 const Index = () => {
   const [activeFilter, setActiveFilter] = useState<"all" | "live" | "upcoming" | "finished">("all");
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
+  
+  // Simulate real-time notifications for demo
+  useNotificationSimulator();
 
   // Filter matches based on active filter
   const filteredMatches = mockMatches.filter(match => {
@@ -25,6 +29,7 @@ const Index = () => {
   // Count matches by status
   const liveCount = mockMatches.filter(m => m.status === "live").length;
   const upcomingCount = mockMatches.filter(m => m.status === "upcoming").length;
+  const finishedCount = mockMatches.filter(m => m.status === "finished").length;
 
   return (
     <WalletProvider>
@@ -47,28 +52,16 @@ const Index = () => {
             </div>
           </div>
 
-          {/* User Section */}
-          <div className="px-4 mt-4">
-            {user ? (
-              <div className="flex justify-between items-center mb-4">
-                <WalletDisplay />
-                <div className="flex gap-2 items-center">
-                  <span className="text-sm text-muted-foreground">
-                    {user.email}
-                  </span>
-                  <Button variant="outline" size="sm" onClick={signOut}>
-                    Déconnexion
-                  </Button>
-                </div>
-              </div>
-            ) : (
+          {/* Login CTA for non-authenticated users */}
+          {!user && (
+            <div className="px-4 mt-4">
               <div className="text-center mb-4">
                 <Button onClick={() => navigate('/auth')} className="w-full">
                   Se connecter pour parier
                 </Button>
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* Match Filters */}
           <div className="mt-6">
@@ -77,6 +70,8 @@ const Index = () => {
               onFilterChange={setActiveFilter}
               liveCount={liveCount}
               upcomingCount={upcomingCount}
+              finishedCount={finishedCount}
+              totalCount={mockMatches.length}
             />
           </div>
 
