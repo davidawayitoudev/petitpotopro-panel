@@ -51,6 +51,17 @@ const Admin = () => {
           return;
         }
 
+        // Check if user is authenticated FIRST
+        if (!user) {
+          toast({
+            title: "Connexion requise",
+            description: "Vous devez être connecté pour accéder à cette page",
+            variant: "destructive"
+          });
+          navigate('/auth');
+          return;
+        }
+
         // Verify admin status with database function
         const { data: isAdminData, error: adminError } = await supabase
           .rpc('is_admin' as any);
@@ -71,34 +82,6 @@ const Admin = () => {
             title: "Accès refusé",
             description: "Vous n'avez pas les permissions d'administration",
             variant: "destructive",
-          });
-          navigate('/');
-          return;
-        }
-
-        // Check if user is authenticated
-        if (!user) {
-          toast({
-            title: "Connexion requise",
-            description: "Vous devez être connecté pour accéder à cette page",
-            variant: "destructive"
-          });
-          navigate('/auth');
-          return;
-        }
-
-        // Check if user is admin
-        const { data: profile, error } = await supabase
-          .from('user_profiles')
-          .select('is_admin')
-          .eq('user_id', user.id)
-          .single();
-
-        if (error || !profile?.is_admin) {
-          toast({
-            title: "Accès refusé",
-            description: "Vous n'avez pas les permissions administrateur",
-            variant: "destructive"
           });
           navigate('/');
           return;
