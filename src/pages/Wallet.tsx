@@ -10,6 +10,7 @@ import { formatDistanceToNow } from "date-fns";
 import { fr } from "date-fns/locale";
 import { useToast } from "@/hooks/use-toast";
 import Header from "@/components/Header";
+import { WalletProvider } from "@/contexts/WalletContext";
 
 interface Transaction {
   id: string;
@@ -150,9 +151,10 @@ export default function Wallet() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
-      <div className="container mx-auto p-4 space-y-6">
+    <WalletProvider>
+      <div className="min-h-screen bg-background">
+        <Header />
+        <div className="container mx-auto p-4 space-y-6">
         <h1 className="text-2xl font-bold flex items-center gap-2">
           <WalletIcon className="h-6 w-6" />
           Mon Portefeuille
@@ -306,7 +308,8 @@ export default function Wallet() {
             )}
           </CardContent>
         </Card>
+        </div>
       </div>
-    </div>
+    </WalletProvider>
   );
 }
