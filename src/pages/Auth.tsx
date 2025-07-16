@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,6 +18,7 @@ interface FormData {
   age: string;
   address: string;
   phoneNumber: string;
+  username: string;
   acceptTerms: boolean;
 }
 interface ValidationState {
@@ -48,6 +49,7 @@ const Auth = () => {
     age: '',
     address: '',
     phoneNumber: '',
+    username: '',
     acceptTerms: false
   });
   const [validation, setValidation] = useState<ValidationState>({});
@@ -94,6 +96,7 @@ const Auth = () => {
       case 'firstName':
       case 'lastName':
       case 'address':
+      case 'username':
         isValid = value.trim().length > 0;
         break;
       case 'age':
@@ -145,27 +148,32 @@ const Auth = () => {
       lastName: formData.lastName,
       age: parseInt(formData.age),
       address: formData.address,
-      phoneNumber: formData.phoneNumber.replace(/\s/g, '')
+      phoneNumber: formData.phoneNumber.replace(/\s/g, ''),
+      username: formData.username
     };
     const {
       error
     } = await signUpWithEmail(formData.email, formData.password, userData);
     if (error) {
+      let errorMessage = error.message;
+      if (error.message.includes('User already registered')) {
+        errorMessage = "Cette adresse email est déjà associée à un compte existant.";
+      }
       toast({
         variant: "destructive",
         title: "Erreur d'inscription",
-        description: error.message
+        description: errorMessage
       });
     } else {
       toast({
         title: "Compte créé avec succès!",
-        description: "Bienvenue sur Zemoz!"
+        description: `Vous recevrez un e-mail pour confirmer votre inscription sur '${formData.email}'`
       });
     }
     setLoading(false);
   };
   const isStep1Valid = formData.email && formData.password && (isLogin || formData.confirmPassword && validation.email && validation.password && validation.confirmPassword);
-  const isStep2Valid = !isLogin && validation.firstName && validation.lastName && validation.age && validation.address && validation.phoneNumber && formData.acceptTerms;
+  const isStep2Valid = !isLogin && validation.firstName && validation.lastName && validation.age && validation.address && validation.phoneNumber && validation.username && formData.acceptTerms;
   const getValidationIcon = (field: string) => {
     if (validation[field] === true) return <CheckCircle className="w-4 h-4 text-green-500" />;
     if (validation[field] === false) return <AlertCircle className="w-4 h-4 text-red-500" />;
@@ -317,6 +325,16 @@ const Auth = () => {
                   </div>
 
                   <div className="space-y-2">
+                    <Label htmlFor="username">Nom d'utilisateur</Label>
+                    <div className="relative">
+                      <Input id="username" value={formData.username} onChange={e => handleInputChange('username', e.target.value)} placeholder="Votre nom d'utilisateur" className="pr-10" required />
+                      <div className="absolute right-3 top-3">
+                        {getValidationIcon('username')}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
                     <Label htmlFor="phone">Numéro de téléphone (Togo)</Label>
                     <div className="relative">
                       <Input id="phone" type="tel" value={formData.phoneNumber} onChange={e => handleInputChange('phoneNumber', e.target.value)} placeholder="90 08 75 74" className="pr-10" required />
@@ -335,7 +353,10 @@ const Auth = () => {
                   acceptTerms: checked as boolean
                 }))} />
                     <Label htmlFor="terms" className="text-sm">
-                      J'accepte les Conditions Générales d'Utilisation
+                      J'accepte les{' '}
+                      <Link to="/terms" className="text-primary hover:underline">
+                        Conditions Générales d'Utilisation
+                      </Link>
                     </Label>
                   </div>
 

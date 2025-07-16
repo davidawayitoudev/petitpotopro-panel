@@ -7,6 +7,7 @@ import { AuthProvider } from "./contexts/AuthContext";
 import { WalletProvider } from "./contexts/WalletContext";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
+import Terms from "./pages/Terms";
 import Wallet from "./pages/Wallet";
 import Bets from "./pages/Bets";
 import Informations from "./pages/Informations";
@@ -27,6 +28,7 @@ const App = () => (
             <Routes>
               <Route path="/" element={<Index />} />
               <Route path="/auth" element={<Auth />} />
+              <Route path="/terms" element={<Terms />} />
               <Route path="/wallet" element={<Wallet />} />
               <Route path="/paris" element={<Bets />} />
               <Route path="/informations" element={<Informations />} />

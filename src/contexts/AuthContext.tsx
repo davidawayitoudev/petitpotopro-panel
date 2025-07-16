@@ -123,7 +123,8 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
           last_name: userData.lastName,
           age: userData.age,
           address: userData.address,
-          phone_number: userData.phoneNumber
+          phone_number: userData.phoneNumber,
+          username: userData.username
         }
       }
     });
