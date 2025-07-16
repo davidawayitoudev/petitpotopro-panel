@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Eye, EyeOff, Phone, Mail, CheckCircle, AlertCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { supabase } from '@/integrations/supabase/client';
 interface FormData {
   email: string;
   password: string;
@@ -111,6 +112,49 @@ const Auth = () => {
       [field]: isValid
     }));
   };
+
+  const checkEmailExists = async (email: string) => {
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email,
+        password: 'dummy_password_for_check'
+      });
+      
+      // If we get an "Invalid login credentials" error, the email exists
+      // If we get a "User not found" error, the email doesn't exist
+      if (error) {
+        return error.message.includes('Invalid login credentials') || 
+               error.message.includes('Email not confirmed') ||
+               error.message.includes('Too many requests');
+      }
+      
+      return false;
+    } catch (error) {
+      console.error('Error checking email existence:', error);
+      return false;
+    }
+  };
+
+  const handleStepProgression = async () => {
+    if (!isStep1Valid) return;
+    
+    setLoading(true);
+    const emailExists = await checkEmailExists(formData.email);
+    
+    if (emailExists) {
+      toast({
+        variant: "destructive",
+        title: "Email déjà utilisé",
+        description: "Cette adresse email est déjà associée à un compte existant."
+      });
+      setLoading(false);
+      return;
+    }
+    
+    setStep(2);
+    setLoading(false);
+  };
+
   const handleGoogleSignIn = async () => {
     setLoading(true);
     const {
@@ -276,8 +320,8 @@ const Auth = () => {
                     {formData.confirmPassword && !validation.confirmPassword && <p className="text-sm text-red-500">Les mots de passe ne correspondent pas</p>}
                   </div>
 
-                  <Button onClick={() => setStep(2)} className="w-full" disabled={!isStep1Valid}>
-                    Continuer
+                  <Button onClick={handleStepProgression} className="w-full" disabled={!isStep1Valid || loading}>
+                    {loading ? "Vérification..." : "Continuer"}
                   </Button>
                 </div>}
 
