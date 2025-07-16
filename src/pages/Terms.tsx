@@ -121,7 +121,7 @@ const Terms = () => {
               <h3 className="text-lg font-semibold mb-3">11. Contact</h3>
               <p className="text-sm text-muted-foreground leading-relaxed">
                 Pour toute question concernant ces conditions d'utilisation, vous pouvez nous contacter à l'adresse : 
-                support@zemoz.tg ou par téléphone au +228 XX XX XX XX.
+                getintouch@tensecursarl.com ou par téléphone au +228 79 43 33 32.
               </p>
             </section>
 
