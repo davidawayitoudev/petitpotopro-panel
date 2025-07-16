@@ -11,6 +11,8 @@ import { useFavorites } from "@/hooks/useFavorites";
 interface MatchCardProps {
   homeTeam: string;
   awayTeam: string;
+  homeTeamLogo?: string;
+  awayTeamLogo?: string;
   homeScore?: number;
   awayScore?: number;
   status: "upcoming" | "live" | "finished";
@@ -29,6 +31,8 @@ interface MatchCardProps {
 const MatchCard = ({
   homeTeam,
   awayTeam,
+  homeTeamLogo,
+  awayTeamLogo,
   homeScore,
   awayScore,
   status,
@@ -118,7 +122,23 @@ const MatchCard = ({
           {/* Home Team */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 bg-gradient-to-br from-primary to-primary-hover rounded-full flex items-center justify-center">
+              {homeTeamLogo ? (
+                <img 
+                  src={homeTeamLogo} 
+                  alt={`${homeTeam} logo`}
+                  className="w-8 h-8 rounded-full object-cover border border-border"
+                  onError={(e) => {
+                    // Fallback to initials if image fails to load
+                    const target = e.target as HTMLImageElement;
+                    target.style.display = 'none';
+                    const fallback = target.nextElementSibling as HTMLElement;
+                    if (fallback) fallback.style.display = 'flex';
+                  }}
+                />
+              ) : null}
+              <div 
+                className={`w-8 h-8 bg-gradient-to-br from-primary to-primary-hover rounded-full flex items-center justify-center ${homeTeamLogo ? 'hidden' : ''}`}
+              >
                 <span className="text-xs font-bold text-primary-foreground">
                   {homeTeam.substring(0, 2).toUpperCase()}
                 </span>
@@ -135,7 +155,23 @@ const MatchCard = ({
           {/* Away Team */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 bg-gradient-to-br from-secondary to-accent rounded-full flex items-center justify-center">
+              {awayTeamLogo ? (
+                <img 
+                  src={awayTeamLogo} 
+                  alt={`${awayTeam} logo`}
+                  className="w-8 h-8 rounded-full object-cover border border-border"
+                  onError={(e) => {
+                    // Fallback to initials if image fails to load
+                    const target = e.target as HTMLImageElement;
+                    target.style.display = 'none';
+                    const fallback = target.nextElementSibling as HTMLElement;
+                    if (fallback) fallback.style.display = 'flex';
+                  }}
+                />
+              ) : null}
+              <div 
+                className={`w-8 h-8 bg-gradient-to-br from-secondary to-accent rounded-full flex items-center justify-center ${awayTeamLogo ? 'hidden' : ''}`}
+              >
                 <span className="text-xs font-bold text-secondary-foreground">
                   {awayTeam.substring(0, 2).toUpperCase()}
                 </span>

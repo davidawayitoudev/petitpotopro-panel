@@ -29,7 +29,11 @@ const Index = () => {
       try {
         const { data, error } = await supabase
           .from('matches')
-          .select('*')
+          .select(`
+            *,
+            home_team_rel:teams!matches_home_team_id_fkey(name, logo_url),
+            away_team_rel:teams!matches_away_team_id_fkey(name, logo_url)
+          `)
           .order('start_time', { ascending: true });
 
         if (error) {
@@ -40,8 +44,10 @@ const Index = () => {
         // Transform Supabase data to Match interface
         const transformedMatches: Match[] = (data || []).map(match => ({
           id: match.id,
-          homeTeam: match.home_team,
-          awayTeam: match.away_team,
+          homeTeam: match.home_team_rel?.name || match.home_team,
+          awayTeam: match.away_team_rel?.name || match.away_team,
+          homeTeamLogo: match.home_team_rel?.logo_url,
+          awayTeamLogo: match.away_team_rel?.logo_url,
           homeScore: match.home_score,
           awayScore: match.away_score,
           status: match.status as "upcoming" | "live" | "finished",

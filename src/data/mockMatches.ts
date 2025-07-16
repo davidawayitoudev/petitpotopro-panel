@@ -2,6 +2,8 @@ export interface Match {
   id: string;
   homeTeam: string;
   awayTeam: string;
+  homeTeamLogo?: string;
+  awayTeamLogo?: string;
   homeScore?: number;
   awayScore?: number;
   status: "upcoming" | "live" | "finished";
