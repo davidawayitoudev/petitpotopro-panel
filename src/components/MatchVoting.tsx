@@ -11,7 +11,8 @@ import { Trophy, Vote, Users } from 'lucide-react';
 
 interface Player {
   id: string;
-  name: string;
+  first_name: string;
+  last_name: string;
   position?: string;
   jersey_number?: number;
   team_id: string;
@@ -70,9 +71,9 @@ const MatchVoting: React.FC<MatchVotingProps> = ({
       // Load players from both teams
       const { data: playersData } = await supabase
         .from('players')
-        .select('id, name, position, jersey_number, team_id')
+        .select('id, first_name, last_name, position, jersey_number, team_id')
         .in('team_id', [homeTeamId, awayTeamId])
-        .order('name');
+        .order('first_name');
 
       if (playersData) setPlayers(playersData);
 
@@ -96,7 +97,7 @@ const MatchVoting: React.FC<MatchVotingProps> = ({
         .from('match_votes')
         .select(`
           player_id,
-          players(id, name, position, jersey_number, team_id)
+          players(id, first_name, last_name, position, jersey_number, team_id)
         `)
         .eq('match_id', matchId);
 
@@ -219,7 +220,10 @@ const MatchVoting: React.FC<MatchVotingProps> = ({
                 <p className="text-green-700 text-sm">
                   ✅ Vous avez voté pour{' '}
                   <strong>
-                    {players.find(p => p.id === userVote)?.name}
+                    {(() => {
+                      const player = players.find(p => p.id === userVote);
+                      return player ? `${player.first_name} ${player.last_name}` : 'Joueur inconnu';
+                    })()}
                   </strong>
                 </p>
               </div>
@@ -239,7 +243,7 @@ const MatchVoting: React.FC<MatchVotingProps> = ({
                       </Badge>
                       <div>
                         <div className="font-medium">
-                          {result.players.name}
+                          {result.players.first_name} {result.players.last_name}
                           {result.players.jersey_number && (
                             <span className="text-muted-foreground ml-1">
                               #{result.players.jersey_number}
@@ -293,7 +297,7 @@ const MatchVoting: React.FC<MatchVotingProps> = ({
                           >
                             <div className="flex items-center justify-between">
                               <span>
-                                {player.name}
+                                {player.first_name} {player.last_name}
                                 {player.jersey_number && (
                                   <span className="text-muted-foreground ml-1">
                                     #{player.jersey_number}

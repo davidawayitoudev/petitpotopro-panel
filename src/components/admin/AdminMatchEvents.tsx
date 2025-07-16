@@ -12,7 +12,8 @@ import { Plus, Goal, Clock, AlertTriangle } from 'lucide-react';
 
 interface Player {
   id: string;
-  name: string;
+  first_name: string;
+  last_name: string;
   team_id: string;
 }
 
@@ -68,7 +69,7 @@ const AdminMatchEvents: React.FC<AdminMatchEventsProps> = ({
         .from('match_events')
         .select(`
           *,
-          players(id, name, team_id),
+          players(id, first_name, last_name, team_id),
           teams(id, name)
         `)
         .eq('match_id', matchId)
@@ -79,9 +80,9 @@ const AdminMatchEvents: React.FC<AdminMatchEventsProps> = ({
       // Load players from both teams
       const { data: playersData } = await supabase
         .from('players')
-        .select('id, name, team_id')
+        .select('id, first_name, last_name, team_id')
         .in('team_id', [homeTeamId, awayTeamId])
-        .order('name');
+        .order('first_name');
 
       if (playersData) setPlayers(playersData);
     } catch (error) {
@@ -141,7 +142,7 @@ const AdminMatchEvents: React.FC<AdminMatchEventsProps> = ({
   const sendGoalNotification = async () => {
     try {
       const player = players.find(p => p.id === formData.player_id);
-      const playerName = player?.name || 'Joueur inconnu';
+      const playerName = player ? `${player.first_name} ${player.last_name}` : 'Joueur inconnu';
       const minute = formData.minute ? `à la ${formData.minute}e minute` : '';
       
       // Récupérer les utilisateurs qui ont mis ce match en favori
@@ -271,7 +272,7 @@ const AdminMatchEvents: React.FC<AdminMatchEventsProps> = ({
                       <SelectContent>
                         {getPlayersForTeam(formData.team_id).map((player) => (
                           <SelectItem key={player.id} value={player.id}>
-                            {player.name}
+                            {player.first_name} {player.last_name}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -329,7 +330,7 @@ const AdminMatchEvents: React.FC<AdminMatchEventsProps> = ({
                       )}
                     </div>
                     <div className="text-sm text-muted-foreground">
-                      {event.players?.name || 'Joueur non spécifié'} 
+                      {event.players ? `${event.players.first_name} ${event.players.last_name}` : 'Joueur non spécifié'} 
                       {event.teams?.name && ` (${event.teams.name})`}
                     </div>
                   </div>

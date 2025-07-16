@@ -36,7 +36,8 @@ const AdminPlayers: React.FC<AdminPlayersProps> = ({ teamId }) => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingPlayer, setEditingPlayer] = useState<Player | null>(null);
   const [formData, setFormData] = useState({
-    name: '',
+    first_name: '',
+    last_name: '',
     position: '',
     jersey_number: '',
     team_id: teamId || ''
@@ -62,14 +63,15 @@ const AdminPlayers: React.FC<AdminPlayersProps> = ({ teamId }) => {
         .from('players')
         .select(`
           id,
-          name,
+          first_name,
+          last_name,
           position,
           jersey_number,
           team_id,
           created_at,
           teams!inner(name)
         `)
-        .order('name');
+        .order('first_name');
 
       if (teamId) {
         query = query.eq('team_id', teamId);
@@ -95,7 +97,8 @@ const AdminPlayers: React.FC<AdminPlayersProps> = ({ teamId }) => {
     
     try {
       const playerData = {
-        name: formData.name,
+        first_name: formData.first_name,
+        last_name: formData.last_name,
         position: formData.position || null,
         jersey_number: formData.jersey_number ? parseInt(formData.jersey_number) : null,
         team_id: formData.team_id
@@ -128,7 +131,7 @@ const AdminPlayers: React.FC<AdminPlayersProps> = ({ teamId }) => {
 
       setDialogOpen(false);
       setEditingPlayer(null);
-      setFormData({ name: '', position: '', jersey_number: '', team_id: teamId || '' });
+      setFormData({ first_name: '', last_name: '', position: '', jersey_number: '', team_id: teamId || '' });
       loadData();
     } catch (error) {
       console.error('Error saving player:', error);
@@ -143,7 +146,8 @@ const AdminPlayers: React.FC<AdminPlayersProps> = ({ teamId }) => {
   const handleEdit = (player: Player) => {
     setEditingPlayer(player);
     setFormData({
-      name: player.name,
+      first_name: player.first_name,
+      last_name: player.last_name,
       position: player.position || '',
       jersey_number: player.jersey_number?.toString() || '',
       team_id: player.team_id
@@ -194,7 +198,7 @@ const AdminPlayers: React.FC<AdminPlayersProps> = ({ teamId }) => {
             <DialogTrigger asChild>
               <Button onClick={() => {
                 setEditingPlayer(null);
-                setFormData({ name: '', position: '', jersey_number: '', team_id: teamId || '' });
+                setFormData({ first_name: '', last_name: '', position: '', jersey_number: '', team_id: teamId || '' });
               }}>
                 <Plus className="h-4 w-4 mr-2" />
                 Ajouter un joueur
@@ -208,11 +212,21 @@ const AdminPlayers: React.FC<AdminPlayersProps> = ({ teamId }) => {
               </DialogHeader>
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <Label htmlFor="name">Nom *</Label>
+                  <Label htmlFor="first_name">Prénom *</Label>
                   <Input
-                    id="name"
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    id="first_name"
+                    value={formData.first_name}
+                    onChange={(e) => setFormData({ ...formData, first_name: e.target.value })}
+                    required
+                  />
+                </div>
+                
+                <div>
+                  <Label htmlFor="last_name">Nom *</Label>
+                  <Input
+                    id="last_name"
+                    value={formData.last_name}
+                    onChange={(e) => setFormData({ ...formData, last_name: e.target.value })}
                     required
                   />
                 </div>
@@ -291,7 +305,7 @@ const AdminPlayers: React.FC<AdminPlayersProps> = ({ teamId }) => {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Nom</TableHead>
+                <TableHead>Nom complet</TableHead>
                 {!teamId && <TableHead>Équipe</TableHead>}
                 <TableHead>Position</TableHead>
                 <TableHead>Numéro</TableHead>
@@ -301,7 +315,9 @@ const AdminPlayers: React.FC<AdminPlayersProps> = ({ teamId }) => {
             <TableBody>
               {players.map((player) => (
                 <TableRow key={player.id}>
-                  <TableCell className="font-medium">{player.name}</TableCell>
+                  <TableCell className="font-medium">
+                    {player.first_name} {player.last_name}
+                  </TableCell>
                   {!teamId && (
                     <TableCell>
                       {teams.find(t => t.id === player.team_id)?.name}
