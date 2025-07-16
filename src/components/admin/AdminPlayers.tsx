@@ -12,7 +12,8 @@ import { Plus, Edit, Trash2, Users } from 'lucide-react';
 
 interface Player {
   id: string;
-  name: string;
+  first_name: string;
+  last_name: string;
   position?: string;
   jersey_number?: number;
   team_id: string;

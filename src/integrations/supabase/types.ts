@@ -323,27 +323,30 @@ export type Database = {
       players: {
         Row: {
           created_at: string | null
+          first_name: string
           id: string
           jersey_number: number | null
-          name: string
+          last_name: string | null
           position: string | null
           team_id: string
           updated_at: string | null
         }
         Insert: {
           created_at?: string | null
+          first_name: string
           id?: string
           jersey_number?: number | null
-          name: string
+          last_name?: string | null
           position?: string | null
           team_id: string
           updated_at?: string | null
         }
         Update: {
           created_at?: string | null
+          first_name?: string
           id?: string
           jersey_number?: number | null
-          name?: string
+          last_name?: string | null
           position?: string | null
           team_id?: string
           updated_at?: string | null
@@ -396,6 +399,7 @@ export type Database = {
       }
       teams: {
         Row: {
+          coach_name: string | null
           created_at: string
           id: string
           logo_url: string | null
@@ -403,6 +407,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          coach_name?: string | null
           created_at?: string
           id?: string
           logo_url?: string | null
@@ -410,6 +415,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          coach_name?: string | null
           created_at?: string
           id?: string
           logo_url?: string | null
