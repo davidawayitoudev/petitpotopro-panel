@@ -9,7 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Edit } from 'lucide-react';
+import { Plus, Edit, Clock, Target } from 'lucide-react';
+import AdminMatchEvents from './AdminMatchEvents';
 
 interface AdminMatchesProps {
   onStatsUpdate: () => void;
@@ -21,6 +22,7 @@ export const AdminMatches: React.FC<AdminMatchesProps> = ({ onStatsUpdate }) => 
   const [teams, setTeams] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingMatch, setEditingMatch] = useState<any>(null);
+  const [selectedMatchForEvents, setSelectedMatchForEvents] = useState<any>(null);
   const [newMatch, setNewMatch] = useState({
     home_team: '',
     away_team: '',
@@ -342,6 +344,15 @@ export const AdminMatches: React.FC<AdminMatchesProps> = ({ onStatsUpdate }) => 
                           <SelectItem value="finished">Terminé</SelectItem>
                         </SelectContent>
                       </Select>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setSelectedMatchForEvents(match)}
+                        disabled={!match.home_team_id || !match.away_team_id}
+                      >
+                        <Target className="h-3 w-3 mr-1" />
+                        Événements
+                      </Button>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -350,6 +361,31 @@ export const AdminMatches: React.FC<AdminMatchesProps> = ({ onStatsUpdate }) => 
           </Table>
         </CardContent>
       </Card>
+
+      {/* Match Events Dialog */}
+      {selectedMatchForEvents && (
+        <Dialog 
+          open={!!selectedMatchForEvents} 
+          onOpenChange={() => setSelectedMatchForEvents(null)}
+        >
+          <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>
+                Événements du Match: {selectedMatchForEvents.home_team} vs {selectedMatchForEvents.away_team}
+              </DialogTitle>
+            </DialogHeader>
+            <AdminMatchEvents
+              matchId={selectedMatchForEvents.id}
+              homeTeamId={selectedMatchForEvents.home_team_id}
+              awayTeamId={selectedMatchForEvents.away_team_id}
+              onEventAdded={() => {
+                loadData();
+                onStatsUpdate();
+              }}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 };

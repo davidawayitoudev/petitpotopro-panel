@@ -8,7 +8,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Plus, Upload, Edit, Trash2 } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Plus, Upload, Edit, Trash2, Users } from 'lucide-react';
+import AdminPlayers from './AdminPlayers';
 
 export const AdminTeams: React.FC = () => {
   const { toast } = useToast();
@@ -211,115 +213,128 @@ export const AdminTeams: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center justify-between">
-            Gestion des Équipes
-            <Dialog>
-              <DialogTrigger asChild>
-                <Button>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Nouvelle Équipe
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Créer une Nouvelle Équipe</DialogTitle>
-                </DialogHeader>
-                <div className="space-y-4">
-                  <div>
-                    <Label>Nom de l'équipe</Label>
-                    <Input
-                      value={newTeam.name}
-                      onChange={(e) => setNewTeam(prev => ({ ...prev, name: e.target.value }))}
-                      placeholder="Nom de l'équipe"
-                    />
-                  </div>
-                  <div>
-                    <Label>Logo de l'équipe</Label>
-                    <div className="flex items-center space-x-4">
-                      <Input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleFileChange}
-                        className="flex-1"
-                      />
-                      <Upload className="h-4 w-4 text-muted-foreground" />
+      <Tabs defaultValue="teams" className="space-y-6">
+        <TabsList>
+          <TabsTrigger value="teams">Équipes</TabsTrigger>
+          <TabsTrigger value="players">Joueurs</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="teams">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between">
+                Gestion des Équipes
+                <Dialog>
+                  <DialogTrigger asChild>
+                    <Button>
+                      <Plus className="h-4 w-4 mr-2" />
+                      Nouvelle Équipe
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Créer une Nouvelle Équipe</DialogTitle>
+                    </DialogHeader>
+                    <div className="space-y-4">
+                      <div>
+                        <Label>Nom de l'équipe</Label>
+                        <Input
+                          value={newTeam.name}
+                          onChange={(e) => setNewTeam(prev => ({ ...prev, name: e.target.value }))}
+                          placeholder="Nom de l'équipe"
+                        />
+                      </div>
+                      <div>
+                        <Label>Logo de l'équipe</Label>
+                        <div className="flex items-center space-x-4">
+                          <Input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleFileChange}
+                            className="flex-1"
+                          />
+                          <Upload className="h-4 w-4 text-muted-foreground" />
+                        </div>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          Format: PNG, JPG, JPEG. Taille max: 5MB
+                        </p>
+                      </div>
+                      {newTeam.logo && (
+                        <div>
+                          <p className="text-sm text-muted-foreground">
+                            Fichier sélectionné: {newTeam.logo.name}
+                          </p>
+                        </div>
+                      )}
+                      <Button onClick={createTeam} className="w-full">
+                        Créer l'Équipe
+                      </Button>
                     </div>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      Format: PNG, JPG, JPEG. Taille max: 5MB
-                    </p>
-                  </div>
-                  {newTeam.logo && (
-                    <div>
-                      <p className="text-sm text-muted-foreground">
-                        Fichier sélectionné: {newTeam.logo.name}
-                      </p>
-                    </div>
-                  )}
-                  <Button onClick={createTeam} className="w-full">
-                    Créer l'Équipe
-                  </Button>
+                  </DialogContent>
+                </Dialog>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Logo</TableHead>
+                    <TableHead>Nom</TableHead>
+                    <TableHead>Date de Création</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {teams.map((team) => (
+                    <TableRow key={team.id}>
+                      <TableCell>
+                        <Avatar>
+                          <AvatarImage src={team.logo_url} alt={team.name} />
+                          <AvatarFallback>
+                            {team.name.slice(0, 2).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                      </TableCell>
+                      <TableCell className="font-medium">{team.name}</TableCell>
+                      <TableCell>
+                        {new Date(team.created_at).toLocaleDateString('fr-FR')}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex space-x-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setEditingTeam(team)}
+                          >
+                            <Edit className="h-3 w-3" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            onClick={() => deleteTeam(team.id)}
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              
+              {teams.length === 0 && (
+                <div className="text-center py-8 text-muted-foreground">
+                  Aucune équipe créée
                 </div>
-              </DialogContent>
-            </Dialog>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Logo</TableHead>
-                <TableHead>Nom</TableHead>
-                <TableHead>Date de Création</TableHead>
-                <TableHead>Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {teams.map((team) => (
-                <TableRow key={team.id}>
-                  <TableCell>
-                    <Avatar>
-                      <AvatarImage src={team.logo_url} alt={team.name} />
-                      <AvatarFallback>
-                        {team.name.slice(0, 2).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                  </TableCell>
-                  <TableCell className="font-medium">{team.name}</TableCell>
-                  <TableCell>
-                    {new Date(team.created_at).toLocaleDateString('fr-FR')}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex space-x-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setEditingTeam(team)}
-                      >
-                        <Edit className="h-3 w-3" />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        onClick={() => deleteTeam(team.id)}
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          
-          {teams.length === 0 && (
-            <div className="text-center py-8 text-muted-foreground">
-              Aucune équipe créée
-            </div>
-          )}
-        </CardContent>
-      </Card>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="players">
+          <AdminPlayers />
+        </TabsContent>
+      </Tabs>
 
       {/* Edit Team Dialog */}
       {editingTeam && (
