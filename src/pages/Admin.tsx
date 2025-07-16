@@ -19,7 +19,7 @@ import { AdminNotifications } from '@/components/admin/AdminNotifications';
 import { AdminLogs } from '@/components/admin/AdminLogs';
 
 const Admin = () => {
-  const { user, signOut } = useAuth();
+  const { user, signOut, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
   const [isAdmin, setIsAdmin] = useState(false);
@@ -35,6 +35,11 @@ const Admin = () => {
   useEffect(() => {
     const checkAdminAccess = async () => {
       try {
+        // Wait for auth loading to complete
+        if (authLoading) {
+          return;
+        }
+
         // Enhanced security checks
         const hostname = window.location.hostname;
         const isSecureDomain = hostname === 'updates.petitpoto.pro' ||
@@ -98,7 +103,7 @@ const Admin = () => {
     };
 
     checkAdminAccess();
-  }, [user, navigate, toast]);
+  }, [user, authLoading, navigate, toast]);
 
   const loadStats = async () => {
     try {
