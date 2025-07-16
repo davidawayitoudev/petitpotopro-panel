@@ -35,15 +35,42 @@ const Admin = () => {
   useEffect(() => {
     const checkAdminAccess = async () => {
       try {
-        // Check hostname
+        // Enhanced security checks
         const hostname = window.location.hostname;
-        if (hostname !== 'updates.petitpoto.pro' && 
-            hostname !== 'localhost' && 
-            !hostname.includes('lovableproject.com')) {
+        const isSecureDomain = hostname === 'updates.petitpoto.pro' ||
+                              hostname === 'localhost' ||
+                              hostname.includes('lovableproject.com');
+        
+        if (!isSecureDomain) {
           toast({
             title: "Accès refusé",
-            description: "Cette page n'est accessible que depuis updates.petitpoto.pro",
-            variant: "destructive"
+            description: "Cette page n'est accessible que depuis un domaine autorisé",
+            variant: "destructive",
+          });
+          navigate('/');
+          return;
+        }
+
+        // Verify admin status with database function
+        const { data: isAdminData, error: adminError } = await supabase
+          .rpc('is_admin' as any);
+
+        if (adminError) {
+          console.error('Admin check error:', adminError);
+          toast({
+            title: "Erreur de vérification",
+            description: "Impossible de vérifier les permissions d'administration",
+            variant: "destructive",
+          });
+          navigate('/');
+          return;
+        }
+
+        if (!isAdminData) {
+          toast({
+            title: "Accès refusé",
+            description: "Vous n'avez pas les permissions d'administration",
+            variant: "destructive",
           });
           navigate('/');
           return;

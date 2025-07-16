@@ -21,11 +21,11 @@ export function BettingModal({ isOpen, onClose, matchId, homeTeam, awayTeam, bet
   const betTypeText = betType === '1' ? homeTeam : betType === 'X' ? 'Match nul' : awayTeam;
   const potentialWin = amount ? Math.round(parseFloat(amount) * odds) : 0;
 
-  const handlePlaceBet = () => {
+  const handlePlaceBet = async () => {
     const betAmount = parseFloat(amount);
     if (isNaN(betAmount)) return;
 
-    const success = placeBet(matchId, homeTeam, awayTeam, betType, betAmount, odds);
+    const success = await placeBet(matchId, homeTeam, awayTeam, betType, betAmount, odds);
     if (success) {
       setAmount('');
       onClose();

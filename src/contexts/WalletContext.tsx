@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useToast } from '@/hooks/use-toast';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
 
 interface Bet {
   id: string;
@@ -18,81 +20,177 @@ interface Bet {
 interface WalletContextType {
   balance: number;
   bets: Bet[];
-  placeBet: (matchId: string, homeTeam: string, awayTeam: string, betType: '1' | 'X' | '2', amount: number, odds: number) => boolean;
-  addToWallet: (amount: number) => void;
+  loading: boolean;
+  placeBet: (matchId: string, homeTeam: string, awayTeam: string, betType: '1' | 'X' | '2', amount: number, odds: number) => Promise<boolean>;
+  addToWallet: (amount: number) => Promise<void>;
   settleBet: (betId: string, won: boolean) => void;
+  refreshWallet: () => Promise<void>;
 }
 
 const WalletContext = createContext<WalletContextType | undefined>(undefined);
 
 export function WalletProvider({ children }: { children: React.ReactNode }) {
-  const [balance, setBalance] = useState(5000); // Starting balance of 5000 FCFA
+  const [balance, setBalance] = useState(0);
   const [bets, setBets] = useState<Bet[]>([]);
+  const [loading, setLoading] = useState(true);
   const { toast } = useToast();
+  const { user } = useAuth();
 
-  const placeBet = (matchId: string, homeTeam: string, awayTeam: string, betType: '1' | 'X' | '2', amount: number, odds: number): boolean => {
-    if (amount > balance) {
-      toast({
-        title: "Solde insuffisant",
-        description: "Vous n'avez pas assez de crédit pour ce pari",
-        variant: "destructive",
-      });
-      return false;
-    }
-
-    if (amount < 100) {
-      toast({
-        title: "Montant trop faible",
-        description: "Le montant minimum est de 100 FCFA",
-        variant: "destructive",
-      });
-      return false;
-    }
-
-    if (amount > 10000) {
-      toast({
-        title: "Montant trop élevé",
-        description: "Le montant maximum est de 10 000 FCFA",
-        variant: "destructive",
-      });
-      return false;
-    }
-
-    const newBet: Bet = {
-      id: Date.now().toString(),
-      matchId,
-      homeTeam,
-      awayTeam,
-      betType,
-      amount,
-      odds,
-      potentialWin: amount * odds,
-      status: 'pending',
-      placedAt: new Date(),
-    };
-
-    setBalance(prev => prev - amount);
-    setBets(prev => [newBet, ...prev]);
-
-    const betTypeText = betType === '1' ? homeTeam : betType === 'X' ? 'Match nul' : awayTeam;
+  const refreshWallet = async () => {
+    if (!user) return;
     
-    toast({
-      title: "Pari placé avec succès!",
-      description: `${amount} FCFA sur ${betTypeText} - Gain potentiel: ${Math.round(amount * odds)} FCFA`,
-    });
+    try {
+      // Get wallet balance
+      const { data: wallet, error: walletError } = await supabase
+        .from('wallets')
+        .select('balance')
+        .eq('id', user.id)
+        .single();
 
-    return true;
+      if (walletError) throw walletError;
+      
+      setBalance(wallet?.balance || 0);
+
+      // Get user bets
+      const { data: betsData, error: betsError } = await supabase
+        .from('bets')
+        .select(`
+          id,
+          match_id,
+          amount,
+          odds,
+          prediction,
+          result,
+          created_at,
+          matches (
+            home_team,
+            away_team
+          )
+        `)
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false });
+
+      if (betsError) throw betsError;
+
+      const formattedBets: Bet[] = betsData?.map((bet: any) => ({
+        id: bet.id,
+        matchId: bet.match_id,
+        homeTeam: bet.matches?.home_team || '',
+        awayTeam: bet.matches?.away_team || '',
+        betType: bet.prediction as '1' | 'X' | '2',
+        amount: bet.amount,
+        odds: Number(bet.odds),
+        potentialWin: bet.amount * Number(bet.odds),
+        status: bet.result || 'pending',
+        placedAt: new Date(bet.created_at),
+      })) || [];
+
+      setBets(formattedBets);
+    } catch (error) {
+      console.error('Error refreshing wallet:', error);
+      toast({
+        title: "Erreur",
+        description: "Impossible de charger les données du portefeuille",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const addToWallet = (amount: number) => {
-    setBalance(prev => prev + amount);
-    toast({
-      title: "Rechargement réussi",
-      description: `${amount} FCFA ajoutés à votre portefeuille`,
-    });
+  const placeBet = async (matchId: string, homeTeam: string, awayTeam: string, betType: '1' | 'X' | '2', amount: number, odds: number): Promise<boolean> => {
+    if (!user) {
+      toast({
+        title: "Authentification requise",
+        description: "Vous devez être connecté pour placer un pari",
+        variant: "destructive",
+      });
+      return false;
+    }
+
+    try {
+      const { data, error } = await supabase.rpc('place_bet' as any, {
+        p_match_id: matchId,
+        p_amount: amount,
+        p_odds: odds,
+        p_prediction: betType
+      });
+
+      if (error) {
+        toast({
+          title: "Erreur",
+          description: error.message,
+          variant: "destructive",
+        });
+        return false;
+      }
+
+      const betTypeText = betType === '1' ? homeTeam : betType === 'X' ? 'Match nul' : awayTeam;
+      
+      toast({
+        title: "Pari placé avec succès!",
+        description: `${amount} FCFA sur ${betTypeText} - Gain potentiel: ${Math.round(amount * odds)} FCFA`,
+      });
+
+      // Refresh wallet data
+      await refreshWallet();
+      
+      return true;
+    } catch (error) {
+      console.error('Error placing bet:', error);
+      toast({
+        title: "Erreur",
+        description: "Impossible de placer le pari",
+        variant: "destructive",
+      });
+      return false;
+    }
+  };
+
+  const addToWallet = async (amount: number) => {
+    if (!user) {
+      toast({
+        title: "Authentification requise",
+        description: "Vous devez être connecté pour recharger votre portefeuille",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      const { data, error } = await supabase.rpc('add_wallet_funds' as any, {
+        p_amount: amount,
+        p_type: 'topup'
+      });
+
+      if (error) {
+        toast({
+          title: "Erreur",
+          description: error.message,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      toast({
+        title: "Rechargement réussi",
+        description: `${amount} FCFA ajoutés à votre portefeuille`,
+      });
+
+      // Refresh wallet data
+      await refreshWallet();
+    } catch (error) {
+      console.error('Error adding funds:', error);
+      toast({
+        title: "Erreur",
+        description: "Impossible d'ajouter les fonds",
+        variant: "destructive",
+      });
+    }
   };
 
   const settleBet = (betId: string, won: boolean) => {
+    // This is now handled by admin functions on the backend
     setBets(prev => prev.map(bet => {
       if (bet.id === betId) {
         const updatedBet: Bet = {
@@ -102,7 +200,6 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         };
 
         if (won) {
-          setBalance(prevBalance => prevBalance + bet.potentialWin);
           toast({
             title: "Félicitations!",
             description: `Vous avez gagné ${Math.round(bet.potentialWin)} FCFA!`,
@@ -115,13 +212,26 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     }));
   };
 
+  // Load wallet data when user changes
+  useEffect(() => {
+    if (user) {
+      refreshWallet();
+    } else {
+      setBalance(0);
+      setBets([]);
+      setLoading(false);
+    }
+  }, [user]);
+
   return (
     <WalletContext.Provider value={{
       balance,
       bets,
+      loading,
       placeBet,
       addToWallet,
       settleBet,
+      refreshWallet,
     }}>
       {children}
     </WalletContext.Provider>

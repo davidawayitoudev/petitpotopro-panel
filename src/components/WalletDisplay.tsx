@@ -9,9 +9,9 @@ export function WalletDisplay() {
   const { balance, addToWallet } = useWallet();
   const [showTopUpModal, setShowTopUpModal] = useState(false);
 
-  const handleTestTopUp = () => {
+  const handleTestTopUp = async () => {
     // Simulate SMS top-up for testing
-    addToWallet(1000);
+    await addToWallet(1000);
     setShowTopUpModal(false);
   };
 

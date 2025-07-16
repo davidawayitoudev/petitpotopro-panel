@@ -11,6 +11,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { NotificationCenter } from "./NotificationCenter";
 import { WalletDisplay } from "./WalletDisplay";
+import { SecurityStatusIndicator } from "./SecurityStatusIndicator";
 
 const Header = () => {
   const { user, signOut } = useAuth();
@@ -39,6 +40,9 @@ const Header = () => {
           {/* User Actions - only show when authenticated */}
           {user ? (
             <div className="flex items-center gap-2 md:gap-3">
+              {/* Security Status */}
+              <SecurityStatusIndicator />
+              
               {/* Wallet Display - hide on small screens */}
               <div className="hidden sm:block">
                 <WalletDisplay />
