@@ -14,6 +14,30 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_logs: {
+        Row: {
+          action: string
+          admin_user_id: string
+          created_at: string
+          details: Json | null
+          id: string
+        }
+        Insert: {
+          action: string
+          admin_user_id: string
+          created_at?: string
+          details?: Json | null
+          id?: string
+        }
+        Update: {
+          action?: string
+          admin_user_id?: string
+          created_at?: string
+          details?: Json | null
+          id?: string
+        }
+        Relationships: []
+      }
       bets: {
         Row: {
           amount: number
@@ -107,9 +131,11 @@ export type Database = {
         Row: {
           away_score: number | null
           away_team: string
+          away_team_id: string | null
           created_at: string
           home_score: number | null
           home_team: string
+          home_team_id: string | null
           id: string
           league_name: string | null
           minute: number | null
@@ -122,9 +148,11 @@ export type Database = {
         Insert: {
           away_score?: number | null
           away_team: string
+          away_team_id?: string | null
           created_at?: string
           home_score?: number | null
           home_team: string
+          home_team_id?: string | null
           id?: string
           league_name?: string | null
           minute?: number | null
@@ -137,9 +165,11 @@ export type Database = {
         Update: {
           away_score?: number | null
           away_team?: string
+          away_team_id?: string | null
           created_at?: string
           home_score?: number | null
           home_team?: string
+          home_team_id?: string | null
           id?: string
           league_name?: string | null
           minute?: number | null
@@ -149,7 +179,22 @@ export type Database = {
           start_time?: string
           status?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "matches_away_team_id_fkey"
+            columns: ["away_team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "matches_home_team_id_fkey"
+            columns: ["home_team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       notifications: {
         Row: {
@@ -217,6 +262,30 @@ export type Database = {
         }
         Relationships: []
       }
+      teams: {
+        Row: {
+          created_at: string
+          id: string
+          logo_url: string | null
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          logo_url?: string | null
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          logo_url?: string | null
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       transactions: {
         Row: {
           amount: number
@@ -256,6 +325,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          is_admin: boolean
           phone: string | null
           updated_at: string
           user_id: string
@@ -263,6 +333,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          is_admin?: boolean
           phone?: string | null
           updated_at?: string
           user_id: string
@@ -270,6 +341,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          is_admin?: boolean
           phone?: string | null
           updated_at?: string
           user_id?: string
@@ -299,7 +371,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      log_admin_action: {
+        Args: { action_text: string; details_json?: Json }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
