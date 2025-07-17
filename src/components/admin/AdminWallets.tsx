@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Wallet, Plus, ArrowUpDown } from 'lucide-react';
+import { formatFCFA } from '@/lib/fcfa';
 
 interface AdminWalletsProps {
   onStatsUpdate: () => void;
@@ -193,7 +194,7 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
                       <SelectContent>
                         {wallets.map(wallet => (
                           <SelectItem key={wallet.id} value={wallet.id}>
-                            {getUserPhone(wallet.id)} - {wallet.balance}€
+                            {getUserPhone(wallet.id)} - {formatFCFA(wallet.balance)}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -215,13 +216,13 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
                     </Select>
                   </div>
                   <div>
-                    <Label>Montant (€)</Label>
+                    <Label>Montant (FCFA)</Label>
                     <Input
                       type="number"
                       min="1"
                       value={walletAction.amount}
                       onChange={(e) => setWalletAction(prev => ({ ...prev, amount: e.target.value }))}
-                      placeholder="Montant en euros"
+                      placeholder="Montant en FCFA"
                     />
                   </div>
                   <div>
@@ -262,7 +263,7 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
                   </TableCell>
                   <TableCell>
                     <Badge variant={wallet.balance > 0 ? "default" : "secondary"}>
-                      {wallet.balance}€
+                      {formatFCFA(wallet.balance)}
                     </Badge>
                   </TableCell>
                   <TableCell>
@@ -311,7 +312,7 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
                   </TableCell>
                   <TableCell>
                     <span className={transaction.amount >= 0 ? 'text-green-600' : 'text-red-600'}>
-                      {transaction.amount >= 0 ? '+' : ''}{transaction.amount}€
+                      {transaction.amount >= 0 ? '+' : ''}{formatFCFA(Math.abs(transaction.amount))}
                     </span>
                   </TableCell>
                   <TableCell>
