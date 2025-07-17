@@ -32,12 +32,12 @@ export function useNotificationSimulator() {
       const randomEvent = events[Math.floor(Math.random() * events.length)];
 
       try {
-        await supabase.from('notifications').insert({
-          user_id: user.id,
-          match_id: randomMatchId,
-          type: randomEvent.type,
-          message: randomEvent.message,
-          is_read: false
+        // Use the notification function to ensure proper permissions
+        await supabase.rpc('create_notification', {
+          p_user_id: user.id,
+          p_type: randomEvent.type,
+          p_message: randomEvent.message,
+          p_match_id: randomEvent.type.includes('wallet') || randomEvent.type.includes('bet') ? null : randomMatchId
         });
       } catch (error) {
         console.error('Error creating notification:', error);

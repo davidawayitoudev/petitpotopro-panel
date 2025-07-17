@@ -140,7 +140,7 @@ const Index = () => {
               </div>
             ) : filteredMatches.length > 0 ? (
               filteredMatches.map((match) => (
-                <MatchCard key={match.id} {...match} />
+                <MatchCard key={match.id} {...match} matchId={match.id} />
               ))
             ) : (
               <div className="text-center py-8">

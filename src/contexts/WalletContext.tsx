@@ -127,6 +127,18 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
 
       const betTypeText = betType === '1' ? homeTeam : betType === 'X' ? 'Match nul' : awayTeam;
       
+      // Create notification for bet placement
+      try {
+        await supabase.rpc('create_notification', {
+          p_user_id: user.id,
+          p_type: 'bet_placed',
+          p_message: `Pari de ${amount} FCFA placé sur ${betTypeText} (cote: ${odds})`,
+          p_match_id: matchId
+        });
+      } catch (notificationError) {
+        console.error('Error creating bet notification:', notificationError);
+      }
+
       toast({
         title: "Pari placé avec succès!",
         description: `${amount} FCFA sur ${betTypeText} - Gain potentiel: ${Math.round(amount * odds)} FCFA`,
@@ -170,6 +182,17 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
           variant: "destructive",
         });
         return;
+      }
+
+      // Create notification for wallet top-up
+      try {
+        await supabase.rpc('create_notification', {
+          p_user_id: user.id,
+          p_type: 'wallet_topup',
+          p_message: `Recharge de ${amount} FCFA effectuée avec succès`
+        });
+      } catch (notificationError) {
+        console.error('Error creating wallet notification:', notificationError);
       }
 
       toast({
