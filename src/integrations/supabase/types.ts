@@ -512,6 +512,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_wallet_funds: {
+        Args: { p_amount: number; p_type?: string }
+        Returns: Json
+      }
       create_notification: {
         Args: {
           p_user_id: string
@@ -528,6 +532,15 @@ export type Database = {
       log_admin_action: {
         Args: { action_text: string; details_json?: Json }
         Returns: undefined
+      }
+      place_bet: {
+        Args: {
+          p_match_id: string
+          p_amount: number
+          p_odds: number
+          p_prediction: string
+        }
+        Returns: Json
       }
     }
     Enums: {
