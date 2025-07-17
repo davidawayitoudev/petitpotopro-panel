@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import Header from "@/components/Header";
 import MatchCard from "@/components/MatchCard";
@@ -13,11 +14,13 @@ import { useNavigate } from "react-router-dom";
 import { useNotificationSimulator } from "@/hooks/useNotificationSimulator";
 import { supabase } from "@/integrations/supabase/client";
 import { useFavorites } from "@/hooks/useFavorites";
+import { Loader2 } from "lucide-react";
 
 const Index = () => {
   const [activeFilter, setActiveFilter] = useState<"all" | "live" | "upcoming" | "finished">("all");
   const [matches, setMatches] = useState<Match[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const { favorites } = useFavorites();
@@ -29,6 +32,9 @@ const Index = () => {
   useEffect(() => {
     const fetchMatches = async () => {
       try {
+        setLoading(true);
+        setError(null);
+        
         const { data, error } = await supabase
           .from('matches')
           .select(`
@@ -40,6 +46,7 @@ const Index = () => {
 
         if (error) {
           console.error('Error fetching matches:', error);
+          setError('Impossible de charger les matchs. Veuillez réessayer.');
           return;
         }
 
@@ -96,12 +103,30 @@ const Index = () => {
         setMatches(transformedMatches);
       } catch (error) {
         console.error('Error fetching matches:', error);
+        setError('Une erreur est survenue lors du chargement des matchs.');
       } finally {
         setLoading(false);
       }
     };
 
     fetchMatches();
+
+    // Set up real-time subscription for match updates
+    const channel = supabase
+      .channel('matches-changes')
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'matches'
+      }, () => {
+        // Refetch matches when changes occur
+        fetchMatches();
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, []);
 
   // Filter and sort matches based on active filter
@@ -142,6 +167,11 @@ const Index = () => {
   const upcomingCount = matches.filter(m => m.status === "upcoming").length;
   const finishedCount = matches.filter(m => m.status === "finished").length;
 
+  const handleRetry = () => {
+    setError(null);
+    window.location.reload();
+  };
+
   return (
     <WalletProvider>
       <div className="min-h-screen bg-background">
@@ -176,62 +206,89 @@ const Index = () => {
             </div>
           )}
 
+          {/* Error State */}
+          {error && (
+            <div className="px-4 mt-4">
+              <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-4 text-center">
+                <p className="text-destructive mb-3">{error}</p>
+                <Button variant="outline" onClick={handleRetry}>
+                  Réessayer
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Loading State */}
+          {loading && (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="h-8 w-8 animate-spin" />
+              <span className="ml-2">Chargement des matchs...</span>
+            </div>
+          )}
+
           {/* Match Filters */}
-          <div className="mt-6">
-            <MatchFilters 
-              activeFilter={activeFilter}
-              onFilterChange={setActiveFilter}
-              liveCount={liveCount}
-              upcomingCount={upcomingCount}
-              finishedCount={finishedCount}
-              totalCount={matches.length}
-            />
-          </div>
+          {!loading && !error && (
+            <div className="mt-6">
+              <MatchFilters 
+                activeFilter={activeFilter}
+                onFilterChange={setActiveFilter}
+                liveCount={liveCount}
+                upcomingCount={upcomingCount}
+                finishedCount={finishedCount}
+                totalCount={matches.length}
+              />
+            </div>
+          )}
 
           {/* Matches List */}
-          <div className="px-4 py-4 space-y-4">
-            {loading ? (
-              <div className="text-center py-8">
-                <p className="text-muted-foreground">Chargement des matchs...</p>
-              </div>
-            ) : filteredMatches.length > 0 ? (
-              filteredMatches.map((match) => (
-                <MatchCard key={match.id} {...match} matchId={match.id} />
-              ))
-            ) : (
-              <div className="text-center py-8">
-                <p className="text-muted-foreground">Aucun match trouvé</p>
-              </div>
-            )}
-          </div>
+          {!loading && !error && (
+            <div className="px-4 py-4 space-y-4">
+              {filteredMatches.length > 0 ? (
+                filteredMatches.map((match) => (
+                  <MatchCard key={match.id} {...match} matchId={match.id} />
+                ))
+              ) : (
+                <div className="text-center py-8">
+                  <p className="text-muted-foreground">
+                    {activeFilter === "all" 
+                      ? "Aucun match disponible"
+                      : `Aucun match ${activeFilter === "live" ? "en direct" : activeFilter === "upcoming" ? "à venir" : "terminé"}`
+                    }
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Betting History */}
-          {user && (
+          {user && !loading && (
             <div className="px-4 pb-4">
               <BettingHistory />
             </div>
           )}
 
           {/* Quick Stats */}
-          <div className="px-4 pb-6">
-            <div className="bg-card border border-border rounded-lg p-4">
-              <h3 className="font-semibold text-sm mb-3">Statistiques du jour</h3>
-              <div className="grid grid-cols-3 gap-4 text-center">
-                <div>
-                  <div className="text-2xl font-bold text-primary">{matches.length}</div>
-                  <div className="text-xs text-muted-foreground">Total matchs</div>
-                </div>
-                <div>
-                  <div className="text-2xl font-bold text-warning">{liveCount}</div>
-                  <div className="text-xs text-muted-foreground">En direct</div>
-                </div>
-                <div>
-                  <div className="text-2xl font-bold text-accent">{upcomingCount}</div>
-                  <div className="text-xs text-muted-foreground">À venir</div>
+          {!loading && !error && matches.length > 0 && (
+            <div className="px-4 pb-6">
+              <div className="bg-card border border-border rounded-lg p-4">
+                <h3 className="font-semibold text-sm mb-3">Statistiques du jour</h3>
+                <div className="grid grid-cols-3 gap-4 text-center">
+                  <div>
+                    <div className="text-2xl font-bold text-primary">{matches.length}</div>
+                    <div className="text-xs text-muted-foreground">Total matchs</div>
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold text-warning">{liveCount}</div>
+                    <div className="text-xs text-muted-foreground">En direct</div>
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold text-accent">{upcomingCount}</div>
+                    <div className="text-xs text-muted-foreground">À venir</div>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
+          )}
         </div>
         
         <Toaster />

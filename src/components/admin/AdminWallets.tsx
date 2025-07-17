@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
@@ -9,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { Wallet, Plus, ArrowUpDown } from 'lucide-react';
+import { Wallet, Plus, ArrowUpDown, Loader2 } from 'lucide-react';
 import { formatFCFA } from '@/lib/fcfa';
 
 interface AdminWalletsProps {
@@ -22,6 +23,8 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
   const [transactions, setTransactions] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [processing, setProcessing] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const [walletAction, setWalletAction] = useState({
     phone_number: '',
     amount: '',
@@ -37,14 +40,23 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
     try {
       setLoading(true);
       const [walletsResult, transactionsResult, usersResult] = await Promise.all([
-        supabase.from('wallets').select('*'),
-        supabase.from('transactions').select('*').order('created_at', { ascending: false }).limit(100),
+        supabase.from('wallets').select('*').order('updated_at', { ascending: false }),
+        supabase.from('transactions').select('*').order('created_at', { ascending: false }).limit(50),
         supabase.from('user_profiles').select('user_id, phone').order('created_at', { ascending: false })
       ]);
 
-      if (walletsResult.error) throw walletsResult.error;
-      if (transactionsResult.error) throw transactionsResult.error;
-      if (usersResult.error) throw usersResult.error;
+      if (walletsResult.error) {
+        console.error('Error loading wallets:', walletsResult.error);
+        throw walletsResult.error;
+      }
+      if (transactionsResult.error) {
+        console.error('Error loading transactions:', transactionsResult.error);
+        throw transactionsResult.error;
+      }
+      if (usersResult.error) {
+        console.error('Error loading users:', usersResult.error);
+        throw usersResult.error;
+      }
 
       setWallets(walletsResult.data || []);
       setTransactions(transactionsResult.data || []);
@@ -62,21 +74,33 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
   };
 
   const processWalletAction = async () => {
+    if (!walletAction.phone_number?.trim() || !walletAction.amount?.trim()) {
+      toast({
+        title: "Erreur",
+        description: "Veuillez remplir tous les champs obligatoires",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    const amount = parseInt(walletAction.amount);
+    if (isNaN(amount) || amount <= 0) {
+      toast({
+        title: "Erreur",
+        description: "Veuillez entrer un montant valide",
+        variant: "destructive"
+      });
+      return;
+    }
+
     try {
-      if (!walletAction.phone_number || !walletAction.amount) {
-        toast({
-          title: "Erreur",
-          description: "Veuillez remplir tous les champs obligatoires",
-          variant: "destructive"
-        });
-        return;
-      }
+      setProcessing(true);
 
       // Find user by phone number
       const { data: userProfile, error: userError } = await supabase
         .from('user_profiles')
         .select('user_id')
-        .eq('phone', walletAction.phone_number)
+        .eq('phone', walletAction.phone_number.trim())
         .single();
 
       if (userError || !userProfile) {
@@ -95,12 +119,25 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
         .eq('id', userProfile.user_id)
         .single();
 
-      if (walletError) throw walletError;
+      if (walletError) {
+        console.error('Error fetching wallet:', walletError);
+        throw walletError;
+      }
 
-      const amount = parseInt(walletAction.amount);
+      const currentBalance = wallet?.balance || 0;
       const newBalance = walletAction.type === 'topup' 
-        ? wallet.balance + amount 
-        : Math.max(0, wallet.balance - amount); // Prevent negative balance
+        ? currentBalance + amount 
+        : Math.max(0, currentBalance - amount);
+
+      // Check if withdrawal would result in negative balance
+      if (walletAction.type === 'withdrawal' && currentBalance < amount) {
+        toast({
+          title: "Erreur",
+          description: `Solde insuffisant. Solde actuel: ${formatFCFA(currentBalance)}`,
+          variant: "destructive"
+        });
+        return;
+      }
 
       // Update wallet balance
       const { error: updateError } = await supabase
@@ -108,7 +145,10 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
         .update({ balance: newBalance })
         .eq('id', userProfile.user_id);
 
-      if (updateError) throw updateError;
+      if (updateError) {
+        console.error('Error updating wallet:', updateError);
+        throw updateError;
+      }
 
       // Record transaction
       const { error: transactionError } = await supabase
@@ -119,21 +159,33 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
           type: walletAction.type
         }]);
 
-      if (transactionError) throw transactionError;
+      if (transactionError) {
+        console.error('Error creating transaction:', transactionError);
+        throw transactionError;
+      }
 
+      // Log admin action
       await supabase.rpc('log_admin_action', {
         action_text: `Traitement portefeuille ${walletAction.type}`,
-        details_json: { ...walletAction, user_id: userProfile.user_id }
+        details_json: { 
+          ...walletAction, 
+          user_id: userProfile.user_id,
+          previous_balance: currentBalance,
+          new_balance: newBalance
+        }
       });
 
       toast({ 
         title: "Succès", 
-        description: `${walletAction.type === 'topup' ? 'Crédit' : 'Débit'} effectué avec succès` 
+        description: `${walletAction.type === 'topup' ? 'Crédit' : 'Débit'} de ${formatFCFA(amount)} effectué avec succès`
       });
       
+      // Reset form and close dialog
       setWalletAction({ phone_number: '', amount: '', type: 'topup', description: '' });
-      await loadData();
-      onStatsUpdate();
+      setDialogOpen(false);
+      
+      // Refresh data
+      await Promise.all([loadData(), onStatsUpdate()]);
     } catch (error) {
       console.error('Error processing wallet action:', error);
       toast({
@@ -141,6 +193,8 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
         description: "Impossible de traiter l'action sur le portefeuille",
         variant: "destructive"
       });
+    } finally {
+      setProcessing(false);
     }
   };
 
@@ -150,30 +204,31 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
   };
 
   const getTransactionTypeText = (type: string) => {
-    switch (type) {
-      case 'topup': return 'Crédit';
-      case 'bet': return 'Pari';
-      case 'bet_win': return 'Gain';
-      case 'withdrawal': return 'Retrait';
-      default: return type;
-    }
+    const typeMap = {
+      'topup': 'Crédit',
+      'bet': 'Pari',
+      'bet_win': 'Gain',
+      'withdrawal': 'Retrait'
+    };
+    return typeMap[type] || type;
   };
 
   const getTransactionBadgeVariant = (type: string) => {
-    switch (type) {
-      case 'topup': 
-      case 'bet_win': 
-        return 'default';
-      case 'bet': 
-      case 'withdrawal': 
-        return 'destructive';
-      default: 
-        return 'secondary';
-    }
+    const positiveTypes = ['topup', 'bet_win'];
+    const negativeTypes = ['bet', 'withdrawal'];
+    
+    if (positiveTypes.includes(type)) return 'default';
+    if (negativeTypes.includes(type)) return 'destructive';
+    return 'secondary';
   };
 
   if (loading) {
-    return <div className="p-6 text-center">Chargement des portefeuilles...</div>;
+    return (
+      <div className="flex items-center justify-center p-8">
+        <Loader2 className="h-8 w-8 animate-spin" />
+        <span className="ml-2">Chargement des portefeuilles...</span>
+      </div>
+    );
   }
 
   return (
@@ -186,7 +241,7 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
               <Wallet className="h-5 w-5" />
               <span>Gestion des Portefeuilles</span>
             </div>
-            <Dialog>
+            <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
               <DialogTrigger asChild>
                 <Button>
                   <Plus className="h-4 w-4 mr-2" />
@@ -205,6 +260,7 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
                       value={walletAction.phone_number}
                       onChange={(e) => setWalletAction(prev => ({ ...prev, phone_number: e.target.value }))}
                       placeholder="Entrer le numéro de téléphone"
+                      disabled={processing}
                     />
                   </div>
                   <div>
@@ -212,6 +268,7 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
                     <Select
                       value={walletAction.type}
                       onValueChange={(value) => setWalletAction(prev => ({ ...prev, type: value }))}
+                      disabled={processing}
                     >
                       <SelectTrigger>
                         <SelectValue />
@@ -230,6 +287,7 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
                       value={walletAction.amount}
                       onChange={(e) => setWalletAction(prev => ({ ...prev, amount: e.target.value }))}
                       placeholder="Montant en FCFA"
+                      disabled={processing}
                     />
                   </div>
                   <div>
@@ -238,10 +296,22 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
                       value={walletAction.description}
                       onChange={(e) => setWalletAction(prev => ({ ...prev, description: e.target.value }))}
                       placeholder="Description de l'action"
+                      disabled={processing}
                     />
                   </div>
-                  <Button onClick={processWalletAction} className="w-full">
-                    Exécuter l'Action
+                  <Button 
+                    onClick={processWalletAction} 
+                    className="w-full"
+                    disabled={processing}
+                  >
+                    {processing ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        Traitement...
+                      </>
+                    ) : (
+                      'Exécuter l\'Action'
+                    )}
                   </Button>
                 </div>
               </DialogContent>
@@ -249,37 +319,49 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Numéro de téléphone</TableHead>
-                <TableHead>Solde</TableHead>
-                <TableHead>Dernière Mise à Jour</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {wallets.map((wallet) => (
-                <TableRow key={wallet.id}>
-                  <TableCell>
-                    <div className="flex flex-col">
-                      <span>{getUserPhone(wallet.id)}</span>
-                      <span className="text-sm text-muted-foreground">
-                        {wallet.id.slice(0, 8)}...
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={wallet.balance > 0 ? "default" : "secondary"}>
-                      {formatFCFA(wallet.balance)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    {new Date(wallet.updated_at).toLocaleDateString('fr-FR')}
-                  </TableCell>
+          {wallets.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              Aucun portefeuille trouvé
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Numéro de téléphone</TableHead>
+                  <TableHead>Solde</TableHead>
+                  <TableHead>Dernière Mise à Jour</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {wallets.map((wallet) => (
+                  <TableRow key={wallet.id}>
+                    <TableCell>
+                      <div className="flex flex-col">
+                        <span className="font-medium">{getUserPhone(wallet.id)}</span>
+                        <span className="text-sm text-muted-foreground">
+                          {wallet.id.slice(0, 8)}...
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={wallet.balance > 0 ? "default" : "secondary"}>
+                        {formatFCFA(wallet.balance)}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      {new Date(wallet.updated_at).toLocaleDateString('fr-FR', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                      })}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
 
@@ -292,43 +374,55 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Numéro de téléphone</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Montant</TableHead>
-                <TableHead>Date</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {transactions.slice(0, 20).map((transaction) => (
-                <TableRow key={transaction.id}>
-                  <TableCell>
-                    <div className="flex flex-col">
-                      <span>{getUserPhone(transaction.user_id)}</span>
-                      <span className="text-sm text-muted-foreground">
-                        {transaction.user_id.slice(0, 8)}...
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={getTransactionBadgeVariant(transaction.type)}>
-                      {getTransactionTypeText(transaction.type)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <span className={transaction.amount >= 0 ? 'text-green-600' : 'text-red-600'}>
-                      {transaction.amount >= 0 ? '+' : ''}{formatFCFA(Math.abs(transaction.amount))}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    {new Date(transaction.created_at).toLocaleString('fr-FR')}
-                  </TableCell>
+          {transactions.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              Aucune transaction trouvée
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Numéro de téléphone</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Montant</TableHead>
+                  <TableHead>Date</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {transactions.slice(0, 20).map((transaction) => (
+                  <TableRow key={transaction.id}>
+                    <TableCell>
+                      <div className="flex flex-col">
+                        <span className="font-medium">{getUserPhone(transaction.user_id)}</span>
+                        <span className="text-sm text-muted-foreground">
+                          {transaction.user_id.slice(0, 8)}...
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={getTransactionBadgeVariant(transaction.type)}>
+                        {getTransactionTypeText(transaction.type)}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <span className={transaction.amount >= 0 ? 'text-green-600 font-medium' : 'text-red-600 font-medium'}>
+                        {transaction.amount >= 0 ? '+' : ''}{formatFCFA(Math.abs(transaction.amount))}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      {new Date(transaction.created_at).toLocaleString('fr-FR', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                      })}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
     </div>

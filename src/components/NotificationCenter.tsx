@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { Bell, X, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,7 @@ export function NotificationCenter() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -52,74 +54,79 @@ export function NotificationCenter() {
   const fetchNotifications = async () => {
     if (!user) return;
 
-    const { data, error } = await supabase
-      .from('notifications')
-      .select('*')
-      .eq('user_id', user.id)
-      .order('created_at', { ascending: false })
-      .limit(20);
+    try {
+      setLoading(true);
+      const { data, error } = await supabase
+        .from('notifications')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false })
+        .limit(20);
 
-    if (error) {
+      if (error) {
+        console.error('Error fetching notifications:', error);
+        return;
+      }
+
+      setNotifications(data || []);
+      setUnreadCount((data || []).filter(n => !n.is_read).length);
+    } catch (error) {
       console.error('Error fetching notifications:', error);
-      return;
+    } finally {
+      setLoading(false);
     }
-
-    setNotifications(data || []);
-    setUnreadCount((data || []).filter(n => !n.is_read).length);
   };
 
   const markAsRead = async (notificationId: string) => {
-    const { error } = await supabase
-      .from('notifications')
-      .update({ is_read: true })
-      .eq('id', notificationId);
+    try {
+      const { error } = await supabase
+        .from('notifications')
+        .update({ is_read: true })
+        .eq('id', notificationId);
 
-    if (!error) {
-      setNotifications(prev => 
-        prev.map(n => n.id === notificationId ? { ...n, is_read: true } : n)
-      );
-      setUnreadCount(prev => Math.max(0, prev - 1));
+      if (!error) {
+        setNotifications(prev => 
+          prev.map(n => n.id === notificationId ? { ...n, is_read: true } : n)
+        );
+        setUnreadCount(prev => Math.max(0, prev - 1));
+      }
+    } catch (error) {
+      console.error('Error marking notification as read:', error);
     }
   };
 
   const markAllAsRead = async () => {
     if (!user) return;
 
-    const { error } = await supabase
-      .from('notifications')
-      .update({ is_read: true })
-      .eq('user_id', user.id)
-      .eq('is_read', false);
+    try {
+      const { error } = await supabase
+        .from('notifications')
+        .update({ is_read: true })
+        .eq('user_id', user.id)
+        .eq('is_read', false);
 
-    if (!error) {
-      setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
-      setUnreadCount(0);
+      if (!error) {
+        setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+        setUnreadCount(0);
+      }
+    } catch (error) {
+      console.error('Error marking all notifications as read:', error);
     }
   };
 
   const getNotificationIcon = (type: string) => {
-    switch (type) {
-      case 'goal':
-        return '⚽';
-      case 'match_start':
-        return '🚨';
-      case 'card':
-        return '🟨';
-      case 'red_card':
-        return '🟥';
-      case 'wallet_topup':
-        return '💳';
-      case 'wallet_withdraw':
-        return '💳';
-      case 'bet_placed':
-        return '🏆';
-      case 'bet_won':
-        return '🏆';
-      case 'bet_lost':
-        return '🏆';
-      default:
-        return '📢';
-    }
+    const iconMap = {
+      'goal': '⚽',
+      'match_start': '🚨',
+      'card': '🟨',
+      'red_card': '🟥',
+      'wallet_topup': '💳',
+      'wallet_withdraw': '💳',
+      'bet_placed': '🏆',
+      'bet_won': '🏆',
+      'bet_lost': '🏆'
+    };
+    return iconMap[type] || '📢';
   };
 
   const getNotificationCategory = (type: string) => {
@@ -172,7 +179,11 @@ export function NotificationCenter() {
         </SheetHeader>
 
         <ScrollArea className="h-[calc(100vh-8rem)] mt-4">
-          {notifications.length === 0 ? (
+          {loading ? (
+            <div className="flex items-center justify-center py-8">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+            </div>
+          ) : notifications.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
               <Bell className="h-12 w-12 mb-4 opacity-50" />
               <p className="text-center">Aucune notification</p>
