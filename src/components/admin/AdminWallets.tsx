@@ -22,6 +22,7 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
   const [wallets, setWallets] = useState<any[]>([]);
   const [transactions, setTransactions] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
+  const [registeredPhones, setRegisteredPhones] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -39,10 +40,11 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
   const loadData = async () => {
     try {
       setLoading(true);
-      const [walletsResult, transactionsResult, usersResult] = await Promise.all([
+      const [walletsResult, transactionsResult, usersResult, phonesResult] = await Promise.all([
         supabase.from('wallets').select('*').order('updated_at', { ascending: false }),
         supabase.from('transactions').select('*').order('created_at', { ascending: false }).limit(50),
-        supabase.from('user_profiles').select('user_id, phone').order('created_at', { ascending: false })
+        supabase.from('user_profiles').select('user_id, phone').order('created_at', { ascending: false }),
+        supabase.from('user_profiles').select('user_id, phone').not('phone', 'is', null).order('phone')
       ]);
 
       if (walletsResult.error) {
@@ -57,10 +59,15 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
         console.error('Error loading users:', usersResult.error);
         throw usersResult.error;
       }
+      if (phonesResult.error) {
+        console.error('Error loading phones:', phonesResult.error);
+        throw phonesResult.error;
+      }
 
       setWallets(walletsResult.data || []);
       setTransactions(transactionsResult.data || []);
       setUsers(usersResult.data || []);
+      setRegisteredPhones(phonesResult.data || []);
     } catch (error) {
       console.error('Error loading wallet data:', error);
       toast({
@@ -77,7 +84,7 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
     if (!walletAction.phone_number?.trim() || !walletAction.amount?.trim()) {
       toast({
         title: "Erreur",
-        description: "Veuillez remplir tous les champs obligatoires",
+        description: "Veuillez sélectionner un numéro de téléphone et entrer un montant",
         variant: "destructive"
       });
       return;
@@ -87,7 +94,7 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
     if (isNaN(amount) || amount <= 0) {
       toast({
         title: "Erreur",
-        description: "Veuillez entrer un montant valide",
+        description: "Veuillez entrer un montant valide supérieur à 0",
         variant: "destructive"
       });
       return;
@@ -117,7 +124,7 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
         .from('wallets')
         .select('balance')
         .eq('id', userProfile.user_id)
-        .single();
+        .maybeSingle();
 
       if (walletError) {
         console.error('Error fetching wallet:', walletError);
@@ -125,9 +132,6 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
       }
 
       const currentBalance = wallet?.balance || 0;
-      const newBalance = walletAction.type === 'topup' 
-        ? currentBalance + amount 
-        : Math.max(0, currentBalance - amount);
 
       // Check if withdrawal would result in negative balance
       if (walletAction.type === 'withdrawal' && currentBalance < amount) {
@@ -139,11 +143,18 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
         return;
       }
 
-      // Update wallet balance
+      const newBalance = walletAction.type === 'topup' 
+        ? currentBalance + amount 
+        : Math.max(0, currentBalance - amount);
+
+      // Update wallet balance or create wallet if it doesn't exist
       const { error: updateError } = await supabase
         .from('wallets')
-        .update({ balance: newBalance })
-        .eq('id', userProfile.user_id);
+        .upsert({ 
+          id: userProfile.user_id, 
+          balance: newBalance,
+          updated_at: new Date().toISOString()
+        });
 
       if (updateError) {
         console.error('Error updating wallet:', updateError);
@@ -177,7 +188,7 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
 
       toast({ 
         title: "Succès", 
-        description: `${walletAction.type === 'topup' ? 'Crédit' : 'Débit'} de ${formatFCFA(amount)} effectué avec succès`
+        description: `${walletAction.type === 'topup' ? 'Crédit' : 'Débit'} de ${formatFCFA(amount)} effectué avec succès pour ${walletAction.phone_number}`
       });
       
       // Reset form and close dialog
@@ -190,7 +201,7 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
       console.error('Error processing wallet action:', error);
       toast({
         title: "Erreur",
-        description: "Impossible de traiter l'action sur le portefeuille",
+        description: "Impossible de traiter l'action sur le portefeuille. Veuillez réessayer.",
         variant: "destructive"
       });
     } finally {
@@ -255,13 +266,27 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
                 <div className="space-y-4">
                   <div>
                     <Label>Numéro de téléphone</Label>
-                    <Input
-                      type="tel"
+                    <Select
                       value={walletAction.phone_number}
-                      onChange={(e) => setWalletAction(prev => ({ ...prev, phone_number: e.target.value }))}
-                      placeholder="Entrer le numéro de téléphone"
+                      onValueChange={(value) => setWalletAction(prev => ({ ...prev, phone_number: value }))}
                       disabled={processing}
-                    />
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Sélectionner un numéro de téléphone" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {registeredPhones.map((phone) => (
+                          <SelectItem key={phone.user_id} value={phone.phone}>
+                            {phone.phone}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {registeredPhones.length === 0 && (
+                      <p className="text-sm text-muted-foreground mt-1">
+                        Aucun numéro de téléphone enregistré trouvé
+                      </p>
+                    )}
                   </div>
                   <div>
                     <Label>Type d'action</Label>
@@ -284,6 +309,7 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
                     <Input
                       type="number"
                       min="1"
+                      step="1"
                       value={walletAction.amount}
                       onChange={(e) => setWalletAction(prev => ({ ...prev, amount: e.target.value }))}
                       placeholder="Montant en FCFA"
