@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { LogOut, Users, Trophy, Wallet, Bell, Activity, Shield } from 'lucide-react';
+import { formatFCFA } from '@/lib/fcfa';
 
 // Component imports for each admin section
 import { AdminMatches } from '@/components/admin/AdminMatches';
@@ -210,7 +211,7 @@ const Admin = () => {
               <Wallet className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{stats.totalWalletBalance}€</div>
+              <div className="text-2xl font-bold">{formatFCFA(stats.totalWalletBalance)}</div>
             </CardContent>
           </Card>
         </div>
