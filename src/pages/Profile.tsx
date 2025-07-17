@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,31 +34,8 @@ const Profile = () => {
   const [hasPhoneChanges, setHasPhoneChanges] = useState(false);
   const [hasPasswordChanges, setHasPasswordChanges] = useState(false);
 
-  // All useEffect hooks
-  useEffect(() => {
-    if (user) {
-      fetchProfile();
-    }
-  }, [user]);
-
-  useEffect(() => {
-    setHasPhoneChanges(phoneNumber !== profile.phone);
-  }, [phoneNumber, profile.phone]);
-
-  useEffect(() => {
-    setHasPasswordChanges(
-      currentPassword.length > 0 && 
-      newPassword.length > 0 && 
-      confirmPassword.length > 0
-    );
-  }, [currentPassword, newPassword, confirmPassword]);
-
-  // Early return only after all hooks are called
-  if (!user) {
-    return <Navigate to="/auth" replace />;
-  }
-
-  const fetchProfile = async () => {
+  // Memoize fetchProfile to prevent unnecessary re-renders
+  const fetchProfile = useCallback(async () => {
     if (!user) return;
     
     try {
@@ -85,7 +62,33 @@ const Profile = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user, toast]);
+
+  // All useEffect hooks with proper dependencies
+  useEffect(() => {
+    if (user) {
+      fetchProfile();
+    } else {
+      setLoading(false);
+    }
+  }, [user, fetchProfile]);
+
+  useEffect(() => {
+    setHasPhoneChanges(phoneNumber !== profile.phone);
+  }, [phoneNumber, profile.phone]);
+
+  useEffect(() => {
+    setHasPasswordChanges(
+      currentPassword.length > 0 && 
+      newPassword.length > 0 && 
+      confirmPassword.length > 0
+    );
+  }, [currentPassword, newPassword, confirmPassword]);
+
+  // Early return only after all hooks are called
+  if (!user) {
+    return <Navigate to="/auth" replace />;
+  }
 
   const validatePhoneNumber = (phone: string): boolean => {
     const togoPhoneRegex = /^[79]\d{7}$/;
@@ -221,7 +224,16 @@ const Profile = () => {
   };
 
   const handleSignOut = async () => {
-    await signOut();
+    try {
+      await signOut();
+    } catch (error) {
+      console.error('Erreur lors de la déconnexion:', error);
+      toast({
+        title: "Erreur",
+        description: "Impossible de se déconnecter.",
+        variant: "destructive"
+      });
+    }
   };
 
   if (loading) {
