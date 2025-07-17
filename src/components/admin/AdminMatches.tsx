@@ -76,12 +76,14 @@ export const AdminMatches: React.FC<AdminMatchesProps> = ({ onStatsUpdate }) => 
       const selectedHomeTeam = teams.find(t => t.id === newMatch.home_team_id);
       const selectedAwayTeam = teams.find(t => t.id === newMatch.away_team_id);
 
+      // Convert the local datetime-local input to proper timezone
+      const localDate = new Date(newMatch.start_time);
       const matchData = {
         home_team: selectedHomeTeam?.name || newMatch.home_team,
         away_team: selectedAwayTeam?.name || newMatch.away_team,
         home_team_id: newMatch.home_team_id || null,
         away_team_id: newMatch.away_team_id || null,
-        start_time: newMatch.start_time,
+        start_time: localDate.toISOString(),
         status: newMatch.status,
         odds_home: newMatch.odds_home ? parseFloat(newMatch.odds_home) : null,
         odds_draw: newMatch.odds_draw ? parseFloat(newMatch.odds_draw) : null,
@@ -153,8 +155,12 @@ export const AdminMatches: React.FC<AdminMatchesProps> = ({ onStatsUpdate }) => 
 
   const handleEditMatch = (match: any) => {
     setEditingMatch(match);
+    // Convert the UTC time to local time for the datetime-local input
+    const matchDate = new Date(match.start_time);
+    const localDateTime = new Date(matchDate.getTime() - matchDate.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    
     setEditFormData({
-      start_time: new Date(match.start_time).toISOString().slice(0, 16),
+      start_time: localDateTime,
       status: match.status,
       odds_home: match.odds_home || '',
       odds_draw: match.odds_draw || '',
@@ -168,8 +174,10 @@ export const AdminMatches: React.FC<AdminMatchesProps> = ({ onStatsUpdate }) => 
     if (!editingMatch) return;
     
     try {
+      // Convert the local datetime-local input back to proper timezone
+      const localDate = new Date(editFormData.start_time);
       const updates = {
-        start_time: editFormData.start_time,
+        start_time: localDate.toISOString(),
         status: editFormData.status,
         odds_home: editFormData.odds_home ? parseFloat(editFormData.odds_home) : null,
         odds_draw: editFormData.odds_draw ? parseFloat(editFormData.odds_draw) : null,

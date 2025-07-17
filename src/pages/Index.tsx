@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
 import { useNotificationSimulator } from "@/hooks/useNotificationSimulator";
 import { supabase } from "@/integrations/supabase/client";
+import { useFavorites } from "@/hooks/useFavorites";
 
 const Index = () => {
   const [activeFilter, setActiveFilter] = useState<"all" | "live" | "upcoming" | "finished">("all");
@@ -19,6 +20,7 @@ const Index = () => {
   const [loading, setLoading] = useState(true);
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
+  const { favorites } = useFavorites();
   
   // Simulate real-time notifications for demo
   useNotificationSimulator();
@@ -42,27 +44,54 @@ const Index = () => {
         }
 
         // Transform Supabase data to Match interface
-        const transformedMatches: Match[] = (data || []).map(match => ({
-          id: match.id,
-          homeTeam: match.home_team_rel?.name || match.home_team,
-          awayTeam: match.away_team_rel?.name || match.away_team,
-          homeTeamLogo: match.home_team_rel?.logo_url,
-          awayTeamLogo: match.away_team_rel?.logo_url,
-          homeScore: match.home_score,
-          awayScore: match.away_score,
-          status: match.status as "upcoming" | "live" | "finished",
-          startTime: new Date(match.start_time).toLocaleTimeString('fr-FR', { 
-            hour: '2-digit', 
-            minute: '2-digit' 
-          }),
-          minute: match.minute,
-          leagueName: match.league_name || "Championnat National",
-          odds: match.odds_home && match.odds_draw && match.odds_away ? {
-            home: Number(match.odds_home),
-            draw: Number(match.odds_draw),
-            away: Number(match.odds_away)
-          } : undefined
-        }));
+        const transformedMatches: Match[] = (data || []).map(match => {
+          const matchDate = new Date(match.start_time);
+          let startTime = '';
+          
+          // Format time based on match status
+          if (match.status === 'upcoming') {
+            // Show date and time for upcoming matches
+            startTime = matchDate.toLocaleString('fr-FR', {
+              day: '2-digit',
+              month: '2-digit',
+              hour: '2-digit',
+              minute: '2-digit'
+            });
+          } else if (match.status === 'finished') {
+            // Show only date for finished matches
+            startTime = matchDate.toLocaleDateString('fr-FR', {
+              day: '2-digit',
+              month: '2-digit'
+            });
+          } else {
+            // For live matches, show time only
+            startTime = matchDate.toLocaleTimeString('fr-FR', {
+              hour: '2-digit',
+              minute: '2-digit'
+            });
+          }
+
+          return {
+            id: match.id,
+            homeTeam: match.home_team_rel?.name || match.home_team,
+            awayTeam: match.away_team_rel?.name || match.away_team,
+            homeTeamLogo: match.home_team_rel?.logo_url,
+            awayTeamLogo: match.away_team_rel?.logo_url,
+            homeScore: match.home_score,
+            awayScore: match.away_score,
+            status: match.status as "upcoming" | "live" | "finished",
+            startTime,
+            minute: match.minute,
+            leagueName: match.league_name || "Championnat National",
+            odds: match.odds_home && match.odds_draw && match.odds_away ? {
+              home: Number(match.odds_home),
+              draw: Number(match.odds_draw),
+              away: Number(match.odds_away)
+            } : undefined,
+            // Store original date for sorting
+            originalStartTime: match.start_time
+          };
+        });
 
         setMatches(transformedMatches);
       } catch (error) {
@@ -75,11 +104,38 @@ const Index = () => {
     fetchMatches();
   }, []);
 
-  // Filter matches based on active filter
-  const filteredMatches = matches.filter(match => {
-    if (activeFilter === "all") return true;
-    return match.status === activeFilter;
-  });
+  // Filter and sort matches based on active filter
+  const filteredMatches = matches
+    .filter(match => {
+      if (activeFilter === "all") return true;
+      return match.status === activeFilter;
+    })
+    .sort((a, b) => {
+      // Define status priority: live > upcoming > finished
+      const statusPriority = { live: 3, upcoming: 2, finished: 1 };
+      
+      // For "all" filter, sort by status priority first
+      if (activeFilter === "all") {
+        const statusDiff = statusPriority[b.status] - statusPriority[a.status];
+        if (statusDiff !== 0) return statusDiff;
+      }
+      
+      // Within same status, favorites come first
+      const aIsFavorite = favorites.includes(a.id);
+      const bIsFavorite = favorites.includes(b.id);
+      
+      if (aIsFavorite && !bIsFavorite) return -1;
+      if (!aIsFavorite && bIsFavorite) return 1;
+      
+      // Finally sort by start time (earliest first for upcoming, latest first for finished)
+      const aTime = new Date(a.originalStartTime || a.startTime).getTime();
+      const bTime = new Date(b.originalStartTime || b.startTime).getTime();
+      
+      if (a.status === 'finished') {
+        return bTime - aTime; // Latest finished matches first
+      }
+      return aTime - bTime; // Earliest upcoming matches first
+    });
 
   // Count matches by status
   const liveCount = matches.filter(m => m.status === "live").length;
