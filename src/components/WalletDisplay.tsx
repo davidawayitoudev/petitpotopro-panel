@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -21,7 +22,7 @@ export function WalletDisplay() {
       <div className="flex items-center gap-3 sm:flex-row flex-col sm:space-y-0 space-y-2 w-full">
         <div className="bg-primary-hover/30 px-3 py-2 rounded-lg flex items-center gap-2 justify-center sm:justify-start w-full sm:w-auto">
           <Wallet className="h-4 w-4 text-primary-foreground" />
-          <span className="text-sm font-semibold text-primary-foreground whitespace-nowrap">{balance.toLocaleString()} FCFA</span>
+          <span className="text-sm font-semibold text-primary-foreground whitespace-nowrap">0 FCFA</span>
         </div>
         
         <Button 
