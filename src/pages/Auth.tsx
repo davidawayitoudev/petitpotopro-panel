@@ -66,11 +66,6 @@ const Auth = () => {
     username: null
   });
 
-  // Redirect if already authenticated
-  if (user) {
-    return <Navigate to="/" replace />;
-  }
-
   const validateEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   const validatePhone = (phone: string) => /^[79][0-9]{7}$/.test(phone.replace(/\s/g, ''));
   const validateAge = (age: string) => {
@@ -138,6 +133,11 @@ const Auth = () => {
       return () => clearTimeout(timeout);
     }
   }, [formData.username, isLogin, checkUsernameExists]);
+
+  // Redirect if already authenticated - after all hooks
+  if (user) {
+    return <Navigate to="/" replace />;
+  }
 
   const handleInputChange = (field: string, value: string) => {
     let processedValue = value;

@@ -85,7 +85,7 @@ const Profile = () => {
     );
   }, [currentPassword, newPassword, confirmPassword]);
 
-  // Early return only after all hooks are called
+  // Conditional rendering without early return to avoid hook issues
   if (!user) {
     return <Navigate to="/auth" replace />;
   }
