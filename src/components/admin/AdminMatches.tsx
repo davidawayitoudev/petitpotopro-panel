@@ -22,6 +22,7 @@ export const AdminMatches: React.FC<AdminMatchesProps> = ({ onStatsUpdate }) => 
   const [teams, setTeams] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingMatch, setEditingMatch] = useState<any>(null);
+  const [editFormData, setEditFormData] = useState<any>({});
   const [selectedMatchForEvents, setSelectedMatchForEvents] = useState<any>(null);
   const [newMatch, setNewMatch] = useState({
     home_team: '',
@@ -147,6 +148,41 @@ export const AdminMatches: React.FC<AdminMatchesProps> = ({ onStatsUpdate }) => 
         description: "Impossible de mettre à jour le match",
         variant: "destructive"
       });
+    }
+  };
+
+  const handleEditMatch = (match: any) => {
+    setEditingMatch(match);
+    setEditFormData({
+      start_time: new Date(match.start_time).toISOString().slice(0, 16),
+      status: match.status,
+      odds_home: match.odds_home || '',
+      odds_draw: match.odds_draw || '',
+      odds_away: match.odds_away || '',
+      home_score: match.home_score || 0,
+      away_score: match.away_score || 0
+    });
+  };
+
+  const saveMatchEdit = async () => {
+    if (!editingMatch) return;
+    
+    try {
+      const updates = {
+        start_time: editFormData.start_time,
+        status: editFormData.status,
+        odds_home: editFormData.odds_home ? parseFloat(editFormData.odds_home) : null,
+        odds_draw: editFormData.odds_draw ? parseFloat(editFormData.odds_draw) : null,
+        odds_away: editFormData.odds_away ? parseFloat(editFormData.odds_away) : null,
+        home_score: parseInt(editFormData.home_score.toString()) || 0,
+        away_score: parseInt(editFormData.away_score.toString()) || 0
+      };
+
+      await updateMatch(editingMatch.id, updates);
+      setEditingMatch(null);
+      setEditFormData({});
+    } catch (error) {
+      console.error('Error saving match edit:', error);
     }
   };
 
@@ -337,19 +373,14 @@ export const AdminMatches: React.FC<AdminMatchesProps> = ({ onStatsUpdate }) => 
                   </TableCell>
                   <TableCell>
                     <div className="flex space-x-2">
-                      <Select
-                        value={match.status}
-                        onValueChange={(value) => updateMatch(match.id, { status: value })}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleEditMatch(match)}
                       >
-                        <SelectTrigger className="w-32">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="upcoming">À venir</SelectItem>
-                          <SelectItem value="live">En direct</SelectItem>
-                          <SelectItem value="finished">Terminé</SelectItem>
-                        </SelectContent>
-                      </Select>
+                        <Edit className="h-3 w-3 mr-1" />
+                        Modifier
+                      </Button>
                       <Button
                         size="sm"
                         variant="outline"
@@ -367,6 +398,97 @@ export const AdminMatches: React.FC<AdminMatchesProps> = ({ onStatsUpdate }) => 
           </Table>
         </CardContent>
       </Card>
+
+      {/* Edit Match Dialog */}
+      {editingMatch && (
+        <Dialog open={!!editingMatch} onOpenChange={() => setEditingMatch(null)}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>
+                Modifier le Match: {editingMatch.home_team_rel?.name || editingMatch.home_team} vs {editingMatch.away_team_rel?.name || editingMatch.away_team}
+              </DialogTitle>
+            </DialogHeader>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="col-span-2">
+                <Label>Date et Heure</Label>
+                <Input
+                  type="datetime-local"
+                  value={editFormData.start_time}
+                  onChange={(e) => setEditFormData(prev => ({ ...prev, start_time: e.target.value }))}
+                />
+              </div>
+              <div>
+                <Label>Statut</Label>
+                <Select
+                  value={editFormData.status}
+                  onValueChange={(value) => setEditFormData(prev => ({ ...prev, status: value }))}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="upcoming">À venir</SelectItem>
+                    <SelectItem value="live">En direct</SelectItem>
+                    <SelectItem value="finished">Terminé</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div></div>
+              <div>
+                <Label>Cote Domicile</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={editFormData.odds_home}
+                  onChange={(e) => setEditFormData(prev => ({ ...prev, odds_home: e.target.value }))}
+                />
+              </div>
+              <div>
+                <Label>Cote Match Nul</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={editFormData.odds_draw}
+                  onChange={(e) => setEditFormData(prev => ({ ...prev, odds_draw: e.target.value }))}
+                />
+              </div>
+              <div>
+                <Label>Cote Extérieur</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={editFormData.odds_away}
+                  onChange={(e) => setEditFormData(prev => ({ ...prev, odds_away: e.target.value }))}
+                />
+              </div>
+              <div>
+                <Label>Score Domicile</Label>
+                <Input
+                  type="number"
+                  value={editFormData.home_score}
+                  onChange={(e) => setEditFormData(prev => ({ ...prev, home_score: parseInt(e.target.value) || 0 }))}
+                />
+              </div>
+              <div>
+                <Label>Score Extérieur</Label>
+                <Input
+                  type="number"
+                  value={editFormData.away_score}
+                  onChange={(e) => setEditFormData(prev => ({ ...prev, away_score: parseInt(e.target.value) || 0 }))}
+                />
+              </div>
+            </div>
+            <div className="flex gap-2 mt-4">
+              <Button onClick={saveMatchEdit} className="flex-1">
+                Sauvegarder
+              </Button>
+              <Button variant="outline" onClick={() => setEditingMatch(null)} className="flex-1">
+                Annuler
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
 
       {/* Match Events Dialog */}
       {selectedMatchForEvents && (
