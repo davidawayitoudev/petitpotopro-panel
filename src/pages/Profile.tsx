@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,21 +19,22 @@ interface UserProfile {
 const Profile = () => {
   const { user, signOut } = useAuth();
   const { toast } = useToast();
+  
+  // Initialize all state hooks first
   const [profile, setProfile] = useState<UserProfile>({ phone: '' });
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  
   const [phoneNumber, setPhoneNumber] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  
   const [hasPhoneChanges, setHasPhoneChanges] = useState(false);
   const [hasPasswordChanges, setHasPasswordChanges] = useState(false);
 
+  // All useEffect hooks
   useEffect(() => {
     if (user) {
       fetchProfile();
@@ -50,6 +52,11 @@ const Profile = () => {
       confirmPassword.length > 0
     );
   }, [currentPassword, newPassword, confirmPassword]);
+
+  // Early return only after all hooks are called
+  if (!user) {
+    return <Navigate to="/auth" replace />;
+  }
 
   const fetchProfile = async () => {
     if (!user) return;
@@ -70,22 +77,24 @@ const Profile = () => {
       setPhoneNumber(profileData.phone || '');
     } catch (error) {
       console.error('Erreur lors du chargement du profil:', error);
+      toast({
+        title: "Erreur",
+        description: "Impossible de charger le profil.",
+        variant: "destructive"
+      });
     } finally {
       setLoading(false);
     }
   };
 
   const validatePhoneNumber = (phone: string): boolean => {
-    // Togo format: starts with 7 or 9, example: 90 08 75 74
     const togoPhoneRegex = /^[79]\d{7}$/;
     return togoPhoneRegex.test(phone.replace(/\s+/g, ''));
   };
 
   const formatPhoneNumber = (value: string): string => {
-    // Remove all non-digits
     const digits = value.replace(/\D/g, '');
     
-    // Format as XX XX XX XX
     if (digits.length <= 2) return digits;
     if (digits.length <= 4) return `${digits.slice(0, 2)} ${digits.slice(2)}`;
     if (digits.length <= 6) return `${digits.slice(0, 2)} ${digits.slice(2, 4)} ${digits.slice(4)}`;
@@ -146,7 +155,6 @@ const Profile = () => {
 
       setProfile({ phone: cleanPhone });
       
-      // Envoyer l'email de confirmation
       await sendPhoneUpdateConfirmation(phoneNumber);
       
       toast({
@@ -216,8 +224,19 @@ const Profile = () => {
     await signOut();
   };
 
-  if (!user) {
-    return <Navigate to="/auth" replace />;
+  if (loading) {
+    return (
+      <WalletProvider>
+        <div className="min-h-screen bg-background">
+          <Header />
+          <div className="container mx-auto px-4 py-6">
+            <div className="flex items-center justify-center">
+              <div className="text-center">Chargement...</div>
+            </div>
+          </div>
+        </div>
+      </WalletProvider>
+    );
   }
 
   return (
@@ -282,7 +301,7 @@ const Profile = () => {
                     onChange={handlePhoneChange}
                     placeholder="90 08 75 74"
                     maxLength={11}
-                    disabled={loading}
+                    disabled={loading || updating}
                   />
                   <p className="text-xs text-muted-foreground mt-1">
                     Format: doit commencer par 7 ou 9 (ex: 90 08 75 74)
@@ -317,6 +336,7 @@ const Profile = () => {
                       value={currentPassword}
                       onChange={(e) => setCurrentPassword(e.target.value)}
                       placeholder="Votre mot de passe actuel"
+                      disabled={updating}
                     />
                     <Button
                       type="button"
@@ -339,6 +359,7 @@ const Profile = () => {
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="Votre nouveau mot de passe"
+                      disabled={updating}
                     />
                     <Button
                       type="button"
@@ -361,6 +382,7 @@ const Profile = () => {
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Confirmez votre nouveau mot de passe"
+                      disabled={updating}
                     />
                     <Button
                       type="button"
