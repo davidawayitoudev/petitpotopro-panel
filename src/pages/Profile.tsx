@@ -77,7 +77,7 @@ const Profile = () => {
 
   const validatePhoneNumber = (phone: string): boolean => {
     // Togo format: starts with 7 or 9, example: 90 08 75 74
-    const togoPhoneRegex = /^[79]\d{1}\s?\d{2}\s?\d{2}\s?\d{2}$/;
+    const togoPhoneRegex = /^[79]\d{7}$/;
     return togoPhoneRegex.test(phone.replace(/\s+/g, ''));
   };
 
@@ -97,11 +97,35 @@ const Profile = () => {
     setPhoneNumber(formatted);
   };
 
+  const sendPhoneUpdateConfirmation = async (newPhone: string) => {
+    try {
+      const userName = user?.user_metadata?.first_name || user?.email?.split('@')[0] || 'Utilisateur';
+      
+      const { error } = await supabase.functions.invoke('send-phone-update-confirmation', {
+        body: {
+          userEmail: user?.email,
+          userName,
+          newPhoneNumber: newPhone
+        }
+      });
+
+      if (error) {
+        console.error('Erreur lors de l\'envoi de l\'email:', error);
+      }
+    } catch (error) {
+      console.error('Erreur lors de l\'envoi de l\'email de confirmation:', error);
+    }
+  };
+
   const updatePhone = async () => {
-    if (!user || !validatePhoneNumber(phoneNumber)) {
+    if (!user) return;
+
+    const cleanPhone = phoneNumber.replace(/\s+/g, '');
+    
+    if (!validatePhoneNumber(cleanPhone)) {
       toast({
         title: "Erreur",
-        description: "Le numéro de téléphone doit commencer par 7 ou 9 et avoir le format correct.",
+        description: "Le numéro de téléphone doit commencer par 7 ou 9 et contenir 8 chiffres (ex: 90 08 75 74).",
         variant: "destructive"
       });
       return;
@@ -113,15 +137,21 @@ const Profile = () => {
         .from('user_profiles')
         .upsert({ 
           user_id: user.id, 
-          phone: phoneNumber 
+          phone: cleanPhone 
+        }, {
+          onConflict: 'user_id'
         });
 
       if (error) throw error;
 
-      setProfile({ phone: phoneNumber });
+      setProfile({ phone: cleanPhone });
+      
+      // Envoyer l'email de confirmation
+      await sendPhoneUpdateConfirmation(phoneNumber);
+      
       toast({
         title: "Succès",
-        description: "Numéro de téléphone mis à jour avec succès."
+        description: "Numéro de téléphone mis à jour avec succès. Un email de confirmation a été envoyé."
       });
     } catch (error) {
       console.error('Erreur lors de la mise à jour du téléphone:', error);
@@ -264,7 +294,7 @@ const Profile = () => {
                   disabled={!hasPhoneChanges || updating}
                   className="w-full md:w-auto"
                 >
-                  Mettre à jour le téléphone
+                  {updating ? "Mise à jour..." : "Mettre à jour le téléphone"}
                 </Button>
               </CardContent>
             </Card>
@@ -349,7 +379,7 @@ const Profile = () => {
                   disabled={!hasPasswordChanges || updating}
                   className="w-full md:w-auto"
                 >
-                  Changer le mot de passe
+                  {updating ? "Mise à jour..." : "Changer le mot de passe"}
                 </Button>
               </CardContent>
             </Card>
