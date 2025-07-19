@@ -1,47 +1,32 @@
 import { Menu, Wallet, ChevronDown, User, Info, Trophy, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { NotificationCenter } from "./NotificationCenter";
 import { WalletDisplay } from "./WalletDisplay";
 import { SecurityStatusIndicator } from "./SecurityStatusIndicator";
-
 const Header = () => {
-  const { user, signOut } = useAuth();
+  const {
+    user,
+    signOut
+  } = useAuth();
   const navigate = useNavigate();
-
   const handleSignOut = async () => {
     await signOut();
     navigate('/auth');
   };
-
-  return (
-    <header className="bg-gradient-to-r from-primary to-primary-hover text-primary-foreground shadow-lg sticky top-0 z-50">
+  return <header className="bg-gradient-to-r from-primary to-primary-hover text-primary-foreground shadow-lg sticky top-0 z-50">
       <div className="container mx-auto px-4 py-3">
         <div className="flex items-center justify-between">
           {/* Logo */}
-          <div 
-            className="flex items-center gap-2 cursor-pointer" 
-            onClick={() => navigate('/')}
-          >
-            <img 
-              src="/lovable-uploads/2f0cd80f-d8e7-418e-b3d9-1999906915b2.png" 
-              alt="Zemoz Petitpoto Logo" 
-              className="w-8 h-8 object-contain"
-            />
-            <h1 className="text-xl font-bold">Zemoz Petitpoto</h1>
+          <div className="flex items-center gap-2 cursor-pointer" onClick={() => navigate('/')}>
+            <img src="/lovable-uploads/2f0cd80f-d8e7-418e-b3d9-1999906915b2.png" alt="Zemoz Petitpoto Logo" className="w-8 h-8 object-contain" />
+            <h1 className="font-bold text-base text-left">PetitPoto</h1>
           </div>
 
           {/* User Actions - only show when authenticated */}
-          {user ? (
-            <div className="flex items-center gap-2 md:gap-3">
+          {user ? <div className="flex items-center gap-2 md:gap-3">
               {/* Security Status */}
               <SecurityStatusIndicator />
               
@@ -95,19 +80,11 @@ const Header = () => {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-            </div>
-          ) : (
-            <Button 
-              onClick={() => navigate('/auth')}
-              className="bg-accent hover:bg-accent/90 text-accent-foreground px-3 md:px-4 text-sm md:text-base"
-            >
+            </div> : <Button onClick={() => navigate('/auth')} className="bg-accent hover:bg-accent/90 text-accent-foreground px-3 md:px-4 text-sm md:text-base">
               Se connecter
-            </Button>
-          )}
+            </Button>}
         </div>
       </div>
-    </header>
-  );
+    </header>;
 };
-
 export default Header;
