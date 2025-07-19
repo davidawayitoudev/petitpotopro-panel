@@ -84,8 +84,7 @@ const Informations = () => {
                           <img
                             src={info.image_url}
                             alt={info.title}
-                            className="w-full max-h-64 object-cover rounded-md"
-                            style={{ aspectRatio: '16/9' }}
+                            className="w-full max-h-64 object-contain rounded-md"
                           />
                         </div>
                       )}
