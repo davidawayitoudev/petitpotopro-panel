@@ -73,12 +73,19 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
 
       if (betsError) throw betsError;
 
+      // Convert database format back to UI format
+      const predictionToUIMap = {
+        'home': '1',
+        'draw': 'X', 
+        'away': '2'
+      };
+
       const formattedBets: Bet[] = betsData?.map((bet: any) => ({
         id: bet.id,
         matchId: bet.match_id,
         homeTeam: bet.matches?.home_team || '',
         awayTeam: bet.matches?.away_team || '',
-        betType: bet.prediction as '1' | 'X' | '2',
+        betType: predictionToUIMap[bet.prediction as keyof typeof predictionToUIMap] as '1' | 'X' | '2',
         amount: bet.amount,
         odds: Number(bet.odds),
         potentialWin: bet.amount * Number(bet.odds),
@@ -110,11 +117,18 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     }
 
     try {
+      // Convert betType to database format
+      const predictionMap = {
+        '1': 'home',
+        'X': 'draw', 
+        '2': 'away'
+      };
+
       const { data, error } = await supabase.rpc('place_bet' as any, {
         p_match_id: matchId,
         p_amount: amount,
         p_odds: odds,
-        p_prediction: betType
+        p_prediction: predictionMap[betType]
       });
 
       if (error) {
