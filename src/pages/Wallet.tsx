@@ -95,7 +95,7 @@ export default function Wallet() {
     switch (type) {
       case 'topup':
         return <ArrowUpCircle className="h-4 w-4 text-green-600" />;
-      case 'withdraw':
+      case 'withdrawal':
         return <ArrowDownCircle className="h-4 w-4 text-red-600" />;
       case 'bet':
         return <ArrowDownCircle className="h-4 w-4 text-orange-600" />;
@@ -111,7 +111,7 @@ export default function Wallet() {
       case 'topup':
       case 'win':
         return 'text-green-600';
-      case 'withdraw':
+      case 'withdrawal':
       case 'bet':
         return 'text-red-600';
       default:
@@ -123,7 +123,7 @@ export default function Wallet() {
     switch (type) {
       case 'topup':
         return 'Recharge';
-      case 'withdraw':
+      case 'withdrawal':
         return 'Retrait';
       case 'bet':
         return 'Pari';
@@ -309,7 +309,7 @@ export default function Wallet() {
                     </div>
                     <div className={`text-right ${getTransactionColor(transaction.type)}`}>
                       <span className="font-semibold">
-                        {transaction.type === 'bet' || transaction.type === 'withdraw' ? '-' : '+'}
+                        {transaction.type === 'bet' || transaction.type === 'withdrawal' ? '-' : '+'}
                         {transaction.amount.toLocaleString()} FCFA
                       </span>
                     </div>
