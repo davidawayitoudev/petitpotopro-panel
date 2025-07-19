@@ -542,6 +542,10 @@ export type Database = {
         Args: { p_email: string }
         Returns: Json
       }
+      create_missing_profiles: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       create_notification: {
         Args: {
           p_user_id: string
@@ -550,6 +554,10 @@ export type Database = {
           p_match_id?: string
         }
         Returns: string
+      }
+      create_profile_for_user: {
+        Args: { p_user_id: string }
+        Returns: Json
       }
       get_all_users_with_profiles: {
         Args: Record<PropertyKey, never>
