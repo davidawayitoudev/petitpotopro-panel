@@ -30,7 +30,10 @@ const Admin = () => {
     totalUsers: 0,
     totalMatches: 0,
     totalBets: 0,
-    totalWalletBalance: 0
+    totalWalletBalance: 0,
+    totalPendingBets: 0,
+    totalPotentialWinnings: 0,
+    effectiveBalance: 0
   });
 
   // Check if admin and hostname
@@ -112,21 +115,28 @@ const Admin = () => {
 
   const loadStats = async () => {
     try {
-      // Load dashboard statistics
-      const [usersResult, matchesResult, betsResult, walletsResult] = await Promise.all([
+      // Load dashboard statistics and betting statistics
+      const [usersResult, matchesResult, betsResult, walletsResult, bettingStatsResult] = await Promise.all([
         supabase.from('user_profiles').select('id', { count: 'exact' }),
         supabase.from('matches').select('id', { count: 'exact' }),
         supabase.from('bets').select('id', { count: 'exact' }),
-        supabase.from('wallets').select('balance')
+        supabase.from('wallets').select('balance'),
+        supabase.rpc('get_betting_statistics' as any)
       ]);
 
       const totalWalletBalance = walletsResult.data?.reduce((sum, wallet) => sum + (wallet.balance || 0), 0) || 0;
+      
+      // Extract betting statistics
+      const bettingStats = bettingStatsResult.data || {};
 
       setStats({
         totalUsers: usersResult.count || 0,
         totalMatches: matchesResult.count || 0,
         totalBets: betsResult.count || 0,
-        totalWalletBalance
+        totalWalletBalance,
+        totalPendingBets: bettingStats.total_pending_bets || 0,
+        totalPotentialWinnings: bettingStats.total_potential_winnings || 0,
+        effectiveBalance: bettingStats.effective_balance || 0
       });
     } catch (error) {
       console.error('Error loading stats:', error);
@@ -175,7 +185,7 @@ const Admin = () => {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Dashboard Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Utilisateurs Total</CardTitle>
@@ -213,6 +223,19 @@ const Admin = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{formatFCFA(stats.totalWalletBalance)}</div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Paris Total en Cours</CardTitle>
+              <Bell className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-lg font-bold text-orange-600">{formatFCFA(stats.totalPendingBets)}</div>
+              <div className="text-xs text-muted-foreground">
+                Gains potentiels: {formatFCFA(stats.totalPotentialWinnings)}
+              </div>
             </CardContent>
           </Card>
         </div>

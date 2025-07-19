@@ -585,6 +585,10 @@ export type Database = {
           phone_number: string
         }[]
       }
+      get_betting_statistics: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_user_statistics: {
         Args: Record<PropertyKey, never>
         Returns: Json
