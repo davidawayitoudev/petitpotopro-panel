@@ -287,6 +287,16 @@ const Profile = () => {
                 
                 <div>
                   <Label className="flex items-center gap-2 text-sm font-medium">
+                    <Phone className="h-4 w-4" />
+                    Téléphone
+                  </Label>
+                  <div className="text-muted-foreground">
+                    {profile.phone ? formatPhoneNumber(profile.phone) : 'Non renseigné'}
+                  </div>
+                </div>
+                
+                <div>
+                  <Label className="flex items-center gap-2 text-sm font-medium">
                     <Mail className="h-4 w-4" />
                     Email
                   </Label>
