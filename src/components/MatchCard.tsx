@@ -25,7 +25,7 @@ interface MatchCardProps {
   minute?: number;
   leagueName: string;
   venue?: string;
-  matchId?: string;
+  matchId: string;
 }
 
 const MatchCard = ({
@@ -41,7 +41,7 @@ const MatchCard = ({
   minute,
   leagueName,
   venue,
-  matchId = `${homeTeam}-${awayTeam}`
+  matchId
 }: MatchCardProps) => {
   const [bettingModal, setBettingModal] = useState<{
     isOpen: boolean;
@@ -249,7 +249,7 @@ const MatchCard = ({
       <BettingModal
         isOpen={bettingModal.isOpen}
         onClose={closeBettingModal}
-        matchId={`${homeTeam}-${awayTeam}`}
+        matchId={matchId}
         homeTeam={homeTeam}
         awayTeam={awayTeam}
         betType={bettingModal.betType}

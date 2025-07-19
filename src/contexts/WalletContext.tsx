@@ -125,13 +125,6 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       };
 
       const dbPrediction = predictionMap[betType];
-      console.log('Placing bet with:', {
-        p_match_id: matchId,
-        p_amount: amount,
-        p_odds: odds,
-        p_prediction: dbPrediction,
-        betType: betType
-      });
 
       const { data, error } = await supabase.rpc('place_bet' as any, {
         p_match_id: matchId,
