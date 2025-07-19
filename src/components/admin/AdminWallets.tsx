@@ -175,25 +175,33 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
         throw transactionError;
       }
 
-      // Create notification for the user
-      await supabase.rpc('create_notification', {
-        p_user_id: userProfile.user_id,
-        p_type: walletAction.type === 'topup' ? 'wallet_topup' : 'wallet_withdraw',
-        p_message: walletAction.type === 'topup' 
-          ? `Recharge de ${amount} FCFA effectuée avec succès`
-          : `Retrait de ${amount} FCFA effectué avec succès`
-      });
+      // Create notification for the user (non-blocking)
+      try {
+        await supabase.rpc('create_notification', {
+          p_user_id: userProfile.user_id,
+          p_type: walletAction.type === 'topup' ? 'wallet_topup' : 'wallet_withdraw',
+          p_message: walletAction.type === 'topup' 
+            ? `Recharge de ${formatFCFA(amount)} effectuée avec succès`
+            : `Retrait de ${formatFCFA(amount)} effectué avec succès`
+        });
+      } catch (notificationError) {
+        console.error('Error creating notification (non-blocking):', notificationError);
+      }
 
-      // Log admin action
-      await supabase.rpc('log_admin_action', {
-        action_text: `Traitement portefeuille ${walletAction.type}`,
-        details_json: { 
-          ...walletAction, 
-          user_id: userProfile.user_id,
-          previous_balance: currentBalance,
-          new_balance: newBalance
-        }
-      });
+      // Log admin action (non-blocking)
+      try {
+        await supabase.rpc('log_admin_action', {
+          action_text: `Traitement portefeuille ${walletAction.type}`,
+          details_json: { 
+            ...walletAction, 
+            user_id: userProfile.user_id,
+            previous_balance: currentBalance,
+            new_balance: newBalance
+          }
+        });
+      } catch (logError) {
+        console.error('Error logging admin action (non-blocking):', logError);
+      }
 
       toast({ 
         title: "Succès", 
@@ -208,11 +216,28 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
       await Promise.all([loadData(), onStatsUpdate()]);
     } catch (error) {
       console.error('Error processing wallet action:', error);
-      toast({
-        title: "Erreur",
-        description: "Impossible de traiter l'action sur le portefeuille. Veuillez réessayer.",
-        variant: "destructive"
-      });
+      
+      // More specific error messages
+      const errorMessage = error.message || error.toString();
+      if (errorMessage.includes('wallet') || errorMessage.includes('balance')) {
+        toast({
+          title: "Erreur",
+          description: "Erreur lors de la mise à jour du portefeuille. Veuillez vérifier les données.",
+          variant: "destructive"
+        });
+      } else if (errorMessage.includes('transaction')) {
+        toast({
+          title: "Erreur",
+          description: "Erreur lors de l'enregistrement de la transaction. Veuillez vérifier l'historique.",
+          variant: "destructive"
+        });
+      } else {
+        toast({
+          title: "Erreur",
+          description: "Impossible de traiter l'action sur le portefeuille. Veuillez réessayer.",
+          variant: "destructive"
+        });
+      }
     } finally {
       setProcessing(false);
     }
