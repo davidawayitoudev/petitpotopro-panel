@@ -534,6 +534,10 @@ export type Database = {
         Args: { p_amount: number; p_type?: string }
         Returns: Json
       }
+      admin_delete_user: {
+        Args: { p_user_id: string }
+        Returns: Json
+      }
       admin_reset_user_password: {
         Args: { p_email: string }
         Returns: Json
@@ -546,6 +550,32 @@ export type Database = {
           p_match_id?: string
         }
         Returns: string
+      }
+      get_all_users_with_profiles: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          auth_user_id: string
+          email: string
+          created_at: string
+          last_sign_in_at: string
+          confirmed_at: string
+          profile_id: string
+          is_admin: boolean
+          is_locked: boolean
+          locked_at: string
+          locked_by: string
+          lock_reason: string
+          failed_login_attempts: number
+          last_login_at: string
+          phone: string
+          profile_created_at: string
+          first_name: string
+          last_name: string
+          username: string
+          age: number
+          address: string
+          phone_number: string
+        }[]
       }
       get_user_statistics: {
         Args: Record<PropertyKey, never>

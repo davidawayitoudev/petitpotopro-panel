@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-import { Search, Shield, User, Lock, Unlock, RotateCcw, Users, UserCheck, UserX, Calendar, Activity, Mail } from 'lucide-react';
+import { Search, Shield, User, Lock, Unlock, RotateCcw, Users, UserCheck, UserX, Calendar, Activity, Mail, Trash2 } from 'lucide-react';
 
 interface AdminUsersProps {
   onStatsUpdate: () => void;
@@ -21,7 +21,6 @@ interface AdminUsersProps {
 export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
   const { toast } = useToast();
   const [users, setUsers] = useState<any[]>([]);
-  const [profiles, setProfiles] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [stats, setStats] = useState<any>({});
@@ -38,23 +37,12 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
     try {
       setLoading(true);
       
-      // Get users from auth.users (via profiles table which has user_id reference)
-      const { data: profilesData, error: profilesError } = await supabase
-        .from('user_profiles')
-        .select('*')
-        .order('created_at', { ascending: false });
+      // Get all users including those without profiles using the new function
+      const { data: allUsers, error } = await supabase.rpc('get_all_users_with_profiles');
 
-      if (profilesError) throw profilesError;
+      if (error) throw error;
 
-      // Get additional user data from profiles table
-      const { data: additionalProfiles, error: additionalError } = await supabase
-        .from('profiles')
-        .select('*');
-
-      if (additionalError) throw additionalError;
-
-      setUsers(profilesData || []);
-      setProfiles(additionalProfiles || []);
+      setUsers(allUsers || []);
     } catch (error) {
       console.error('Error loading users:', error);
       toast({
@@ -79,12 +67,19 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
 
   const toggleUserAdmin = async (userId: string, currentStatus: boolean) => {
     try {
-      const { error } = await supabase
-        .from('user_profiles')
-        .update({ is_admin: !currentStatus })
-        .eq('user_id', userId);
-      
-      if (error) throw error;
+      // Create user_profiles record if it doesn't exist
+      if (!currentStatus) {
+        await supabase
+          .from('user_profiles')
+          .upsert({ user_id: userId, is_admin: true }, { onConflict: 'user_id' });
+      } else {
+        const { error } = await supabase
+          .from('user_profiles')
+          .update({ is_admin: false })
+          .eq('user_id', userId);
+        
+        if (error) throw error;
+      }
 
       await supabase.rpc('log_admin_action', {
         action_text: !currentStatus ? 'Promu utilisateur admin' : 'Rétrogradé utilisateur admin',
@@ -169,17 +164,44 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
     }
   };
 
-  const getUserProfile = (userId: string) => {
-    return profiles.find(p => p.user_id === userId);
+  const deleteUser = async (userId: string, userEmail: string) => {
+    try {
+      const { data, error } = await supabase.rpc('admin_delete_user', {
+        p_user_id: userId
+      });
+      
+      if (error) throw error;
+      
+      if (data && typeof data === 'object' && 'error' in data) {
+        throw new Error(data.error as string);
+      }
+
+      toast({ 
+        title: "Succès", 
+        description: "Utilisateur supprimé définitivement" 
+      });
+      
+      await loadUsers();
+      await loadStats();
+      onStatsUpdate();
+    } catch (error) {
+      console.error('Error deleting user:', error);
+      toast({
+        title: "Erreur",
+        description: "Impossible de supprimer l'utilisateur",
+        variant: "destructive"
+      });
+    }
   };
 
+
   const filteredUsers = users.filter(user => {
-    const profile = getUserProfile(user.user_id);
     const searchLower = searchTerm.toLowerCase();
     return (
-      (profile?.first_name?.toLowerCase().includes(searchLower)) ||
-      (profile?.last_name?.toLowerCase().includes(searchLower)) ||
-      (user.phone?.toLowerCase().includes(searchLower))
+      (user.first_name?.toLowerCase().includes(searchLower)) ||
+      (user.last_name?.toLowerCase().includes(searchLower)) ||
+      (user.phone?.toLowerCase().includes(searchLower)) ||
+      (user.email?.toLowerCase().includes(searchLower))
     );
   });
 
@@ -311,25 +333,37 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
             </TableHeader>
             <TableBody>
               {filteredUsers.map((user) => {
-                const profile = getUserProfile(user.user_id);
                 return (
-                  <TableRow key={user.id} className={user.is_locked ? 'bg-red-50 dark:bg-red-950/20' : ''}>
+                  <TableRow key={user.auth_user_id} className={user.is_locked ? 'bg-red-50 dark:bg-red-950/20' : ''}>
                     <TableCell>
                       <div className="flex flex-col">
                         <span className="font-medium">
-                          {profile ? `${profile.first_name} ${profile.last_name}` : 'N/A'}
+                          {user.first_name && user.last_name ? `${user.first_name} ${user.last_name}` : user.email || 'Utilisateur sans nom'}
                         </span>
                         <span className="text-sm text-muted-foreground">
-                          ID: {user.user_id.slice(0, 8)}...
+                          {user.email}
                         </span>
+                        <span className="text-xs text-muted-foreground">
+                          ID: {user.auth_user_id.slice(0, 8)}...
+                        </span>
+                        {!user.profile_id && (
+                          <Badge variant="outline" className="w-fit mt-1">
+                            Profil incomplet
+                          </Badge>
+                        )}
                       </div>
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-col">
-                        <span className="text-sm">{user.phone || profile?.phone_number || 'N/A'}</span>
+                        <span className="text-sm">{user.phone || user.phone_number || 'N/A'}</span>
                         {user.last_login_at && (
                           <span className="text-xs text-muted-foreground">
                             Dernière connexion: {formatTogoLocalDate(user.last_login_at)}
+                          </span>
+                        )}
+                        {user.last_sign_in_at && (
+                          <span className="text-xs text-muted-foreground">
+                            Dernière auth: {formatTogoLocalDate(user.last_sign_in_at)}
                           </span>
                         )}
                       </div>
@@ -366,6 +400,11 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
                         <Calendar className="h-3 w-3 text-muted-foreground" />
                         <span className="text-sm">{formatTogoLocalDate(user.created_at)}</span>
                       </div>
+                      {user.confirmed_at ? (
+                        <span className="text-xs text-green-600 dark:text-green-400">✓ Confirmé</span>
+                      ) : (
+                        <span className="text-xs text-orange-600 dark:text-orange-400">En attente de confirmation</span>
+                      )}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center space-x-2">
@@ -384,7 +423,7 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
                           <span className="text-xs">Admin:</span>
                           <Switch
                             checked={user.is_admin || false}
-                            onCheckedChange={() => toggleUserAdmin(user.user_id, user.is_admin)}
+                            onCheckedChange={() => toggleUserAdmin(user.auth_user_id, user.is_admin)}
                             disabled={user.is_locked}
                           />
                         </div>
@@ -407,9 +446,9 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
                               </AlertDialogHeader>
                               <AlertDialogFooter>
                                 <AlertDialogCancel>Annuler</AlertDialogCancel>
-                                <AlertDialogAction
-                                  onClick={() => toggleUserLock(user.user_id, false)}
-                                >
+                              <AlertDialogAction
+                                onClick={() => toggleUserLock(user.auth_user_id, false)}
+                              >
                                   Déverrouiller
                                 </AlertDialogAction>
                               </AlertDialogFooter>
@@ -428,7 +467,7 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
                               </DialogHeader>
                               <div className="space-y-4">
                                 <p className="text-sm text-muted-foreground">
-                                  Verrouiller le compte de: {profile ? `${profile.first_name} ${profile.last_name}` : user.user_id}
+                                  Verrouiller le compte de: {user.first_name && user.last_name ? `${user.first_name} ${user.last_name}` : user.email}
                                 </p>
                                 <div>
                                   <Label htmlFor="lock-reason">Raison du verrouillage</Label>
@@ -442,7 +481,7 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
                                 <div className="flex space-x-2">
                                   <Button 
                                     variant="destructive"
-                                    onClick={() => toggleUserLock(user.user_id, true, lockReason)}
+                                    onClick={() => toggleUserLock(user.auth_user_id, true, lockReason)}
                                     className="flex-1"
                                   >
                                     <Lock className="h-4 w-4 mr-2" />
@@ -463,6 +502,36 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
                             </DialogContent>
                           </Dialog>
                         )}
+
+                        {/* Bouton de suppression */}
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button variant="destructive" size="sm">
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Supprimer l'utilisateur</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                Êtes-vous sûr de vouloir supprimer définitivement cet utilisateur ?
+                                Cette action supprimera toutes ses données (compte, paris, transactions, etc.)
+                                et ne peut pas être annulée.
+                                <br /><br />
+                                <strong>Utilisateur : {user.first_name && user.last_name ? `${user.first_name} ${user.last_name}` : user.email}</strong>
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Annuler</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => deleteUser(user.auth_user_id, user.email)}
+                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                              >
+                                Supprimer définitivement
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
                       </div>
                     </TableCell>
                   </TableRow>
