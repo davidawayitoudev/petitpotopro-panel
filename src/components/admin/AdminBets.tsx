@@ -103,7 +103,7 @@ export const AdminBets: React.FC<AdminBetsProps> = ({ onStatsUpdate }) => {
 
         toast({ 
           title: "Succès", 
-          description: `Pari marqué comme gagné. Paiement de ${payout}€ effectué.` 
+          description: `Pari marqué comme gagné. Paiement de ${payout} FCFA effectué.` 
         });
       } else {
         toast({ title: "Succès", description: "Résultat du pari mis à jour" });
@@ -232,11 +232,11 @@ export const AdminBets: React.FC<AdminBetsProps> = ({ onStatsUpdate }) => {
                        bet.prediction === 'draw' ? 'Match Nul' : bet.prediction}
                     </Badge>
                   </TableCell>
-                  <TableCell>{bet.amount}€</TableCell>
+                  <TableCell>{bet.amount} FCFA</TableCell>
                   <TableCell>{bet.odds}</TableCell>
                   <TableCell>
                     <span className="font-medium text-green-600">
-                      {(bet.amount * bet.odds).toFixed(2)}€
+                      {(bet.amount * bet.odds).toFixed(0)} FCFA
                     </span>
                   </TableCell>
                   <TableCell>
