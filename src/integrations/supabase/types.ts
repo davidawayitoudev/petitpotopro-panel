@@ -465,24 +465,42 @@ export type Database = {
       user_profiles: {
         Row: {
           created_at: string
+          failed_login_attempts: number
           id: string
           is_admin: boolean
+          is_locked: boolean
+          last_login_at: string | null
+          lock_reason: string | null
+          locked_at: string | null
+          locked_by: string | null
           phone: string | null
           updated_at: string
           user_id: string
         }
         Insert: {
           created_at?: string
+          failed_login_attempts?: number
           id?: string
           is_admin?: boolean
+          is_locked?: boolean
+          last_login_at?: string | null
+          lock_reason?: string | null
+          locked_at?: string | null
+          locked_by?: string | null
           phone?: string | null
           updated_at?: string
           user_id: string
         }
         Update: {
           created_at?: string
+          failed_login_attempts?: number
           id?: string
           is_admin?: boolean
+          is_locked?: boolean
+          last_login_at?: string | null
+          lock_reason?: string | null
+          locked_at?: string | null
+          locked_by?: string | null
           phone?: string | null
           updated_at?: string
           user_id?: string
@@ -516,6 +534,10 @@ export type Database = {
         Args: { p_amount: number; p_type?: string }
         Returns: Json
       }
+      admin_reset_user_password: {
+        Args: { p_email: string }
+        Returns: Json
+      }
       create_notification: {
         Args: {
           p_user_id: string
@@ -524,6 +546,10 @@ export type Database = {
           p_match_id?: string
         }
         Returns: string
+      }
+      get_user_statistics: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
       }
       is_admin: {
         Args: Record<PropertyKey, never>
@@ -545,6 +571,10 @@ export type Database = {
           p_prediction: string
         }
         Returns: Json
+      }
+      toggle_user_lock: {
+        Args: { p_user_id: string; p_is_locked: boolean; p_reason?: string }
+        Returns: undefined
       }
     }
     Enums: {
