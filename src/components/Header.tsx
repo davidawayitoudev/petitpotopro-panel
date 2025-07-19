@@ -9,6 +9,7 @@ import { SecurityStatusIndicator } from "./SecurityStatusIndicator";
 const Header = () => {
   const {
     user,
+    userProfile,
     signOut
   } = useAuth();
   const navigate = useNavigate();
@@ -71,6 +72,13 @@ const Header = () => {
                     <User className="mr-2 h-4 w-4" />
                     Profile
                   </DropdownMenuItem>
+                  
+                  {userProfile?.is_admin && (
+                    <DropdownMenuItem onClick={() => window.open('https://petitpoto.pro/admin', '_blank')}>
+                      <User className="mr-2 h-4 w-4" />
+                      Adm panel
+                    </DropdownMenuItem>
+                  )}
                   
                   <DropdownMenuSeparator />
                   
