@@ -183,12 +183,12 @@ export function NotificationCenter() {
             <div className="flex items-center justify-center py-8">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
             </div>
-          ) : notifications.length === 0 ? (
+           ) : notifications.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
               <Bell className="h-12 w-12 mb-4 opacity-50" />
               <p className="text-center">Aucune notification</p>
-              <p className="text-xs text-center mt-2">
-                Ajoutez des matchs aux favoris pour recevoir des alertes
+              <p className="text-xs text-center mt-2 px-4">
+                Vos notifications apparaîtront ici
               </p>
             </div>
           ) : (
