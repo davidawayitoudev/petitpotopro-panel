@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-import { Search, Shield, User, Lock, Unlock, RotateCcw, Users, UserCheck, UserX, Calendar, Activity, Mail, Trash2 } from 'lucide-react';
+import { Search, Shield, User, Lock, Unlock, RotateCcw, Users, UserCheck, UserX, Calendar, Activity, Mail, Trash2, UserPlus, RefreshCw } from 'lucide-react';
 
 interface AdminUsersProps {
   onStatsUpdate: () => void;
@@ -27,6 +27,8 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
   const [lockReason, setLockReason] = useState('');
   const [selectedUser, setSelectedUser] = useState<any>(null);
   const [resetEmail, setResetEmail] = useState('');
+  const [creatingProfile, setCreatingProfile] = useState(false);
+  const [fixingAllProfiles, setFixingAllProfiles] = useState(false);
 
   useEffect(() => {
     loadUsers();
@@ -210,6 +212,70 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
   };
 
 
+  const createProfileForUser = async (userId: string, userEmail: string) => {
+    try {
+      setCreatingProfile(true);
+      const { data, error } = await supabase.rpc('create_profile_for_user', {
+        p_user_id: userId
+      });
+
+      if (error) throw error;
+      
+      if (data && typeof data === 'object' && 'error' in data) {
+        throw new Error(data.error as string);
+      }
+
+      toast({
+        title: "Succès",
+        description: `Profil créé pour ${userEmail}`,
+      });
+
+      await loadUsers();
+      await loadStats();
+      onStatsUpdate();
+    } catch (error) {
+      console.error('Error creating profile:', error);
+      toast({
+        title: "Erreur",
+        description: "Impossible de créer le profil",
+        variant: "destructive"
+      });
+    } finally {
+      setCreatingProfile(false);
+    }
+  };
+
+  const createAllMissingProfiles = async () => {
+    try {
+      setFixingAllProfiles(true);
+      const { data, error } = await supabase.rpc('create_missing_profiles');
+
+      if (error) throw error;
+      
+      if (data && typeof data === 'object' && 'error' in data) {
+        throw new Error(data.error as string);
+      }
+
+      toast({
+        title: "Succès",
+        description: data.message || "Profils créés avec succès",
+      });
+
+      await loadUsers();
+      await loadStats();
+      onStatsUpdate();
+    } catch (error) {
+      console.error('Error creating missing profiles:', error);
+      toast({
+        title: "Erreur",
+        description: "Impossible de créer les profils manquants",
+        variant: "destructive"
+      });
+    } finally {
+      setFixingAllProfiles(false);
+    }
+  };
+
   const filteredUsers = users.filter(user => {
     const searchLower = searchTerm.toLowerCase();
     return (
@@ -223,6 +289,8 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
   if (loading) {
     return <div className="p-6 text-center">Chargement des utilisateurs...</div>;
   }
+
+  const incompleteProfilesCount = users.filter(user => !user.profile_id).length;
 
   return (
     <div className="space-y-6">
@@ -276,6 +344,45 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
           </CardContent>
         </Card>
       </div>
+
+      {/* Alerte pour les profils incomplets */}
+      {incompleteProfilesCount > 0 && (
+        <Card className="border-orange-200 bg-orange-50 dark:bg-orange-950/20">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <UserPlus className="h-5 w-5 text-orange-600" />
+                <div>
+                  <p className="font-medium text-orange-800 dark:text-orange-200">
+                    {incompleteProfilesCount} utilisateur(s) avec des profils incomplets
+                  </p>
+                  <p className="text-sm text-orange-600 dark:text-orange-300">
+                    Ces utilisateurs n'ont pas de profil complet dans la base de données.
+                  </p>
+                </div>
+              </div>
+              <Button 
+                onClick={createAllMissingProfiles}
+                disabled={fixingAllProfiles}
+                variant="outline"
+                className="border-orange-300 text-orange-700 hover:bg-orange-100 dark:border-orange-700 dark:text-orange-300"
+              >
+                {fixingAllProfiles ? (
+                  <>
+                    <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                    Création...
+                  </>
+                ) : (
+                  <>
+                    <UserPlus className="h-4 w-4 mr-2" />
+                    Créer tous les profils
+                  </>
+                )}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Section principale */}
       <Card>
@@ -349,7 +456,7 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
             <TableBody>
               {filteredUsers.map((user) => {
                 return (
-                  <TableRow key={user.auth_user_id} className={user.is_locked ? 'bg-red-50 dark:bg-red-950/20' : ''}>
+                  <TableRow key={user.auth_user_id} className={user.is_locked ? 'bg-red-50 dark:bg-red-950/20' : (!user.profile_id ? 'bg-orange-50 dark:bg-orange-950/10' : '')}>
                     <TableCell>
                       <div className="flex flex-col">
                         <span className="font-medium">
@@ -362,7 +469,8 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
                           ID: {user.auth_user_id.slice(0, 8)}...
                         </span>
                         {!user.profile_id && (
-                          <Badge variant="outline" className="w-fit mt-1">
+                          <Badge variant="outline" className="w-fit mt-1 border-orange-300 text-orange-700 bg-orange-50">
+                            <UserPlus className="h-3 w-3 mr-1" />
                             Profil incomplet
                           </Badge>
                         )}
@@ -433,6 +541,37 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center space-x-2">
+                        {/* Créer profil si manquant */}
+                        {!user.profile_id && (
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button variant="outline" size="sm" className="border-orange-300 text-orange-700 hover:bg-orange-100">
+                                <UserPlus className="h-3 w-3" />
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>Créer un profil</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  Créer un profil pour cet utilisateur avec les données disponibles ?
+                                  <br /><br />
+                                  <strong>Utilisateur : {user.email}</strong>
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Annuler</AlertDialogCancel>
+                                <AlertDialogAction
+                                  onClick={() => createProfileForUser(user.auth_user_id, user.email)}
+                                  disabled={creatingProfile}
+                                  className="bg-orange-600 hover:bg-orange-700"
+                                >
+                                  {creatingProfile ? 'Création...' : 'Créer le profil'}
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        )}
+
                         {/* Toggle Admin */}
                         <div className="flex items-center space-x-1">
                           <span className="text-xs">Admin:</span>
