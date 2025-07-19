@@ -1,23 +1,21 @@
-
 import React, { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useWallet } from '@/contexts/WalletContext';
 import { Wallet, Plus, Smartphone } from 'lucide-react';
-
 export function WalletDisplay() {
-  const { balance, addToWallet } = useWallet();
+  const {
+    balance,
+    addToWallet
+  } = useWallet();
   const [showTopUpModal, setShowTopUpModal] = useState(false);
-
   const handleTestTopUp = async () => {
     // Simulate SMS top-up for testing
     await addToWallet(1000);
     setShowTopUpModal(false);
   };
-
-  return (
-    <>
+  return <>
       {/* Wallet Balance Display for Header */}
       <div className="flex items-center gap-3 sm:flex-row flex-col sm:space-y-0 space-y-2 w-full">
         <div className="bg-primary-hover/30 px-3 py-2 rounded-lg flex items-center gap-2 justify-center sm:justify-start w-full sm:w-auto">
@@ -25,12 +23,7 @@ export function WalletDisplay() {
           <span className="text-sm font-semibold text-primary-foreground whitespace-nowrap">{balance.toLocaleString()} FCFA</span>
         </div>
         
-        <Button 
-          onClick={() => setShowTopUpModal(true)}
-          variant="secondary"
-          size="sm"
-          className="bg-accent hover:bg-accent/90 text-accent-foreground w-full sm:w-auto min-w-[120px]"
-        >
+        <Button onClick={() => setShowTopUpModal(true)} variant="secondary" size="sm" className="bg-accent hover:bg-accent/90 text-accent-foreground w-full sm:w-auto min-w-[120px]">
           <Plus className="h-4 w-4 mr-1" />
           Recharger
         </Button>
@@ -64,9 +57,7 @@ export function WalletDisplay() {
               <p className="text-xs text-muted-foreground mb-3">
                 Votre compte sera crédité automatiquement par l'administrateur
               </p>
-              <Button onClick={handleTestTopUp} variant="outline" size="sm">
-                Test: Ajouter 1000 FCFA
-              </Button>
+              
             </div>
 
             <Button onClick={() => setShowTopUpModal(false)} className="w-full">
@@ -75,6 +66,5 @@ export function WalletDisplay() {
           </div>
         </DialogContent>
       </Dialog>
-    </>
-  );
+    </>;
 }
