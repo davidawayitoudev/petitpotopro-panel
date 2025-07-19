@@ -258,7 +258,7 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
 
       toast({
         title: "Succès",
-        description: data.message || "Profils créés avec succès",
+        description: typeof data === 'object' && data && 'message' in data ? String(data.message) : "Profils créés avec succès",
       });
 
       await loadUsers();
