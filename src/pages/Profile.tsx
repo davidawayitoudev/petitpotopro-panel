@@ -321,7 +321,7 @@ const Profile = () => {
                     type="tel"
                     value={phoneNumber}
                     onChange={handlePhoneChange}
-                    placeholder="90 08 75 74"
+                    placeholder="XX XX XX XX"
                     maxLength={11}
                     disabled={loading || updating}
                   />
