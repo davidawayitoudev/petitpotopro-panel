@@ -38,8 +38,10 @@ export function SecurityStatusIndicator() {
       // Check if accessing from secure domain
       const hostname = window.location.hostname;
       const isSecureDomain = hostname === 'updates.petitpoto.pro' ||
+                            hostname === 'petitpoto.pro' ||
                             hostname === 'localhost' ||
-                            hostname.includes('lovableproject.com');
+                            hostname.includes('lovableproject.com') ||
+                            hostname.includes('lovable.app');
       
       if (!isSecureDomain) {
         warnings.push('Accès depuis un domaine non sécurisé');
