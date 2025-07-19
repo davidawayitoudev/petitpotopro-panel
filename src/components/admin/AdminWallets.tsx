@@ -175,6 +175,15 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
         throw transactionError;
       }
 
+      // Create notification for the user
+      await supabase.rpc('create_notification', {
+        p_user_id: userProfile.user_id,
+        p_type: walletAction.type === 'topup' ? 'wallet_topup' : 'wallet_withdraw',
+        p_message: walletAction.type === 'topup' 
+          ? `Recharge de ${amount} FCFA effectuée avec succès`
+          : `Retrait de ${amount} FCFA effectué avec succès`
+      });
+
       // Log admin action
       await supabase.rpc('log_admin_action', {
         action_text: `Traitement portefeuille ${walletAction.type}`,
