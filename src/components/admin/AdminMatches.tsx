@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { formatTogoLocalDateTime } from '@/lib/dateUtils';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -366,7 +367,7 @@ export const AdminMatches: React.FC<AdminMatchesProps> = ({ onStatsUpdate }) => 
                   <TableCell>
                     {match.home_team_rel?.name || match.home_team} vs {match.away_team_rel?.name || match.away_team}
                   </TableCell>
-                  <TableCell>{new Date(match.start_time).toLocaleString('fr-FR')}</TableCell>
+                  <TableCell>{formatTogoLocalDateTime(match.start_time)}</TableCell>
                   <TableCell>
                     <Badge variant={getStatusBadgeVariant(match.status)}>
                       {match.status === 'upcoming' ? 'À venir' : 

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { formatTogoLocalDate } from '@/lib/dateUtils';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -297,7 +298,7 @@ export const AdminTeams: React.FC = () => {
                       </TableCell>
                       <TableCell className="font-medium">{team.name}</TableCell>
                       <TableCell>
-                        {new Date(team.created_at).toLocaleDateString('fr-FR')}
+                        {formatTogoLocalDate(team.created_at)}
                       </TableCell>
                       <TableCell>
                         <div className="flex space-x-2">

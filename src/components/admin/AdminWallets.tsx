@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
+import { formatTogoLocalDate, formatTogoLocalDateTime } from '@/lib/dateUtils';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -409,13 +410,7 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      {new Date(wallet.updated_at).toLocaleDateString('fr-FR', {
-                        day: '2-digit',
-                        month: '2-digit',
-                        year: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit'
-                      })}
+                       {formatTogoLocalDate(wallet.updated_at)}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -470,13 +465,7 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
                       </span>
                     </TableCell>
                     <TableCell>
-                      {new Date(transaction.created_at).toLocaleString('fr-FR', {
-                        day: '2-digit',
-                        month: '2-digit',
-                        year: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit'
-                      })}
+                       {formatTogoLocalDateTime(transaction.created_at)}
                     </TableCell>
                   </TableRow>
                 ))}

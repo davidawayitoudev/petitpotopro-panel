@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatDistanceToNow } from "date-fns";
 import { fr } from "date-fns/locale";
+import { toTogoTime } from "@/lib/dateUtils";
 
 interface Notification {
   id: string;
@@ -219,7 +220,7 @@ export function NotificationCenter() {
                         {notification.message}
                       </p>
                       <p className="text-xs text-muted-foreground mt-1">
-                        {formatDistanceToNow(new Date(notification.created_at), {
+                        {formatDistanceToNow(toTogoTime(notification.created_at), {
                           addSuffix: true,
                           locale: fr
                         })}

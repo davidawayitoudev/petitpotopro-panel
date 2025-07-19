@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { toTogoTime } from '@/lib/dateUtils';
 
 interface Bet {
   id: string;
@@ -82,7 +83,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         odds: Number(bet.odds),
         potentialWin: bet.amount * Number(bet.odds),
         status: bet.result || 'pending',
-        placedAt: new Date(bet.created_at),
+        placedAt: toTogoTime(bet.created_at),
       })) || [];
 
       setBets(formattedBets);
@@ -219,7 +220,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         const updatedBet: Bet = {
           ...bet,
           status: won ? 'won' : 'lost',
-          settledAt: new Date(),
+          settledAt: toTogoTime(new Date()),
         };
 
         if (won) {

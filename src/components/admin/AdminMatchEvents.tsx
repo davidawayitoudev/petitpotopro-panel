@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Plus, Goal, Clock, AlertTriangle } from 'lucide-react';
+import { formatTogoLocalTime } from '@/lib/dateUtils';
 
 interface Player {
   id: string;
@@ -336,7 +337,7 @@ const AdminMatchEvents: React.FC<AdminMatchEventsProps> = ({
                   </div>
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  {new Date(event.created_at).toLocaleTimeString('fr-FR')}
+                  {formatTogoLocalTime(event.created_at)}
                 </div>
               </div>
             ))}

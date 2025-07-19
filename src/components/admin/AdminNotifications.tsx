@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { formatTogoLocalDateTime } from '@/lib/dateUtils';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -266,7 +267,7 @@ export const AdminNotifications: React.FC = () => {
                     </span>
                   </TableCell>
                   <TableCell>
-                    {new Date(notification.created_at).toLocaleString('fr-FR')}
+                    {formatTogoLocalDateTime(notification.created_at)}
                   </TableCell>
                   <TableCell>
                     <Badge variant={notification.is_read ? "secondary" : "default"}>

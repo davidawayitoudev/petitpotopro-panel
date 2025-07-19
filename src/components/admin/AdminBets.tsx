@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { TrendingUp, Filter } from 'lucide-react';
+import { formatTogoLocalDate } from '@/lib/dateUtils';
 
 interface AdminBetsProps {
   onStatsUpdate: () => void;
@@ -244,7 +245,7 @@ export const AdminBets: React.FC<AdminBetsProps> = ({ onStatsUpdate }) => {
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    {new Date(bet.created_at).toLocaleDateString('fr-FR')}
+                    {formatTogoLocalDate(bet.created_at)}
                   </TableCell>
                   <TableCell>
                     {bet.result === 'pending' && (

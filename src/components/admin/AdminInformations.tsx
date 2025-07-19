@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Trash2, Plus, Edit } from "lucide-react";
 import { Tables } from "@/integrations/supabase/types";
+import { formatTogoLocalDate } from "@/lib/dateUtils";
 
 type Information = Tables<"informations">;
 
@@ -252,7 +253,7 @@ export function AdminInformations() {
                     />
                   )}
                   <p className="text-xs text-muted-foreground mt-2">
-                    Créé le: {new Date(info.created_at).toLocaleDateString()}
+                    Créé le: {formatTogoLocalDate(info.created_at)}
                   </p>
                 </div>
               ))}

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { formatTogoLocalDate } from '@/lib/dateUtils';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -154,7 +155,7 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
                     </TableCell>
                     <TableCell>{user.phone || profile?.phone_number || 'N/A'}</TableCell>
                     <TableCell>
-                      {new Date(user.created_at).toLocaleDateString('fr-FR')}
+                      {formatTogoLocalDate(user.created_at)}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center space-x-2">
