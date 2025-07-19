@@ -67,17 +67,34 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
 
   const toggleUserAdmin = async (userId: string, currentStatus: boolean) => {
     try {
-      // Always use upsert to handle both creation and update of user_profiles
-      const { error } = await supabase
+      // Check if user_profiles record exists
+      const { data: existingProfile } = await supabase
         .from('user_profiles')
-        .upsert({ 
-          user_id: userId, 
-          is_admin: !currentStatus 
-        }, { 
-          onConflict: 'user_id' 
-        });
-      
-      if (error) throw error;
+        .select('id')
+        .eq('user_id', userId)
+        .single();
+
+      if (existingProfile) {
+        // Update existing profile
+        const { error } = await supabase
+          .from('user_profiles')
+          .update({ is_admin: !currentStatus })
+          .eq('user_id', userId);
+        
+        if (error) throw error;
+      } else {
+        // Create new profile with all required fields
+        const { error } = await supabase
+          .from('user_profiles')
+          .insert({ 
+            user_id: userId, 
+            is_admin: !currentStatus,
+            is_locked: false,
+            failed_login_attempts: 0
+          });
+        
+        if (error) throw error;
+      }
 
       await supabase.rpc('log_admin_action', {
         action_text: !currentStatus ? 'Promu utilisateur admin' : 'Rétrogradé utilisateur admin',
