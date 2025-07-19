@@ -43,8 +43,8 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
       const [walletsResult, transactionsResult, usersResult, phonesResult] = await Promise.all([
         supabase.from('wallets').select('*').order('updated_at', { ascending: false }),
         supabase.from('transactions').select('*').order('created_at', { ascending: false }).limit(50),
-        supabase.from('user_profiles').select('user_id, phone').order('created_at', { ascending: false }),
-        supabase.from('user_profiles').select('user_id, phone').not('phone', 'is', null).order('phone')
+        supabase.from('profiles').select('user_id, phone_number, first_name, last_name').order('created_at', { ascending: false }),
+        supabase.from('profiles').select('user_id, phone_number, first_name, last_name').not('phone_number', 'is', null).order('phone_number')
       ]);
 
       if (walletsResult.error) {
@@ -105,9 +105,9 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
 
       // Find user by phone number
       const { data: userProfile, error: userError } = await supabase
-        .from('user_profiles')
+        .from('profiles')
         .select('user_id')
-        .eq('phone', walletAction.phone_number.trim())
+        .eq('phone_number', walletAction.phone_number.trim())
         .single();
 
       if (userError || !userProfile) {
@@ -245,7 +245,7 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
 
   const getUserPhone = (userId: string) => {
     const user = users.find(u => u.user_id === userId);
-    return user?.phone || 'N/A';
+    return user?.phone_number || 'N/A';
   };
 
   const getTransactionTypeText = (type: string) => {
@@ -310,8 +310,8 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
                       </SelectTrigger>
                       <SelectContent>
                         {registeredPhones.map((phone) => (
-                          <SelectItem key={phone.user_id} value={phone.phone}>
-                            {phone.phone}
+                          <SelectItem key={phone.user_id} value={phone.phone_number}>
+                            {phone.phone_number} - {phone.first_name} {phone.last_name}
                           </SelectItem>
                         ))}
                       </SelectContent>
