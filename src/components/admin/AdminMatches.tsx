@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Edit, Clock, Target } from 'lucide-react';
+import { Plus, Edit, Clock, Target, Trash2 } from 'lucide-react';
 import AdminMatchEvents from './AdminMatchEvents';
 
 interface AdminMatchesProps {
@@ -192,6 +192,37 @@ export const AdminMatches: React.FC<AdminMatchesProps> = ({ onStatsUpdate }) => 
       setEditFormData({});
     } catch (error) {
       console.error('Error saving match edit:', error);
+    }
+  };
+
+  const deleteMatch = async (matchId: string, matchName: string) => {
+    if (!confirm(`Êtes-vous sûr de vouloir supprimer le match "${matchName}" ? Cette action est irréversible.`)) {
+      return;
+    }
+
+    try {
+      const { error } = await supabase
+        .from('matches')
+        .delete()
+        .eq('id', matchId);
+      
+      if (error) throw error;
+
+      await supabase.rpc('log_admin_action', {
+        action_text: 'Supprimé un match',
+        details_json: { match_id: matchId, match_name: matchName }
+      });
+
+      toast({ title: "Succès", description: "Match supprimé avec succès" });
+      await loadData();
+      onStatsUpdate();
+    } catch (error) {
+      console.error('Error deleting match:', error);
+      toast({
+        title: "Erreur",
+        description: "Impossible de supprimer le match",
+        variant: "destructive"
+      });
     }
   };
 
@@ -398,6 +429,14 @@ export const AdminMatches: React.FC<AdminMatchesProps> = ({ onStatsUpdate }) => 
                       >
                         <Target className="h-3 w-3 mr-1" />
                         Événements
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => deleteMatch(match.id, `${match.home_team_rel?.name || match.home_team} vs ${match.away_team_rel?.name || match.away_team}`)}
+                      >
+                        <Trash2 className="h-3 w-3 mr-1" />
+                        Supprimer
                       </Button>
                     </div>
                   </TableCell>
