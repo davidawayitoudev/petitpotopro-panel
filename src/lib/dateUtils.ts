@@ -9,8 +9,20 @@ const TOGO_TIMEZONE = 'GMT';
  * Formate une date dans le fuseau horaire du Togo
  */
 export const formatTogoDate = (date: string | Date, formatStr: string = 'dd/MM/yyyy') => {
-  const dateObj = typeof date === 'string' ? new Date(date) : date;
-  return formatInTimeZone(dateObj, TOGO_TIMEZONE, formatStr, { locale: fr });
+  try {
+    const dateObj = typeof date === 'string' ? new Date(date) : date;
+    
+    // Check if date is valid
+    if (isNaN(dateObj.getTime())) {
+      console.warn('Invalid date provided to formatTogoDate:', date);
+      return 'Date invalide';
+    }
+    
+    return formatInTimeZone(dateObj, TOGO_TIMEZONE, formatStr, { locale: fr });
+  } catch (error) {
+    console.error('Error formatting date:', error, 'Date:', date);
+    return 'Date invalide';
+  }
 };
 
 /**

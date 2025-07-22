@@ -27,6 +27,7 @@ interface MatchCardProps {
   leagueName: string;
   venue?: string;
   matchId: string;
+  originalStartTime?: string; // Add this to access the original date
 }
 
 const MatchCard = ({
@@ -42,7 +43,8 @@ const MatchCard = ({
   minute,
   leagueName,
   venue,
-  matchId
+  matchId,
+  originalStartTime
 }: MatchCardProps) => {
   const [bettingModal, setBettingModal] = useState<{
     isOpen: boolean;
@@ -73,10 +75,23 @@ const MatchCard = ({
           </Badge>
         );
       case "finished":
+        // For finished matches, try to use originalStartTime for proper formatting
+        // If not available, fall back to the already formatted startTime
+        let displayDate = startTime; // fallback to already formatted string
+        
+        if (originalStartTime) {
+          try {
+            displayDate = formatTogoDate(originalStartTime, 'dd/MM/yyyy');
+          } catch (error) {
+            console.warn('Error formatting finished match date:', error);
+            displayDate = startTime; // fallback to the pre-formatted string
+          }
+        }
+        
         return (
           <Badge variant="secondary" className="bg-muted">
             <Trophy className="w-3 h-3 mr-1" />
-            {formatTogoDate(startTime, 'dd/MM/yyyy')}
+            {displayDate}
           </Badge>
         );
       default:
