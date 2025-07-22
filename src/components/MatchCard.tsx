@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { useFavorites } from "@/hooks/useFavorites";
+import { formatTogoDate } from "@/lib/dateUtils";
 
 interface MatchCardProps {
   homeTeam: string;
@@ -75,7 +76,7 @@ const MatchCard = ({
         return (
           <Badge variant="secondary" className="bg-muted">
             <Trophy className="w-3 h-3 mr-1" />
-            FT
+            {formatTogoDate(startTime, 'dd/MM/yyyy')}
           </Badge>
         );
       default:
