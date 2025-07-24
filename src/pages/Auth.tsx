@@ -28,6 +28,7 @@ interface FormData {
 interface PhoneFormData {
   phoneNumber: string;
   password: string;
+  confirmPassword: string;
   firstName: string;
   lastName: string;
   age: string;
@@ -70,6 +71,7 @@ const Auth = () => {
   const [phoneFormData, setPhoneFormData] = useState<PhoneFormData>({
     phoneNumber: '',
     password: '',
+    confirmPassword: '',
     firstName: '',
     lastName: '',
     age: '',
@@ -89,6 +91,8 @@ const Auth = () => {
     phoneNumber: null,
     username: null
   });
+
+  const [verifiedPhoneNumber, setVerifiedPhoneNumber] = useState('');
 
   const validateEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   const validatePhone = (phone: string) => /^[79][0-9]{7}$/.test(phone.replace(/\s/g, ''));
@@ -244,6 +248,9 @@ const Auth = () => {
       case 'password':
         isValid = value.length >= 6;
         break;
+      case 'confirmPassword':
+        isValid = value === phoneFormData.password;
+        break;
       case 'firstName':
       case 'lastName':
       case 'address':
@@ -267,11 +274,17 @@ const Auth = () => {
     }));
   };
 
+  const handlePhoneVerificationSuccess = (phoneNumber: string) => {
+    setVerifiedPhoneNumber(phoneNumber);
+    setStep(2); // Move to personal info step
+  };
+
   const handlePhoneSignUpSuccess = () => {
     // Reset forms
     setPhoneFormData({
       phoneNumber: '',
       password: '',
+      confirmPassword: '',
       firstName: '',
       lastName: '',
       age: '',
@@ -279,6 +292,7 @@ const Auth = () => {
       username: '',
       acceptTerms: false
     });
+    setVerifiedPhoneNumber('');
     setStep(1);
     setAuthMode('login');
     
@@ -329,6 +343,72 @@ const Auth = () => {
       });
     }
     setLoading(false);
+  };
+
+  const handlePhoneSignUp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+
+    // Final validation before submission
+    if (!isPhoneStep2Valid) {
+      toast({
+        variant: "destructive",
+        title: "Formulaire incomplet",
+        description: "Veuillez remplir tous les champs requis correctement."
+      });
+      setLoading(false);
+      return;
+    }
+
+    // Double-check username availability
+    const usernameExists = await checkUsernameExists(phoneFormData.username);
+    if (usernameExists) {
+      setLoading(false);
+      return;
+    }
+
+    const userData = {
+      firstName: phoneFormData.firstName.trim(),
+      lastName: phoneFormData.lastName.trim(),
+      age: parseInt(phoneFormData.age),
+      address: phoneFormData.address.trim(),
+      phoneNumber: verifiedPhoneNumber,
+      username: phoneFormData.username.trim(),
+      password: phoneFormData.password
+    };
+
+    try {
+      const { data, error } = await supabase.functions.invoke('verify-phone-otp', {
+        body: {
+          phoneNumber: verifiedPhoneNumber,
+          otp: 'verified', // Phone already verified in step 1
+          userData
+        }
+      });
+
+      if (error || data?.error) {
+        toast({
+          variant: "destructive",
+          title: "Erreur de création",
+          description: data?.error || error.message || "Erreur lors de la création du compte"
+        });
+      } else {
+        toast({
+          title: "Compte créé avec succès!",
+          description: "Vous pouvez maintenant vous connecter avec votre numéro de téléphone."
+        });
+        handlePhoneSignUpSuccess();
+      }
+    } catch (error) {
+      console.error('Phone signup error:', error);
+      toast({
+        variant: "destructive",
+        title: "Erreur d'inscription",
+        description: "Une erreur inattendue s'est produite. Veuillez réessayer."
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleSignUp = async (e: React.FormEvent) => {
@@ -434,6 +514,8 @@ const Auth = () => {
     validation.lastName && 
     validation.age && 
     validation.address && 
+    validation.password &&
+    validation.confirmPassword &&
     validation.username === true && 
     !usernameError && 
     phoneFormData.acceptTerms;
@@ -853,74 +935,43 @@ const Auth = () => {
 
             <TabsContent value="phone-signup" className="space-y-4">
               {step === 1 && (
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="phone-password">Mot de passe (min. 6 caractères)</Label>
-                    <div className="relative">
-                      <Input 
-                        id="phone-password" 
-                        type={showPassword ? "text" : "password"} 
-                        value={phoneFormData.password} 
-                        onChange={e => handlePhoneInputChange('password', e.target.value)} 
-                        placeholder="Votre mot de passe" 
-                        className="pr-10" 
-                        required 
-                      />
-                      <Button 
-                        type="button" 
-                        variant="ghost" 
-                        size="sm" 
-                        className="absolute right-0 top-0 h-full px-3" 
-                        onClick={() => setShowPassword(!showPassword)}
-                      >
-                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </Button>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Ce mot de passe servira pour vos futures connexions
-                    </p>
-                  </div>
-
-                  <Button 
-                    onClick={handleStepProgression} 
-                    className="w-full" 
-                    disabled={!isPhoneStep1Valid || loading}
-                  >
-                    {loading ? "Vérification..." : "Continuer"}
-                  </Button>
-                </div>
+                <PhoneAuth 
+                  onSuccess={handlePhoneVerificationSuccess}
+                />
               )}
-
+              
               {step === 2 && (
-                <div className="space-y-4">
+                <form onSubmit={handlePhoneSignUp} className="space-y-4">
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="phone-firstName">Prénom</Label>
+                      <Label htmlFor="phone-firstname">Prénom *</Label>
                       <div className="relative">
-                        <Input 
-                          id="phone-firstName" 
-                          value={phoneFormData.firstName} 
-                          onChange={e => handlePhoneInputChange('firstName', e.target.value)} 
-                          placeholder="Votre prénom" 
-                          className="pr-10" 
-                          required 
+                        <Input
+                          id="phone-firstname"
+                          type="text"
+                          value={phoneFormData.firstName}
+                          onChange={(e) => handlePhoneInputChange('firstName', e.target.value)}
+                          placeholder="Votre prénom"
+                          className="pr-10"
+                          required
                         />
                         <div className="absolute right-3 top-3">
                           {getValidationIcon('firstName')}
                         </div>
                       </div>
                     </div>
-
+                    
                     <div className="space-y-2">
-                      <Label htmlFor="phone-lastName">Nom</Label>
+                      <Label htmlFor="phone-lastname">Nom *</Label>
                       <div className="relative">
-                        <Input 
-                          id="phone-lastName" 
-                          value={phoneFormData.lastName} 
-                          onChange={e => handlePhoneInputChange('lastName', e.target.value)} 
-                          placeholder="Votre nom" 
-                          className="pr-10" 
-                          required 
+                        <Input
+                          id="phone-lastname"
+                          type="text"
+                          value={phoneFormData.lastName}
+                          onChange={(e) => handlePhoneInputChange('lastName', e.target.value)}
+                          placeholder="Votre nom"
+                          className="pr-10"
+                          required
                         />
                         <div className="absolute right-3 top-3">
                           {getValidationIcon('lastName')}
@@ -930,110 +981,168 @@ const Auth = () => {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="phone-age">Âge (18 ans minimum)</Label>
+                    <Label htmlFor="phone-username">Nom d'utilisateur *</Label>
                     <div className="relative">
-                      <Input 
-                        id="phone-age" 
-                        type="number" 
-                        value={phoneFormData.age} 
-                        onChange={e => handlePhoneInputChange('age', e.target.value)} 
-                        placeholder="Votre âge" 
-                        className="pr-10" 
-                        min="18" 
-                        required 
-                      />
-                      <div className="absolute right-3 top-3">
-                        {getValidationIcon('age')}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="phone-address">Adresse</Label>
-                    <div className="relative">
-                      <Input 
-                        id="phone-address" 
-                        value={phoneFormData.address} 
-                        onChange={e => handlePhoneInputChange('address', e.target.value)} 
-                        placeholder="Votre adresse" 
-                        className="pr-10" 
-                        required 
-                      />
-                      <div className="absolute right-3 top-3">
-                        {getValidationIcon('address')}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="phone-username">Nom d'utilisateur</Label>
-                    <div className="relative">
-                      <Input 
-                        id="phone-username" 
-                        value={phoneFormData.username} 
-                        onChange={e => handlePhoneInputChange('username', e.target.value)} 
-                        placeholder="Votre nom d'utilisateur" 
-                        className="pr-10" 
-                        required 
+                      <Input
+                        id="phone-username"
+                        type="text"
+                        value={phoneFormData.username}
+                        onChange={(e) => handlePhoneInputChange('username', e.target.value)}
+                        placeholder="Choisissez un nom d'utilisateur"
+                        className="pr-10"
+                        required
                       />
                       <div className="absolute right-3 top-3">
                         {getValidationIcon('username')}
                       </div>
                     </div>
                     {usernameError && (
-                      <p className="text-sm text-red-500">{usernameError}</p>
+                      <p className="text-xs text-red-500">{usernameError}</p>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="phone-age">Âge *</Label>
+                      <div className="relative">
+                        <Input
+                          id="phone-age"
+                          type="number"
+                          value={phoneFormData.age}
+                          onChange={(e) => handlePhoneInputChange('age', e.target.value)}
+                          placeholder="18"
+                          min="18"
+                          className="pr-10"
+                          required
+                        />
+                        <div className="absolute right-3 top-3">
+                          {getValidationIcon('age')}
+                        </div>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Vous devez avoir au moins 18 ans
+                      </p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="phone-address">Adresse *</Label>
+                      <div className="relative">
+                        <Input
+                          id="phone-address"
+                          type="text"
+                          value={phoneFormData.address}
+                          onChange={(e) => handlePhoneInputChange('address', e.target.value)}
+                          placeholder="Votre adresse"
+                          className="pr-10"
+                          required
+                        />
+                        <div className="absolute right-3 top-3">
+                          {getValidationIcon('address')}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="phone-password">Mot de passe *</Label>
+                    <div className="relative">
+                      <Input
+                        id="phone-password"
+                        type={showPassword ? 'text' : 'password'}
+                        value={phoneFormData.password}
+                        onChange={(e) => handlePhoneInputChange('password', e.target.value)}
+                        placeholder="Au moins 6 caractères"
+                        className="pr-20"
+                        required
+                      />
+                      <div className="absolute right-3 top-3 flex items-center gap-2">
+                        {getValidationIcon('password')}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setShowPassword(!showPassword)}
+                          className="h-6 w-6 p-0"
+                        >
+                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </Button>
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Le mot de passe doit contenir au moins 6 caractères
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="phone-confirm-password">Confirmer le mot de passe *</Label>
+                    <div className="relative">
+                      <Input
+                        id="phone-confirm-password"
+                        type={showConfirmPassword ? 'text' : 'password'}
+                        value={phoneFormData.confirmPassword}
+                        onChange={(e) => handlePhoneInputChange('confirmPassword', e.target.value)}
+                        placeholder="Confirmez votre mot de passe"
+                        className="pr-20"
+                        required
+                      />
+                      <div className="absolute right-3 top-3 flex items-center gap-2">
+                        {getValidationIcon('confirmPassword')}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                          className="h-6 w-6 p-0"
+                        >
+                          {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </Button>
+                      </div>
+                    </div>
+                    {phoneFormData.confirmPassword && !validation.confirmPassword && (
+                      <p className="text-xs text-red-500">Les mots de passe ne correspondent pas</p>
                     )}
                   </div>
 
                   <div className="flex items-center space-x-2">
-                    <Checkbox 
-                      id="phone-terms" 
-                      checked={phoneFormData.acceptTerms} 
-                      onCheckedChange={(checked) => setPhoneFormData(prev => ({
-                        ...prev,
-                        acceptTerms: checked as boolean
-                      }))} 
+                    <Checkbox
+                      id="phone-terms"
+                      checked={phoneFormData.acceptTerms}
+                      onCheckedChange={(checked) => setPhoneFormData(prev => ({ ...prev, acceptTerms: !!checked }))}
                     />
                     <Label htmlFor="phone-terms" className="text-sm">
                       J'accepte les{' '}
                       <Link to="/terms" className="text-primary hover:underline">
-                        Conditions Générales d'Utilisation
+                        conditions d'utilisation
                       </Link>
                     </Label>
                   </div>
 
                   <div className="flex gap-2">
-                    <Button 
-                      type="button" 
-                      variant="outline" 
-                      onClick={() => setStep(1)} 
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setStep(1)}
                       className="flex-1"
+                      disabled={loading}
                     >
                       Retour
                     </Button>
-                    <Button 
-                      onClick={() => setStep(3)} 
-                      className="flex-1" 
+                    <Button
+                      type="submit"
+                      className="flex-1"
                       disabled={!isPhoneStep2Valid || loading}
                     >
-                      {loading ? "Vérification..." : "Continuer"}
+                      {loading ? (
+                        <>
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                          Création...
+                        </>
+                      ) : (
+                        'Créer le compte'
+                      )}
                     </Button>
                   </div>
-                </div>
-              )}
-
-              {step === 3 && (
-                <PhoneAuth
-                  userData={{
-                    firstName: phoneFormData.firstName,
-                    lastName: phoneFormData.lastName,
-                    username: phoneFormData.username,
-                    age: parseInt(phoneFormData.age),
-                    address: phoneFormData.address,
-                    password: phoneFormData.password
-                  }}
-                  onSuccess={handlePhoneSignUpSuccess}
-                />
+                </form>
               )}
             </TabsContent>
           </Tabs>

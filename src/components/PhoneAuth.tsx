@@ -9,15 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 
 interface PhoneAuthProps {
-  onSuccess: () => void;
-  userData: {
-    firstName: string;
-    lastName: string;
-    username: string;
-    age: number;
-    address: string;
-    password: string;
-  };
+  onSuccess: (phoneNumber: string) => void;
 }
 
 interface OTPResponse {
@@ -28,7 +20,7 @@ interface OTPResponse {
   error?: string;
 }
 
-export const PhoneAuth: React.FC<PhoneAuthProps> = ({ onSuccess, userData }) => {
+export const PhoneAuth: React.FC<PhoneAuthProps> = ({ onSuccess }) => {
   const { toast } = useToast();
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -114,7 +106,7 @@ export const PhoneAuth: React.FC<PhoneAuthProps> = ({ onSuccess, userData }) => 
     }
   };
 
-  const verifyOTPAndCreateAccount = async () => {
+  const verifyOTP = async () => {
     if (otp.length !== 6) {
       toast({
         variant: "destructive",
@@ -129,11 +121,7 @@ export const PhoneAuth: React.FC<PhoneAuthProps> = ({ onSuccess, userData }) => 
       const { data, error } = await supabase.functions.invoke('verify-phone-otp', {
         body: {
           phoneNumber: getFullPhoneNumber(),
-          otp,
-          userData: {
-            ...userData,
-            phoneNumber: getFullPhoneNumber()
-          }
+          otp
         }
       });
 
@@ -148,10 +136,10 @@ export const PhoneAuth: React.FC<PhoneAuthProps> = ({ onSuccess, userData }) => 
 
       if (data.success) {
         toast({
-          title: "Compte créé avec succès!",
-          description: "Vous pouvez maintenant vous connecter avec votre numéro de téléphone."
+          title: "Numéro vérifié!",
+          description: "Maintenant complétez vos informations personnelles."
         });
-        onSuccess();
+        onSuccess(getFullPhoneNumber());
       }
 
     } catch (error) {
@@ -285,7 +273,7 @@ export const PhoneAuth: React.FC<PhoneAuthProps> = ({ onSuccess, userData }) => 
           Retour
         </Button>
         <Button
-          onClick={verifyOTPAndCreateAccount}
+          onClick={verifyOTP}
           className="flex-1"
           disabled={otp.length !== 6 || loading}
         >
@@ -295,7 +283,7 @@ export const PhoneAuth: React.FC<PhoneAuthProps> = ({ onSuccess, userData }) => 
               Vérification...
             </>
           ) : (
-            "Créer le compte"
+            "Vérifier le code"
           )}
         </Button>
       </div>
