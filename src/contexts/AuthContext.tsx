@@ -32,6 +32,7 @@ interface AuthContextType {
   signOut: () => Promise<void>;
   signInWithGoogle: () => Promise<{ error: any }>;
   signInWithEmail: (email: string, password: string) => Promise<{ error: any }>;
+  signInWithPhone: (phone: string, password: string) => Promise<{ error: any }>;
   signUpWithEmail: (email: string, password: string, userData: any) => Promise<{ error: any }>;
 }
 
@@ -150,6 +151,14 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     return { error };
   };
 
+  const signInWithPhone = async (phone: string, password: string) => {
+    const { error } = await supabase.auth.signInWithPassword({
+      phone,
+      password,
+    });
+    return { error };
+  };
+
   const signUpWithEmail = async (email: string, password: string, userData: any) => {
     try {
       const { data, error } = await supabase.auth.signUp({
@@ -184,6 +193,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     signOut,
     signInWithGoogle,
     signInWithEmail,
+    signInWithPhone,
     signUpWithEmail,
   };
 

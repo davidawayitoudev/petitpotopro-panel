@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Eye, EyeOff, Phone, Mail, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
+import { PhoneAuth } from '@/components/PhoneAuth';
 
 interface FormData {
   email: string;
@@ -24,16 +25,28 @@ interface FormData {
   acceptTerms: boolean;
 }
 
+interface PhoneFormData {
+  phoneNumber: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+  age: string;
+  address: string;
+  username: string;
+  acceptTerms: boolean;
+}
+
 interface ValidationState {
   [key: string]: boolean | null;
 }
 
 const Auth = () => {
-  const { user, signInWithGoogle, signInWithEmail, signUpWithEmail } = useAuth();
+  const { user, signInWithGoogle, signInWithEmail, signInWithPhone, signUpWithEmail } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
   
-  const [isLogin, setIsLogin] = useState(true);
+  const [authMode, setAuthMode] = useState<'login' | 'email-signup' | 'phone-signup'>('login');
+  const [loginType, setLoginType] = useState<'email' | 'phone'>('email');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [step, setStep] = useState(1);
@@ -50,6 +63,17 @@ const Auth = () => {
     age: '',
     address: '',
     phoneNumber: '',
+    username: '',
+    acceptTerms: false
+  });
+
+  const [phoneFormData, setPhoneFormData] = useState<PhoneFormData>({
+    phoneNumber: '',
+    password: '',
+    firstName: '',
+    lastName: '',
+    age: '',
+    address: '',
     username: '',
     acceptTerms: false
   });
@@ -123,16 +147,27 @@ const Auth = () => {
     }
   }, []);
 
-  // Debounce username checking
+  // Debounce username checking for email signup
   useEffect(() => {
-    if (formData.username && !isLogin) {
+    if (formData.username && authMode === 'email-signup') {
       const timeout = setTimeout(() => {
         checkUsernameExists(formData.username);
       }, 500);
       
       return () => clearTimeout(timeout);
     }
-  }, [formData.username, isLogin, checkUsernameExists]);
+  }, [formData.username, authMode, checkUsernameExists]);
+
+  // Debounce username checking for phone signup
+  useEffect(() => {
+    if (phoneFormData.username && authMode === 'phone-signup') {
+      const timeout = setTimeout(() => {
+        checkUsernameExists(phoneFormData.username);
+      }, 500);
+      
+      return () => clearTimeout(timeout);
+    }
+  }, [phoneFormData.username, authMode, checkUsernameExists]);
 
   // Redirect if already authenticated - after all hooks
   if (user) {
@@ -187,8 +222,68 @@ const Auth = () => {
   };
 
   const handleStepProgression = async () => {
-    if (!isStep1Valid) return;
+    if (authMode === 'email-signup' && !isStep1Valid) return;
+    if (authMode === 'phone-signup' && !isPhoneStep1Valid) return;
     setStep(2);
+  };
+
+  const handlePhoneInputChange = (field: string, value: string) => {
+    let processedValue = value;
+    if (field === 'phoneNumber') {
+      processedValue = formatPhoneNumber(value);
+    }
+    
+    setPhoneFormData(prev => ({
+      ...prev,
+      [field]: processedValue
+    }));
+
+    // Real-time validation for phone form
+    let isValid = false;
+    switch (field) {
+      case 'password':
+        isValid = value.length >= 6;
+        break;
+      case 'firstName':
+      case 'lastName':
+      case 'address':
+        isValid = value.trim().length > 0;
+        break;
+      case 'username':
+        isValid = value.trim().length > 0;
+        if (field === 'username') return; // Let async check handle it
+        break;
+      case 'age':
+        isValid = validateAge(value);
+        break;
+      case 'phoneNumber':
+        isValid = validatePhone(processedValue);
+        break;
+    }
+    
+    setValidation(prev => ({
+      ...prev,
+      [field]: isValid
+    }));
+  };
+
+  const handlePhoneSignUpSuccess = () => {
+    // Reset forms
+    setPhoneFormData({
+      phoneNumber: '',
+      password: '',
+      firstName: '',
+      lastName: '',
+      age: '',
+      address: '',
+      username: '',
+      acceptTerms: false
+    });
+    setStep(1);
+    setAuthMode('login');
+    
+    // Navigate to login
+    navigate('/auth');
   };
 
   const handleGoogleSignIn = async () => {
@@ -213,6 +308,24 @@ const Auth = () => {
         variant: "destructive",
         title: "Erreur de connexion",
         description: "Email ou mot de passe incorrect"
+      });
+    }
+    setLoading(false);
+  };
+
+  const handlePhoneSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    
+    // Format phone number for Togo (+228)
+    const fullPhoneNumber = `+228${formData.phoneNumber.replace(/\s/g, '')}`;
+    
+    const { error } = await signInWithPhone(fullPhoneNumber, formData.password);
+    if (error) {
+      toast({
+        variant: "destructive",
+        title: "Erreur de connexion",
+        description: "Numéro de téléphone ou mot de passe incorrect"
       });
     }
     setLoading(false);
@@ -288,7 +401,7 @@ const Auth = () => {
           acceptTerms: false
         });
         setStep(1);
-        setIsLogin(true);
+        setAuthMode('login');
       }
     } catch (error) {
       console.error('Signup error:', error);
@@ -302,9 +415,11 @@ const Auth = () => {
     }
   };
 
-  const isStep1Valid = formData.email && formData.password && (isLogin || (formData.confirmPassword && validation.email && validation.password && validation.confirmPassword));
+  const isStep1Valid = formData.email && formData.password && (authMode === 'login' || (formData.confirmPassword && validation.email && validation.password && validation.confirmPassword));
   
-  const isStep2Valid = !isLogin && 
+  const isPhoneStep1Valid = phoneFormData.password && phoneFormData.password.length >= 6;
+  
+  const isStep2Valid = authMode === 'email-signup' && 
     validation.firstName && 
     validation.lastName && 
     validation.age && 
@@ -313,6 +428,15 @@ const Auth = () => {
     validation.username === true && 
     !usernameError && 
     formData.acceptTerms;
+
+  const isPhoneStep2Valid = authMode === 'phone-signup' &&
+    validation.firstName && 
+    validation.lastName && 
+    validation.age && 
+    validation.address && 
+    validation.username === true && 
+    !usernameError && 
+    phoneFormData.acceptTerms;
 
   const getValidationIcon = (field: string) => {
     if (field === 'username' && checkingUsername) {
@@ -329,7 +453,7 @@ const Auth = () => {
         <CardHeader className="text-center relative">
           <CardTitle className="text-2xl font-bold text-primary">Zemoz</CardTitle>
           <CardDescription>
-            {isLogin ? "Connectez-vous pour parier" : "Créez votre compte"}
+            {authMode === 'login' ? "Connectez-vous pour parier" : "Créez votre compte"}
           </CardDescription>
         </CardHeader>
         
@@ -349,67 +473,150 @@ const Auth = () => {
           </div>
 
           {/* Email/Phone Auth */}
-          <Tabs value={isLogin ? "login" : "signup"} className="w-full">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="login" onClick={() => setIsLogin(true)}>
+          <Tabs value={authMode} className="w-full">
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="login" onClick={() => setAuthMode('login')}>
                 Connexion
               </TabsTrigger>
-              <TabsTrigger value="signup" onClick={() => setIsLogin(false)}>
-                Inscription
+              <TabsTrigger value="email-signup" onClick={() => setAuthMode('email-signup')}>
+                <Mail className="w-4 h-4 mr-1" />
+                Email
+              </TabsTrigger>
+              <TabsTrigger value="phone-signup" onClick={() => setAuthMode('phone-signup')}>
+                <Phone className="w-4 h-4 mr-1" />
+                Téléphone
               </TabsTrigger>
             </TabsList>
 
             <TabsContent value="login" className="space-y-4">
-              <form onSubmit={handleEmailSignIn} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
-                  <div className="relative">
-                    <Input 
-                      id="email" 
-                      type="email" 
-                      value={formData.email} 
-                      onChange={e => handleInputChange('email', e.target.value)} 
-                      placeholder="votre@email.com" 
-                      className="pr-10" 
-                      required 
-                    />
-                    <div className="absolute right-3 top-3">
-                      {getValidationIcon('email')}
+              <div className="space-y-4">
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant={loginType === 'email' ? 'default' : 'outline'}
+                    onClick={() => setLoginType('email')}
+                    className="flex-1"
+                  >
+                    <Mail className="w-4 h-4 mr-2" />
+                    Email
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={loginType === 'phone' ? 'default' : 'outline'}
+                    onClick={() => setLoginType('phone')}
+                    className="flex-1"
+                  >
+                    <Phone className="w-4 h-4 mr-2" />
+                    Téléphone
+                  </Button>
+                </div>
+
+                {loginType === 'email' && (
+                  <form onSubmit={handleEmailSignIn} className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="email">Email</Label>
+                      <div className="relative">
+                        <Input 
+                          id="email" 
+                          type="email" 
+                          value={formData.email} 
+                          onChange={e => handleInputChange('email', e.target.value)} 
+                          placeholder="votre@email.com" 
+                          className="pr-10" 
+                          required 
+                        />
+                        <div className="absolute right-3 top-3">
+                          {getValidationIcon('email')}
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="password">Mot de passe</Label>
-                  <div className="relative">
-                    <Input 
-                      id="password" 
-                      type={showPassword ? "text" : "password"} 
-                      value={formData.password} 
-                      onChange={e => handleInputChange('password', e.target.value)} 
-                      placeholder="Votre mot de passe" 
-                      className="pr-10" 
-                      required 
-                    />
-                    <Button 
-                      type="button" 
-                      variant="ghost" 
-                      size="sm" 
-                      className="absolute right-0 top-0 h-full px-3" 
-                      onClick={() => setShowPassword(!showPassword)}
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    <div className="space-y-2">
+                      <Label htmlFor="password">Mot de passe</Label>
+                      <div className="relative">
+                        <Input 
+                          id="password" 
+                          type={showPassword ? "text" : "password"} 
+                          value={formData.password} 
+                          onChange={e => handleInputChange('password', e.target.value)} 
+                          placeholder="Votre mot de passe" 
+                          className="pr-10" 
+                          required 
+                        />
+                        <Button 
+                          type="button" 
+                          variant="ghost" 
+                          size="sm" 
+                          className="absolute right-0 top-0 h-full px-3" 
+                          onClick={() => setShowPassword(!showPassword)}
+                        >
+                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </Button>
+                      </div>
+                    </div>
+
+                    <Button type="submit" className="w-full" disabled={loading}>
+                      {loading ? "Connexion..." : "Se connecter avec email"}
                     </Button>
-                  </div>
-                </div>
+                  </form>
+                )}
 
-                <Button type="submit" className="w-full" disabled={loading}>
-                  {loading ? "Connexion..." : "Se connecter"}
-                </Button>
-              </form>
+                {loginType === 'phone' && (
+                  <form onSubmit={handlePhoneSignIn} className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="login-phone">Numéro de téléphone (Togo)</Label>
+                      <div className="relative">
+                        <Input 
+                          id="login-phone" 
+                          type="tel" 
+                          value={formData.phoneNumber} 
+                          onChange={e => handleInputChange('phoneNumber', e.target.value)} 
+                          placeholder="90 08 75 74" 
+                          className="pr-10" 
+                          required 
+                        />
+                        <div className="absolute right-3 top-3">
+                          {getValidationIcon('phoneNumber')}
+                        </div>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Format: commence par 7 ou 9, 8 chiffres au total
+                      </p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="phone-password">Mot de passe</Label>
+                      <div className="relative">
+                        <Input 
+                          id="phone-password" 
+                          type={showPassword ? "text" : "password"} 
+                          value={formData.password} 
+                          onChange={e => handleInputChange('password', e.target.value)} 
+                          placeholder="Votre mot de passe" 
+                          className="pr-10" 
+                          required 
+                        />
+                        <Button 
+                          type="button" 
+                          variant="ghost" 
+                          size="sm" 
+                          className="absolute right-0 top-0 h-full px-3" 
+                          onClick={() => setShowPassword(!showPassword)}
+                        >
+                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </Button>
+                      </div>
+                    </div>
+
+                    <Button type="submit" className="w-full" disabled={loading}>
+                      {loading ? "Connexion..." : "Se connecter avec téléphone"}
+                    </Button>
+                  </form>
+                )}
+              </div>
             </TabsContent>
 
-            <TabsContent value="signup" className="space-y-4">
+            <TabsContent value="email-signup" className="space-y-4">
               {step === 1 && (
                 <div className="space-y-4">
                   <div className="space-y-2">
@@ -641,6 +848,192 @@ const Auth = () => {
                     </Button>
                   </div>
                 </form>
+              )}
+            </TabsContent>
+
+            <TabsContent value="phone-signup" className="space-y-4">
+              {step === 1 && (
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="phone-password">Mot de passe (min. 6 caractères)</Label>
+                    <div className="relative">
+                      <Input 
+                        id="phone-password" 
+                        type={showPassword ? "text" : "password"} 
+                        value={phoneFormData.password} 
+                        onChange={e => handlePhoneInputChange('password', e.target.value)} 
+                        placeholder="Votre mot de passe" 
+                        className="pr-10" 
+                        required 
+                      />
+                      <Button 
+                        type="button" 
+                        variant="ghost" 
+                        size="sm" 
+                        className="absolute right-0 top-0 h-full px-3" 
+                        onClick={() => setShowPassword(!showPassword)}
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </Button>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Ce mot de passe servira pour vos futures connexions
+                    </p>
+                  </div>
+
+                  <Button 
+                    onClick={handleStepProgression} 
+                    className="w-full" 
+                    disabled={!isPhoneStep1Valid || loading}
+                  >
+                    {loading ? "Vérification..." : "Continuer"}
+                  </Button>
+                </div>
+              )}
+
+              {step === 2 && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="phone-firstName">Prénom</Label>
+                      <div className="relative">
+                        <Input 
+                          id="phone-firstName" 
+                          value={phoneFormData.firstName} 
+                          onChange={e => handlePhoneInputChange('firstName', e.target.value)} 
+                          placeholder="Votre prénom" 
+                          className="pr-10" 
+                          required 
+                        />
+                        <div className="absolute right-3 top-3">
+                          {getValidationIcon('firstName')}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="phone-lastName">Nom</Label>
+                      <div className="relative">
+                        <Input 
+                          id="phone-lastName" 
+                          value={phoneFormData.lastName} 
+                          onChange={e => handlePhoneInputChange('lastName', e.target.value)} 
+                          placeholder="Votre nom" 
+                          className="pr-10" 
+                          required 
+                        />
+                        <div className="absolute right-3 top-3">
+                          {getValidationIcon('lastName')}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="phone-age">Âge (18 ans minimum)</Label>
+                    <div className="relative">
+                      <Input 
+                        id="phone-age" 
+                        type="number" 
+                        value={phoneFormData.age} 
+                        onChange={e => handlePhoneInputChange('age', e.target.value)} 
+                        placeholder="Votre âge" 
+                        className="pr-10" 
+                        min="18" 
+                        required 
+                      />
+                      <div className="absolute right-3 top-3">
+                        {getValidationIcon('age')}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="phone-address">Adresse</Label>
+                    <div className="relative">
+                      <Input 
+                        id="phone-address" 
+                        value={phoneFormData.address} 
+                        onChange={e => handlePhoneInputChange('address', e.target.value)} 
+                        placeholder="Votre adresse" 
+                        className="pr-10" 
+                        required 
+                      />
+                      <div className="absolute right-3 top-3">
+                        {getValidationIcon('address')}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="phone-username">Nom d'utilisateur</Label>
+                    <div className="relative">
+                      <Input 
+                        id="phone-username" 
+                        value={phoneFormData.username} 
+                        onChange={e => handlePhoneInputChange('username', e.target.value)} 
+                        placeholder="Votre nom d'utilisateur" 
+                        className="pr-10" 
+                        required 
+                      />
+                      <div className="absolute right-3 top-3">
+                        {getValidationIcon('username')}
+                      </div>
+                    </div>
+                    {usernameError && (
+                      <p className="text-sm text-red-500">{usernameError}</p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center space-x-2">
+                    <Checkbox 
+                      id="phone-terms" 
+                      checked={phoneFormData.acceptTerms} 
+                      onCheckedChange={(checked) => setPhoneFormData(prev => ({
+                        ...prev,
+                        acceptTerms: checked as boolean
+                      }))} 
+                    />
+                    <Label htmlFor="phone-terms" className="text-sm">
+                      J'accepte les{' '}
+                      <Link to="/terms" className="text-primary hover:underline">
+                        Conditions Générales d'Utilisation
+                      </Link>
+                    </Label>
+                  </div>
+
+                  <div className="flex gap-2">
+                    <Button 
+                      type="button" 
+                      variant="outline" 
+                      onClick={() => setStep(1)} 
+                      className="flex-1"
+                    >
+                      Retour
+                    </Button>
+                    <Button 
+                      onClick={() => setStep(3)} 
+                      className="flex-1" 
+                      disabled={!isPhoneStep2Valid || loading}
+                    >
+                      {loading ? "Vérification..." : "Continuer"}
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {step === 3 && (
+                <PhoneAuth
+                  userData={{
+                    firstName: phoneFormData.firstName,
+                    lastName: phoneFormData.lastName,
+                    username: phoneFormData.username,
+                    age: parseInt(phoneFormData.age),
+                    address: phoneFormData.address,
+                    password: phoneFormData.password
+                  }}
+                  onSuccess={handlePhoneSignUpSuccess}
+                />
               )}
             </TabsContent>
           </Tabs>

@@ -1,1 +1,7 @@
 project_id = "ywbrliizqsmyribxtldb"
+
+[functions.send-phone-otp]
+verify_jwt = false
+
+[functions.verify-phone-otp]
+verify_jwt = false
