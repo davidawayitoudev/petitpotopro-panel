@@ -41,12 +41,15 @@ serve(async (req) => {
       .single();
 
     if (otpError || !otpData) {
-      // Increment attempts
-      await supabase
-        .from('phone_otps')
-        .update({ attempts: (otpData?.attempts || 0) + 1 })
-        .eq('phone_number', phoneNumber)
-        .eq('otp_code', otp);
+      console.log('OTP verification failed:', otpError);
+      // Increment attempts only if we found an OTP record
+      if (otpData) {
+        await supabase
+          .from('phone_otps')
+          .update({ attempts: (otpData.attempts || 0) + 1 })
+          .eq('phone_number', phoneNumber)
+          .eq('otp_code', otp);
+      }
 
       return new Response(
         JSON.stringify({ error: 'Code OTP invalide ou expiré' }),
@@ -72,6 +75,9 @@ serve(async (req) => {
     if (userData) {
       const { firstName, lastName, username, age, address, password } = userData;
 
+      console.log('Creating user with phone:', phoneNumber);
+      console.log('User metadata:', { firstName, lastName, username, age, address });
+
       // Create user with Supabase Auth
       const { data: authData, error: authError } = await supabase.auth.admin.createUser({
         phone: phoneNumber,
@@ -90,7 +96,7 @@ serve(async (req) => {
       if (authError) {
         console.error('Auth error:', authError);
         return new Response(
-          JSON.stringify({ error: 'Erreur lors de la création du compte' }),
+          JSON.stringify({ error: `Erreur lors de la création du compte: ${authError.message}` }),
           { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }

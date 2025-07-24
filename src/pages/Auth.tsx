@@ -378,6 +378,9 @@ const Auth = () => {
     };
 
     try {
+      console.log('Creating account with phone number:', verifiedPhoneNumber);
+      console.log('User data:', userData);
+      
       const { data, error } = await supabase.functions.invoke('verify-phone-otp', {
         body: {
           phoneNumber: verifiedPhoneNumber,
@@ -386,18 +389,35 @@ const Auth = () => {
         }
       });
 
-      if (error || data?.error) {
+      console.log('Response from verify-phone-otp:', { data, error });
+
+      if (error) {
+        console.error('Supabase function error:', error);
         toast({
           variant: "destructive",
           title: "Erreur de création",
-          description: data?.error || error.message || "Erreur lors de la création du compte"
+          description: error.message || "Erreur lors de la création du compte"
         });
-      } else {
+      } else if (data?.error) {
+        console.error('Function returned error:', data.error);
+        toast({
+          variant: "destructive",
+          title: "Erreur de création",
+          description: data.error || "Erreur lors de la création du compte"
+        });
+      } else if (data?.success) {
         toast({
           title: "Compte créé avec succès!",
           description: "Vous pouvez maintenant vous connecter avec votre numéro de téléphone."
         });
         handlePhoneSignUpSuccess();
+      } else {
+        console.error('Unexpected response format:', data);
+        toast({
+          variant: "destructive",
+          title: "Erreur de création",
+          description: "Format de réponse inattendu"
+        });
       }
     } catch (error) {
       console.error('Phone signup error:', error);
