@@ -3,6 +3,8 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Button } from '@/components/ui/button';
+import { Home } from 'lucide-react';
 import { PhonePasswordForm } from '@/components/auth/PhonePasswordForm';
 import { SMSVerificationForm } from '@/components/auth/SMSVerificationForm';
 import { PersonalInfoForm } from '@/components/auth/PersonalInfoForm';
@@ -128,7 +130,18 @@ const Auth = () => {
     <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-secondary/5 flex items-center justify-center p-4">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle className="text-2xl font-bold text-center">Zemoz</CardTitle>
+          <div className="flex items-center justify-between mb-2">
+            <CardTitle className="text-2xl font-bold">Zemoz</CardTitle>
+            <Button 
+              variant="ghost" 
+              size="sm"
+              onClick={() => navigate('/')}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              <Home className="w-4 h-4 mr-2" />
+              Accueil
+            </Button>
+          </div>
           <CardDescription className="text-center">
             {stepInfo.description}
           </CardDescription>

@@ -152,8 +152,11 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   };
 
   const signInWithPhone = async (phone: string, password: string) => {
+    // Since phone logins are disabled, we'll use email-based auth
+    // The phone number will be used as the email identifier
+    const email = `${phone.replace('+', '')}@zemoz.app`;
     const { error } = await supabase.auth.signInWithPassword({
-      phone,
+      email,
       password,
     });
     return { error };
