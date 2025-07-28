@@ -152,42 +152,39 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   };
 
   const signInWithPhone = async (phone: string, password: string) => {
-    // Format phone number (remove +228 and spaces)
-    const phoneNumber = phone.replace('+228', '').replace(/\s/g, '');
+    // Format the phone number - remove spaces and +228 prefix
+    const cleanPhone = phone.replace(/\s/g, '').replace('+228', '');
     
     try {
-      // Look for existing user with this phone number
-      const { data: profileData } = await supabase
-        .from('profiles')
-        .select('user_id')
-        .eq('phone_number', phoneNumber)
-        .maybeSingle();
+      // Direct query to find user by phone number and get their email
+      const { data: authUsers, error: usersError } = await supabase.rpc('get_all_users_with_profiles');
       
-      if (profileData) {
-        // Get all users to find the email for this user_id
-        const { data: allUsers, error: usersError } = await supabase.rpc('get_all_users_with_profiles');
-        
-        if (!usersError && allUsers) {
-          const userRecord = allUsers.find((u: any) => u.auth_user_id === profileData.user_id);
-          
-          if (userRecord?.email) {
-            // Try login with the actual email
-            const { error } = await supabase.auth.signInWithPassword({
-              email: userRecord.email,
-              password,
-            });
-            return { error };
-          }
-        }
+      if (usersError) {
+        console.error('Error fetching users:', usersError);
+        return { error: usersError };
       }
       
-      // If no existing user found, try with phone-based email format (for new accounts)
-      const email = `${phone.replace('+', '')}@zemoz.app`;
-      const { error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-      return { error };
+      // Find user with matching phone number
+      const userRecord = authUsers?.find((u: any) => 
+        u.phone_number === cleanPhone || u.phone === cleanPhone
+      );
+      
+      if (userRecord?.email) {
+        // Login with the user's actual email
+        const { error } = await supabase.auth.signInWithPassword({
+          email: userRecord.email,
+          password,
+        });
+        return { error };
+      } else {
+        // If no existing user found, try with phone-based email format (for new accounts)
+        const email = `228${cleanPhone}@zemoz.app`;
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+        return { error };
+      }
       
     } catch (error) {
       console.error('Error in signInWithPhone:', error);
