@@ -152,7 +152,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   };
 
   const signInWithPhone = async (phone: string, password: string) => {
-    // First, try to find user by phone number in profiles table
+    // Format phone number (remove +228 and spaces)
     const phoneNumber = phone.replace('+228', '').replace(/\s/g, '');
     
     try {
@@ -164,17 +164,11 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         .maybeSingle();
       
       if (profileData) {
-        // Get the user's email from auth.users
-        const { data: userData } = await supabase
-          .from('user_profiles')
-          .select('*')
-          .eq('user_id', profileData.user_id)
-          .maybeSingle();
+        // Get all users to find the email for this user_id
+        const { data: allUsers, error: usersError } = await supabase.rpc('get_all_users_with_profiles');
         
-        if (userData) {
-          // Find the actual email in auth.users
-          const { data: authUsers } = await supabase.rpc('get_all_users_with_profiles');
-          const userRecord = authUsers?.find((u: any) => u.auth_user_id === profileData.user_id);
+        if (!usersError && allUsers) {
+          const userRecord = allUsers.find((u: any) => u.auth_user_id === profileData.user_id);
           
           if (userRecord?.email) {
             // Try login with the actual email
