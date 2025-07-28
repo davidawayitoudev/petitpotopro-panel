@@ -152,14 +152,53 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   };
 
   const signInWithPhone = async (phone: string, password: string) => {
-    // Since phone logins are disabled, we'll use email-based auth
-    // The phone number will be used as the email identifier
-    const email = `${phone.replace('+', '')}@zemoz.app`;
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-    return { error };
+    // First, try to find user by phone number in profiles table
+    const phoneNumber = phone.replace('+228', '').replace(/\s/g, '');
+    
+    try {
+      // Look for existing user with this phone number
+      const { data: profileData } = await supabase
+        .from('profiles')
+        .select('user_id')
+        .eq('phone_number', phoneNumber)
+        .maybeSingle();
+      
+      if (profileData) {
+        // Get the user's email from auth.users
+        const { data: userData } = await supabase
+          .from('user_profiles')
+          .select('*')
+          .eq('user_id', profileData.user_id)
+          .maybeSingle();
+        
+        if (userData) {
+          // Find the actual email in auth.users
+          const { data: authUsers } = await supabase.rpc('get_all_users_with_profiles');
+          const userRecord = authUsers?.find((u: any) => u.auth_user_id === profileData.user_id);
+          
+          if (userRecord?.email) {
+            // Try login with the actual email
+            const { error } = await supabase.auth.signInWithPassword({
+              email: userRecord.email,
+              password,
+            });
+            return { error };
+          }
+        }
+      }
+      
+      // If no existing user found, try with phone-based email format (for new accounts)
+      const email = `${phone.replace('+', '')}@zemoz.app`;
+      const { error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+      return { error };
+      
+    } catch (error) {
+      console.error('Error in signInWithPhone:', error);
+      return { error };
+    }
   };
 
   const signUpWithEmail = async (email: string, password: string, userData: any) => {
