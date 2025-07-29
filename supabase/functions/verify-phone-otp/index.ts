@@ -84,9 +84,15 @@ serve(async (req) => {
         address
       });
 
-      // Create user with Supabase Auth
+      // Generate email from phone number for Supabase Auth
+      const cleanPhone = phoneNumber.replace(/^\+?228/, '');
+      const generatedEmail = `228${cleanPhone}@zemoz.app`;
+      
+      console.log('Creating user with generated email:', generatedEmail);
+      
+      // Create user with Supabase Auth using generated email
       const { data: authData, error: authError } = await supabase.auth.admin.createUser({
-        phone: phoneNumber,
+        email: generatedEmail,
         password: password,
         user_metadata: {
           first_name: firstName,
@@ -96,7 +102,7 @@ serve(async (req) => {
           address: address,
           phone_number: phoneNumber
         },
-        phone_confirm: true, // Phone is already verified
+        email_confirm: true, // Email is considered verified since phone was verified
       });
 
       if (authError) {

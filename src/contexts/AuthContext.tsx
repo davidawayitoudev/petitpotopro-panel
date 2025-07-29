@@ -159,7 +159,23 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     console.log('Original phone input:', phone);
     
     try {
-      // Get all users with profiles
+      // First, try with generated email format (for new OTP accounts)
+      const generatedEmail = `228${cleanPhone}@zemoz.app`;
+      console.log('Trying login with generated email:', generatedEmail);
+      
+      const { error: generatedEmailError } = await supabase.auth.signInWithPassword({
+        email: generatedEmail,
+        password,
+      });
+      
+      if (!generatedEmailError) {
+        console.log('Successfully logged in with generated email');
+        return { error: null };
+      }
+      
+      console.log('Generated email failed, trying to find existing user...');
+      
+      // If generated email fails, look for existing users with this phone
       const { data: authUsers, error: usersError } = await supabase.rpc('get_all_users_with_profiles');
       
       if (usersError) {
@@ -169,64 +185,35 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       
       // Find user with matching phone number
       const userRecord = authUsers?.find((u: any) => {
-        // Check all possible phone field variations
-        const authPhone = u.phone || '';
         const profilePhone = u.phone_number || '';
         const userProfilePhone = u.phone || '';
         
         // Clean all phone numbers for comparison
-        const cleanAuthPhone = authPhone.replace(/^\+?228/, '');
         const cleanProfilePhone = profilePhone.replace(/^\+?228/, '');
         const cleanUserProfilePhone = userProfilePhone.replace(/^\+?228/, '');
         
         console.log('Comparing:', {
           input: cleanPhone,
-          authPhone: cleanAuthPhone,
           profilePhone: cleanProfilePhone,
           userProfilePhone: cleanUserProfilePhone
         });
         
-        return cleanAuthPhone === cleanPhone || 
-               cleanProfilePhone === cleanPhone || 
-               cleanUserProfilePhone === cleanPhone;
+        return cleanProfilePhone === cleanPhone || cleanUserProfilePhone === cleanPhone;
       });
       
       console.log('Matching user found:', userRecord);
       
-      if (userRecord) {
-        // If user has email, use it for login
-        if (userRecord.email) {
-          console.log('Logging in with email:', userRecord.email);
-          const { error } = await supabase.auth.signInWithPassword({
-            email: userRecord.email,
-            password,
-          });
-          return { error };
-        } else {
-          // If no email, try with generated email format
-          console.log('No email found, trying generated email');
-          const email = `228${cleanPhone}@zemoz.app`;
-          console.log('Trying with generated email:', email);
-          const { error } = await supabase.auth.signInWithPassword({
-            email,
-            password,
-          });
-          
-          // If that fails, try directly with phone number if Supabase supports it
-          if (error) {
-            console.log('Email login failed, trying phone login');
-            const { error: phoneError } = await supabase.auth.signInWithPassword({
-              phone: `+228${cleanPhone}`,
-              password,
-            });
-            return { error: phoneError };
-          }
-          
-          return { error };
-        }
+      if (userRecord && userRecord.email) {
+        console.log('Logging in with existing user email:', userRecord.email);
+        const { error } = await supabase.auth.signInWithPassword({
+          email: userRecord.email,
+          password,
+        });
+        return { error };
       } else {
         // No user found with this phone number
-        return { error: { message: 'Numéro de téléphone non reconnu' } };
+        console.log('No user found with phone number:', cleanPhone);
+        return { error: { message: 'Numéro de téléphone non reconnu ou mot de passe incorrect' } };
       }
       
     } catch (error) {
