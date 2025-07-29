@@ -16,7 +16,14 @@ serve(async (req) => {
   try {
     const { phoneNumber, otp, userData } = await req.json();
     
+    console.log('=== VERIFY-PHONE-OTP DEBUG ===');
+    console.log('phoneNumber:', phoneNumber);
+    console.log('otp:', otp);
+    console.log('userData provided:', !!userData);
+    console.log('userData:', userData);
+    
     if (!phoneNumber || !otp) {
+      console.log('Missing phoneNumber or otp');
       return new Response(
         JSON.stringify({ error: 'Numéro de téléphone et code OTP requis' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -30,6 +37,7 @@ serve(async (req) => {
 
     // If userData is provided (account creation), check for already verified OTP
     if (userData) {
+      console.log('=== ACCOUNT CREATION MODE ===');
       // For account creation, check if OTP was recently verified
       const { data: verifiedOtpData, error: verifiedOtpError } = await supabase
         .from('phone_otps')
@@ -42,11 +50,15 @@ serve(async (req) => {
         .limit(1)
         .single();
 
+      console.log('verifiedOtpError:', verifiedOtpError);
+      console.log('verifiedOtpData:', verifiedOtpData);
+
       if (!verifiedOtpError && verifiedOtpData) {
         // OTP was already verified, proceed with account creation
         console.log('Using already verified OTP for account creation');
         // Skip to account creation logic
       } else {
+        console.log('No verified OTP found for account creation');
         return new Response(
           JSON.stringify({ error: 'Code OTP non trouvé ou expiré pour la création de compte' }),
           { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
