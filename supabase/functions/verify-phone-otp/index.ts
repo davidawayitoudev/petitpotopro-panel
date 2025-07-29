@@ -48,22 +48,29 @@ serve(async (req) => {
         .gte('created_at', new Date(Date.now() - 10 * 60 * 1000).toISOString()) // Within last 10 minutes
         .order('created_at', { ascending: false })
         .limit(1)
-        .single();
+        .maybeSingle();
 
       console.log('verifiedOtpError:', verifiedOtpError);
       console.log('verifiedOtpData:', verifiedOtpData);
 
-      if (!verifiedOtpError && verifiedOtpData) {
-        // OTP was already verified, proceed with account creation
-        console.log('Using already verified OTP for account creation');
-        // Skip to account creation logic
-      } else {
+      if (verifiedOtpError) {
+        console.log('Database error when checking verified OTP:', verifiedOtpError);
+        return new Response(
+          JSON.stringify({ error: 'Erreur de base de données lors de la vérification OTP' }),
+          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
+      if (!verifiedOtpData) {
         console.log('No verified OTP found for account creation');
         return new Response(
           JSON.stringify({ error: 'Code OTP non trouvé ou expiré pour la création de compte' }),
           { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
+      
+      // OTP was already verified, proceed with account creation
+      console.log('Using already verified OTP for account creation');
     } else {
       // For OTP verification only, check for unverified OTP
       const { data: otpData, error: otpError } = await supabase
@@ -75,10 +82,18 @@ serve(async (req) => {
         .gte('expires_at', new Date().toISOString())
         .order('created_at', { ascending: false })
         .limit(1)
-        .single();
+        .maybeSingle();
 
-      if (otpError || !otpData) {
-        console.log('OTP verification failed:', otpError);
+      if (otpError) {
+        console.log('Database error when checking unverified OTP:', otpError);
+        return new Response(
+          JSON.stringify({ error: 'Erreur de base de données lors de la vérification OTP' }),
+          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
+      if (!otpData) {
+        console.log('OTP verification failed - no unverified OTP found');
         return new Response(
           JSON.stringify({ error: 'Code OTP invalide ou expiré' }),
           { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
