@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Phone, MessageSquare, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
@@ -25,6 +26,7 @@ export const SMSVerificationForm: React.FC<SMSVerificationFormProps> = ({
   const [loading, setLoading] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [otpSent, setOtpSent] = useState(false);
+  const [selectedChannel, setSelectedChannel] = useState<'sms' | 'whatsapp'>('sms');
 
   React.useEffect(() => {
     // Send OTP automatically when component mounts
@@ -33,13 +35,14 @@ export const SMSVerificationForm: React.FC<SMSVerificationFormProps> = ({
     }
   }, []);
 
-  const sendOTP = async () => {
+  const sendOTP = async (channel?: 'sms' | 'whatsapp') => {
+    const channelToUse = channel || selectedChannel;
     setLoading(true);
     try {
       const { data, error } = await supabase.functions.invoke('send-phone-otp', {
         body: {
           phoneNumber,
-          channel: 'sms'
+          channel: channelToUse
         }
       });
 
@@ -47,14 +50,16 @@ export const SMSVerificationForm: React.FC<SMSVerificationFormProps> = ({
         toast({
           variant: "destructive",
           title: "Erreur d'envoi",
-          description: data?.error || error.message || "Erreur lors de l'envoi du code"
+          description: data?.error || error.message || `Erreur lors de l'envoi du code via ${channelToUse === 'whatsapp' ? 'WhatsApp' : 'SMS'}`
         });
         return;
       }
 
       toast({
         title: "Code envoyé",
-        description: "Vérifiez vos SMS pour recevoir le code de vérification"
+        description: channelToUse === 'whatsapp' 
+          ? "Vérifiez WhatsApp pour recevoir le code de vérification"
+          : "Vérifiez vos SMS pour recevoir le code de vérification"
       });
 
       setOtpSent(true);
@@ -76,7 +81,7 @@ export const SMSVerificationForm: React.FC<SMSVerificationFormProps> = ({
       toast({
         variant: "destructive",
         title: "Erreur",
-        description: "Erreur lors de l'envoi du code"
+        description: `Erreur lors de l'envoi du code via ${channelToUse === 'whatsapp' ? 'WhatsApp' : 'SMS'}`
       });
     } finally {
       setLoading(false);
@@ -144,12 +149,32 @@ export const SMSVerificationForm: React.FC<SMSVerificationFormProps> = ({
           {phoneNumber}
         </Badge>
         <div>
-          <h3 className="text-lg font-semibold">Vérification par SMS</h3>
+          <h3 className="text-lg font-semibold">
+            Vérification par {selectedChannel === 'whatsapp' ? 'WhatsApp' : 'SMS'}
+          </h3>
           <p className="text-sm text-muted-foreground">
-            Nous avons envoyé un code de vérification à votre numéro de téléphone
+            Nous avons envoyé un code de vérification via {selectedChannel === 'whatsapp' ? 'WhatsApp' : 'SMS'}
           </p>
         </div>
       </div>
+
+      {!otpSent && (
+        <div className="space-y-4">
+          <Label className="text-center block">Choisissez votre méthode de vérification</Label>
+          <Tabs value={selectedChannel} onValueChange={(value) => setSelectedChannel(value as 'sms' | 'whatsapp')} className="w-full">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="sms" className="flex items-center gap-2">
+                <MessageSquare className="w-4 h-4" />
+                SMS
+              </TabsTrigger>
+              <TabsTrigger value="whatsapp" className="flex items-center gap-2">
+                <Phone className="w-4 h-4" />
+                WhatsApp
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
+      )}
 
       <div className="space-y-4">
         <div className="space-y-2">
@@ -204,12 +229,12 @@ export const SMSVerificationForm: React.FC<SMSVerificationFormProps> = ({
             type="button"
             variant="ghost"
             size="sm"
-            onClick={sendOTP}
+            onClick={() => sendOTP()}
             disabled={resendCooldown > 0 || loading || externalLoading}
           >
             {resendCooldown > 0 
               ? `Renvoyer dans ${resendCooldown}s`
-              : "Renvoyer le code"
+              : `Renvoyer le code via ${selectedChannel === 'whatsapp' ? 'WhatsApp' : 'SMS'}`
             }
           </Button>
         </div>
