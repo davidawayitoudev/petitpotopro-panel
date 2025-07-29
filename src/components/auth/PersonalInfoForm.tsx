@@ -99,9 +99,9 @@ export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({
     const userData = {
       firstName: formData.firstName.trim(),
       lastName: formData.lastName.trim(),
+      username: formData.firstName.trim() + '_' + formData.lastName.trim(), // Generate username
       age: parseInt(formData.age),
-      email: formData.email.trim() || null,
-      phoneNumber,
+      address: formData.email.trim() || 'Non spécifiée', // Use email as address for now
       password
     };
 
