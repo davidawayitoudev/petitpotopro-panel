@@ -58,64 +58,46 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
 
     setLoading(true);
     
-    // Clean phone number
+    // Format phone number for Togo (+228)
     const cleanPhone = phoneNumber.replace(/\s/g, '');
+    const fullPhoneNumber = `+228${cleanPhone}`;
     
-    // Try multiple phone number formats that might be in the database
-    const phoneFormats = [
-      `+228${cleanPhone}`,      // +22897475769
-      `228${cleanPhone}`,       // 22897475769 (format in DB)
-      cleanPhone                // 97475769 (just the local number)
-    ];
+    console.log('Attempting login with phone:', fullPhoneNumber);
     
-    console.log('Trying phone formats:', phoneFormats);
-    
-    let loginSuccessful = false;
-    let lastError = null;
-    
-    // Try each format until one works
-    for (const phoneFormat of phoneFormats) {
-      try {
-        console.log('Attempting login with phone format:', phoneFormat);
-        const { error } = await signInWithPhone(phoneFormat, password);
+    try {
+      const { error } = await signInWithPhone(fullPhoneNumber, password);
+      
+      if (error) {
+        let errorMessage = "Numéro de téléphone ou mot de passe incorrect";
         
-        if (!error) {
-          loginSuccessful = true;
-          break;
-        } else {
-          lastError = error;
-          console.log('Login failed with format', phoneFormat, ':', error);
+        if (error.message.includes('Invalid login credentials')) {
+          errorMessage = "Numéro de téléphone ou mot de passe incorrect";
+        } else if (error.message.includes('User not found')) {
+          errorMessage = "Numéro non reconnu, veuillez créer un compte";
         }
-      } catch (err) {
-        console.log('Exception with format', phoneFormat, ':', err);
-        lastError = err;
+        
+        toast({
+          variant: "destructive",
+          title: "Erreur de connexion",
+          description: errorMessage
+        });
+      } else {
+        toast({
+          title: "Connexion réussie",
+          description: "Bienvenue sur Zemoz!"
+        });
+        onSuccess?.();
       }
-    }
-    
-    if (loginSuccessful) {
-      toast({
-        title: "Connexion réussie",
-        description: "Bienvenue sur Zemoz!"
-      });
-      onSuccess?.();
-    } else {
-      // All formats failed
-      let errorMessage = "Numéro de téléphone ou mot de passe incorrect";
-      
-      if (lastError?.message.includes('Invalid login credentials')) {
-        errorMessage = "Numéro de téléphone ou mot de passe incorrect";
-      } else if (lastError?.message.includes('User not found')) {
-        errorMessage = "Numéro non reconnu, veuillez créer un compte";
-      }
-      
+    } catch (error) {
+      console.error('Login error:', error);
       toast({
         variant: "destructive",
         title: "Erreur de connexion",
-        description: errorMessage
+        description: "Une erreur inattendue s'est produite. Veuillez réessayer."
       });
+    } finally {
+      setLoading(false);
     }
-    
-    setLoading(false);
   };
 
   const isFormValid = validateTogoPhone(phoneNumber) && password.length >= 6;

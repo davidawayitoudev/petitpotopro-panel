@@ -152,8 +152,11 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   };
 
   const signInWithPhone = async (phone: string, password: string) => {
-    // Format the phone number - remove spaces and +228 prefix
-    const cleanPhone = phone.replace(/\s/g, '').replace('+228', '');
+    // Clean the phone number - remove spaces and any +228 prefix
+    const cleanPhone = phone.replace(/\s/g, '').replace(/^\+?228/, '');
+    
+    console.log('Login attempt with clean phone:', cleanPhone);
+    console.log('Original phone input:', phone);
     
     try {
       // Direct query to find user by phone number and get their email
@@ -164,12 +167,19 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         return { error: usersError };
       }
       
-      // Find user with matching phone number
-      const userRecord = authUsers?.find((u: any) => 
-        u.phone_number === cleanPhone || u.phone === cleanPhone
-      );
+      console.log('All users found:', authUsers);
+      
+      // Find user with matching phone number (try multiple formats)
+      const userRecord = authUsers?.find((u: any) => {
+        const userPhone = u.phone_number?.replace(/^\+?228/, '') || u.phone?.replace(/^\+?228/, '');
+        console.log('Comparing with user phone:', userPhone, 'against clean phone:', cleanPhone);
+        return userPhone === cleanPhone;
+      });
+      
+      console.log('Matching user found:', userRecord);
       
       if (userRecord?.email) {
+        console.log('Logging in with email:', userRecord.email);
         // Login with the user's actual email
         const { error } = await supabase.auth.signInWithPassword({
           email: userRecord.email,
@@ -177,8 +187,10 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         });
         return { error };
       } else {
+        console.log('No user found with phone, trying generated email');
         // If no existing user found, try with phone-based email format (for new accounts)
         const email = `228${cleanPhone}@zemoz.app`;
+        console.log('Trying with generated email:', email);
         const { error } = await supabase.auth.signInWithPassword({
           email,
           password,

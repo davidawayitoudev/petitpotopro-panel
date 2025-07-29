@@ -2,19 +2,22 @@ import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Eye, EyeOff, Phone, CheckCircle, AlertCircle } from 'lucide-react';
+import { Eye, EyeOff, Phone, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { supabase } from '@/integrations/supabase/client';
 
 interface PhonePasswordFormProps {
   onNext: (phoneNumber: string, password: string) => void;
-  loading?: boolean;
 }
 
-export const PhonePasswordForm: React.FC<PhonePasswordFormProps> = ({ onNext, loading = false }) => {
+export const PhonePasswordForm: React.FC<PhonePasswordFormProps> = ({ onNext }) => {
+  const { toast } = useToast();
   const [phoneNumber, setPhoneNumber] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const formatPhoneNumber = (value: string) => {
     const digits = value.replace(/\D/g, '');
@@ -33,11 +36,88 @@ export const PhonePasswordForm: React.FC<PhonePasswordFormProps> = ({ onNext, lo
     setPhoneNumber(formatPhoneNumber(value));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isFormValid) {
-      const fullPhoneNumber = `+228${phoneNumber.replace(/\s/g, '')}`;
+    
+    if (!validateTogoPhone(phoneNumber)) {
+      toast({
+        variant: "destructive",
+        title: "Numéro invalide",
+        description: "Le numéro doit commencer par 7 ou 9 et contenir 8 chiffres."
+      });
+      return;
+    }
+
+    if (password.length < 6) {
+      toast({
+        variant: "destructive",
+        title: "Mot de passe invalide",
+        description: "Le mot de passe doit contenir au moins 6 caractères."
+      });
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      toast({
+        variant: "destructive",
+        title: "Mots de passe différents",
+        description: "Les mots de passe ne correspondent pas."
+      });
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      // Vérifier si le numéro existe déjà en base
+      const cleanPhone = phoneNumber.replace(/\s/g, '');
+      const fullPhoneNumber = `+228${cleanPhone}`;
+      
+      console.log('Checking for existing account with phone:', fullPhoneNumber);
+      
+      const { data: existingUsers, error: usersError } = await supabase.rpc('get_all_users_with_profiles');
+      
+      if (usersError) {
+        console.error('Error checking existing users:', usersError);
+        toast({
+          variant: "destructive",
+          title: "Erreur de vérification",
+          description: "Impossible de vérifier les comptes existants. Veuillez réessayer."
+        });
+        setLoading(false);
+        return;
+      }
+
+      // Chercher un utilisateur avec ce numéro
+      const existingUser = existingUsers?.find((user: any) => {
+        const userPhone = user.phone_number?.replace(/^\+?228/, '') || user.phone?.replace(/^\+?228/, '');
+        return userPhone === cleanPhone;
+      });
+
+      if (existingUser) {
+        console.log('Existing user found:', existingUser);
+        toast({
+          variant: "destructive",
+          title: "Compte existant",
+          description: `Un compte est déjà enregistré avec ce numéro de téléphone. Contactez l'administrateur pour plus d'informations ou utilisez la fonction de connexion.`
+        });
+        setLoading(false);
+        return;
+      }
+
+      console.log('No existing user found, proceeding with registration');
+      
+      // Si aucun compte existant, continuer vers la vérification SMS
       onNext(fullPhoneNumber, password);
+    } catch (error) {
+      console.error('Error during phone check:', error);
+      toast({
+        variant: "destructive",
+        title: "Erreur",
+        description: "Une erreur inattendue s'est produite. Veuillez réessayer."
+      });
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -161,7 +241,14 @@ export const PhonePasswordForm: React.FC<PhonePasswordFormProps> = ({ onNext, lo
         className="w-full" 
         disabled={!isFormValid || loading}
       >
-        Continuer vers la vérification SMS
+        {loading ? (
+          <>
+            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+            Vérification en cours...
+          </>
+        ) : (
+          "Continuer vers la vérification SMS"
+        )}
       </Button>
     </form>
   );
