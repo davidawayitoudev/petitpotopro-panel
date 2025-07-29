@@ -28,48 +28,65 @@ serve(async (req) => {
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const supabase = createClient(supabaseUrl, supabaseKey);
 
-    // Verify OTP
-    const { data: otpData, error: otpError } = await supabase
-      .from('phone_otps')
-      .select('*')
-      .eq('phone_number', phoneNumber)
-      .eq('otp_code', otp)
-      .eq('verified', false)
-      .gte('expires_at', new Date().toISOString())
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .single();
+    // If userData is provided (account creation), check for already verified OTP
+    if (userData) {
+      // For account creation, check if OTP was recently verified
+      const { data: verifiedOtpData, error: verifiedOtpError } = await supabase
+        .from('phone_otps')
+        .select('*')
+        .eq('phone_number', phoneNumber)
+        .eq('otp_code', otp)
+        .eq('verified', true)
+        .gte('created_at', new Date(Date.now() - 10 * 60 * 1000).toISOString()) // Within last 10 minutes
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .single();
 
-    if (otpError || !otpData) {
-      console.log('OTP verification failed:', otpError);
-      // Increment attempts only if we found an OTP record
-      if (otpData) {
-        await supabase
-          .from('phone_otps')
-          .update({ attempts: (otpData.attempts || 0) + 1 })
-          .eq('phone_number', phoneNumber)
-          .eq('otp_code', otp);
+      if (!verifiedOtpError && verifiedOtpData) {
+        // OTP was already verified, proceed with account creation
+        console.log('Using already verified OTP for account creation');
+        // Skip to account creation logic
+      } else {
+        return new Response(
+          JSON.stringify({ error: 'Code OTP non trouvé ou expiré pour la création de compte' }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+    } else {
+      // For OTP verification only, check for unverified OTP
+      const { data: otpData, error: otpError } = await supabase
+        .from('phone_otps')
+        .select('*')
+        .eq('phone_number', phoneNumber)
+        .eq('otp_code', otp)
+        .eq('verified', false)
+        .gte('expires_at', new Date().toISOString())
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .single();
+
+      if (otpError || !otpData) {
+        console.log('OTP verification failed:', otpError);
+        return new Response(
+          JSON.stringify({ error: 'Code OTP invalide ou expiré' }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
       }
 
-      return new Response(
-        JSON.stringify({ error: 'Code OTP invalide ou expiré' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
+      // Check attempts limit
+      if (otpData.attempts >= 3) {
+        return new Response(
+          JSON.stringify({ error: 'Trop de tentatives. Demandez un nouveau code.' }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
 
-    // Check attempts limit
-    if (otpData.attempts >= 3) {
-      return new Response(
-        JSON.stringify({ error: 'Trop de tentatives. Demandez un nouveau code.' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+      // Mark OTP as verified
+      await supabase
+        .from('phone_otps')
+        .update({ verified: true })
+        .eq('id', otpData.id);
     }
-
-    // Mark OTP as verified
-    await supabase
-      .from('phone_otps')
-      .update({ verified: true })
-      .eq('id', otpData.id);
 
     // If userData is provided, create the user account
     if (userData) {
