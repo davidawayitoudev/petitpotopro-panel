@@ -266,7 +266,7 @@ const Profile = () => {
                     Téléphone
                   </Label>
                   <div className="text-muted-foreground">
-                    {profile.phone ? formatPhoneNumber(profile.phone) : 'Non renseigné'}
+                    {profile.phone ? `+228 ${formatPhoneNumber(profile.phone.replace(/^\+?228/, ''))}` : 'Non renseigné'}
                   </div>
                 </div>
                 
