@@ -10,6 +10,7 @@ import { supabase } from '@/integrations/supabase/client';
 interface PersonalInfoFormProps {
   phoneNumber: string;
   password: string;
+  verifiedOtp: string;
   onSuccess: () => void;
   onBack: () => void;
 }
@@ -29,6 +30,7 @@ interface ValidationState {
 export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({
   phoneNumber,
   password,
+  verifiedOtp,
   onSuccess,
   onBack
 }) => {
@@ -110,7 +112,7 @@ export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({
       const { data, error } = await supabase.functions.invoke('verify-phone-otp', {
         body: {
           phoneNumber,
-          otp: 'verified', // Phone already verified in previous step
+          otp: verifiedOtp, // Use the actual verified OTP code
           userData
         }
       });

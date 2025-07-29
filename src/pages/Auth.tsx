@@ -15,6 +15,7 @@ type AuthStep = 'login' | 'signup-phone' | 'signup-verification' | 'signup-info'
 interface SignupData {
   phoneNumber: string;
   password: string;
+  verifiedOtp?: string;
 }
 
 const Auth = () => {
@@ -38,7 +39,8 @@ const Auth = () => {
     setCurrentStep('signup-verification');
   };
 
-  const handleSMSVerified = () => {
+  const handleSMSVerified = (otpCode: string) => {
+    setSignupData(prev => ({ ...prev, verifiedOtp: otpCode }));
     setCurrentStep('signup-info');
   };
 
@@ -83,6 +85,7 @@ const Auth = () => {
           <PersonalInfoForm
             phoneNumber={signupData.phoneNumber}
             password={signupData.password}
+            verifiedOtp={signupData.verifiedOtp || ''}
             onSuccess={handleSignupSuccess}
             onBack={handleBackToVerification}
           />

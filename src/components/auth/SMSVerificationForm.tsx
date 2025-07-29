@@ -10,7 +10,7 @@ import { supabase } from '@/integrations/supabase/client';
 
 interface SMSVerificationFormProps {
   phoneNumber: string;
-  onVerified: () => void;
+  onVerified: (otpCode: string) => void;
   onBack: () => void;
   loading?: boolean;
 }
@@ -118,10 +118,11 @@ export const SMSVerificationForm: React.FC<SMSVerificationFormProps> = ({
 
       if (data.success) {
         toast({
-          title: "Numéro vérifié!",
-          description: "Maintenant complétez vos informations personnelles."
+          title: "Code vérifié",
+          description: "Votre numéro de téléphone a été vérifié avec succès"
         });
-        onVerified();
+        
+        onVerified(otp);
       }
 
     } catch (error) {
