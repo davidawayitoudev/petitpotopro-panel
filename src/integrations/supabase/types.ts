@@ -41,6 +41,7 @@ export type Database = {
       bets: {
         Row: {
           amount: number
+          auto_validated: boolean | null
           created_at: string
           id: string
           match_id: string
@@ -48,9 +49,11 @@ export type Database = {
           prediction: string
           result: string | null
           user_id: string
+          validated_at: string | null
         }
         Insert: {
           amount: number
+          auto_validated?: boolean | null
           created_at?: string
           id?: string
           match_id: string
@@ -58,9 +61,11 @@ export type Database = {
           prediction: string
           result?: string | null
           user_id: string
+          validated_at?: string | null
         }
         Update: {
           amount?: number
+          auto_validated?: boolean | null
           created_at?: string
           id?: string
           match_id?: string
@@ -68,6 +73,7 @@ export type Database = {
           prediction?: string
           result?: string | null
           user_id?: string
+          validated_at?: string | null
         }
         Relationships: [
           {
@@ -619,6 +625,10 @@ export type Database = {
         }[]
       }
       get_betting_statistics: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_platform_financial_stats: {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
