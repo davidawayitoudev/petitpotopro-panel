@@ -5,11 +5,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { ArrowUpCircle, ArrowDownCircle, Wallet as WalletIcon, ExternalLink } from "lucide-react";
+import { ArrowUpCircle, ArrowDownCircle, Wallet as WalletIcon, Copy } from "lucide-react";
 import { formatTogoLocalDateTime } from "@/lib/dateUtils";
 import { formatDistanceToNow } from "date-fns";
 import { fr } from "date-fns/locale";
 import { useToast } from "@/hooks/use-toast";
+import { useContactSettings } from "@/hooks/useContactSettings";
 import Header from "@/components/Header";
 import { WalletProvider } from "@/contexts/WalletContext";
 
@@ -28,6 +29,7 @@ interface Transaction {
 export default function Wallet() {
   const { user } = useAuth();
   const { toast } = useToast();
+  const { contactSettings, loading: contactLoading } = useContactSettings();
   const [balance, setBalance] = useState(0);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
@@ -143,12 +145,35 @@ export default function Wallet() {
   };
 
   const copyWhatsAppNumber = () => {
-    navigator.clipboard.writeText('+22890123456');
+    const number = contactSettings.whatsapp_number.replace(/\s/g, '');
+    navigator.clipboard.writeText(number);
     toast({
       title: "Numéro copié",
       description: "Le numéro WhatsApp a été copié dans le presse-papiers"
     });
   };
+
+  const openWhatsApp = () => {
+    const number = contactSettings.whatsapp_number.replace(/\s/g, '').replace('+', '');
+    const message = encodeURIComponent('Bonjour, je souhaite effectuer une recharge sur mon compte Zemoz.');
+    const whatsappUrl = `https://wa.me/${number}?text=${message}`;
+    window.open(whatsappUrl, '_blank');
+  };
+
+  if (contactLoading) {
+    return (
+      <WalletProvider>
+        <div className="min-h-screen bg-background">
+          <Header />
+          <div className="container mx-auto p-4">
+            <div className="text-center py-8">
+              <p>Chargement des paramètres...</p>
+            </div>
+          </div>
+        </div>
+      </WalletProvider>
+    );
+  }
 
   if (!user) {
     return (
@@ -196,29 +221,27 @@ export default function Wallet() {
                   <DialogHeader>
                     <DialogTitle>Recharger votre compte</DialogTitle>
                   </DialogHeader>
-                  <div className="space-y-4">
-                    <p className="text-muted-foreground">
-                      Pour recharger votre compte, contactez un administrateur via WhatsApp ou Telegram.
-                    </p>
-                    <div className="space-y-2">
-                      <Button 
-                        onClick={copyWhatsAppNumber}
-                        variant="outline" 
-                        className="w-full justify-between"
-                      >
-                        WhatsApp: +228 90 12 34 56
-                        <ExternalLink className="h-4 w-4" />
-                      </Button>
-                      <Button 
-                        variant="outline" 
-                        className="w-full justify-between"
-                        onClick={() => window.open('https://t.me/zemozadmin', '_blank')}
-                      >
-                        Telegram: @zemozadmin
-                        <ExternalLink className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
+                   <div className="space-y-4">
+                     <p className="text-muted-foreground">
+                       Pour recharger votre compte, contactez un administrateur via WhatsApp.
+                     </p>
+                     <div className="space-y-2">
+                       <Button 
+                         onClick={openWhatsApp}
+                         className="w-full justify-between"
+                       >
+                         Contacter via WhatsApp: {contactSettings.whatsapp_number}
+                         <Copy className="h-4 w-4" />
+                       </Button>
+                       <Button 
+                         onClick={copyWhatsAppNumber}
+                         variant="outline" 
+                         className="w-full"
+                       >
+                         Copier le numéro
+                       </Button>
+                     </div>
+                   </div>
                 </DialogContent>
               </Dialog>
 
@@ -233,29 +256,27 @@ export default function Wallet() {
                   <DialogHeader>
                     <DialogTitle>Retirer de l'argent</DialogTitle>
                   </DialogHeader>
-                  <div className="space-y-4">
-                    <p className="text-muted-foreground">
-                      Pour retirer de l'argent, contactez un administrateur via WhatsApp ou Telegram.
-                    </p>
-                    <div className="space-y-2">
-                      <Button 
-                        onClick={copyWhatsAppNumber}
-                        variant="outline" 
-                        className="w-full justify-between"
-                      >
-                        WhatsApp: +228 90 12 34 56
-                        <ExternalLink className="h-4 w-4" />
-                      </Button>
-                      <Button 
-                        variant="outline" 
-                        className="w-full justify-between"
-                        onClick={() => window.open('https://t.me/zemozadmin', '_blank')}
-                      >
-                        Telegram: @zemozadmin
-                        <ExternalLink className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
+                   <div className="space-y-4">
+                     <p className="text-muted-foreground">
+                       Pour retirer de l'argent, contactez un administrateur via WhatsApp.
+                     </p>
+                     <div className="space-y-2">
+                       <Button 
+                         onClick={openWhatsApp}
+                         className="w-full justify-between"
+                       >
+                         Contacter via WhatsApp: {contactSettings.whatsapp_number}
+                         <Copy className="h-4 w-4" />
+                       </Button>
+                       <Button 
+                         onClick={copyWhatsAppNumber}
+                         variant="outline" 
+                         className="w-full"
+                       >
+                         Copier le numéro
+                       </Button>
+                     </div>
+                   </div>
                 </DialogContent>
               </Dialog>
             </div>

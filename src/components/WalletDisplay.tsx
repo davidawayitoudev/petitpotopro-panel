@@ -3,17 +3,32 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useWallet } from '@/contexts/WalletContext';
-import { Wallet, Plus, Smartphone } from 'lucide-react';
+import { useContactSettings } from '@/hooks/useContactSettings';
+import { useToast } from '@/hooks/use-toast';
+import { Wallet, Plus, MessageCircle, Copy } from 'lucide-react';
 export function WalletDisplay() {
   const {
     balance,
     addToWallet
   } = useWallet();
+  const { contactSettings } = useContactSettings();
+  const { toast } = useToast();
   const [showTopUpModal, setShowTopUpModal] = useState(false);
-  const handleTestTopUp = async () => {
-    // Simulate SMS top-up for testing
-    await addToWallet(1000);
-    setShowTopUpModal(false);
+  
+  const copyWhatsAppNumber = () => {
+    const number = contactSettings.whatsapp_number.replace(/\s/g, '');
+    navigator.clipboard.writeText(number);
+    toast({
+      title: "Numéro copié",
+      description: "Le numéro WhatsApp a été copié dans le presse-papiers"
+    });
+  };
+
+  const openWhatsApp = () => {
+    const number = contactSettings.whatsapp_number.replace(/\s/g, '').replace('+', '');
+    const message = encodeURIComponent('Bonjour, je souhaite effectuer une recharge sur mon compte Zemoz.');
+    const whatsappUrl = `https://wa.me/${number}?text=${message}`;
+    window.open(whatsappUrl, '_blank');
   };
   return <>
       {/* Wallet Balance Display for Header */}
@@ -37,30 +52,37 @@ export function WalletDisplay() {
 
           <div className="space-y-4">
             <div className="bg-secondary/50 p-4 rounded-lg text-center">
-              <Smartphone className="h-8 w-8 mx-auto mb-2 text-primary" />
-              <h3 className="font-semibold text-secondary-foreground mb-2">Rechargement par SMS</h3>
+              <MessageCircle className="h-8 w-8 mx-auto mb-2 text-primary" />
+              <h3 className="font-semibold text-secondary-foreground mb-2">Rechargement via WhatsApp</h3>
               <p className="text-sm text-muted-foreground mb-4">
-                Envoyez un SMS au numéro suivant avec le montant souhaité:
+                Contactez l'administrateur via WhatsApp pour effectuer une recharge:
               </p>
               <div className="bg-background p-3 rounded border">
-                <p className="font-mono text-lg font-bold text-primary">+228 90 12 34 56</p>
+                <p className="font-mono text-lg font-bold text-primary">{contactSettings.whatsapp_number}</p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Format: RECHARGE [MONTANT]
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  Exemple: RECHARGE 5000
+                  Cliquez pour ouvrir WhatsApp ou copiez le numéro
                 </p>
               </div>
             </div>
 
-            <div className="text-center">
-              <p className="text-xs text-muted-foreground mb-3">
-                Votre compte sera crédité automatiquement par l'administrateur
-              </p>
-              
+            <div className="space-y-2">
+              <Button onClick={openWhatsApp} className="w-full">
+                <MessageCircle className="h-4 w-4 mr-2" />
+                Ouvrir WhatsApp
+              </Button>
+              <Button onClick={copyWhatsAppNumber} variant="outline" className="w-full">
+                <Copy className="h-4 w-4 mr-2" />
+                Copier le numéro
+              </Button>
             </div>
 
-            <Button onClick={() => setShowTopUpModal(false)} className="w-full">
+            <div className="text-center">
+              <p className="text-xs text-muted-foreground mb-3">
+                Votre compte sera crédité par l'administrateur après vérification
+              </p>
+            </div>
+
+            <Button onClick={() => setShowTopUpModal(false)} variant="ghost" className="w-full">
               Fermer
             </Button>
           </div>

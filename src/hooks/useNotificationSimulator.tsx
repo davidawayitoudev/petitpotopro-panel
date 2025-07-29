@@ -23,7 +23,7 @@ export function useNotificationSimulator() {
         { type: 'match_start', message: '🚨 Le match a commencé!' },
         { type: 'red_card', message: '🟥 Carton rouge!' },
         { type: 'wallet_topup', message: 'Vous avez rechargé 2 500 FCFA via Admin' },
-        { type: 'wallet_withdraw', message: 'Retrait de 1 000 FCFA en cours – contactez l\'administrateur' },
+        { type: 'wallet_withdraw', message: 'Retrait de 1 000 FCFA en cours – contactez l\'administrateur via WhatsApp' },
         { type: 'bet_placed', message: 'Paris placé sur Etoile Filante - Gain potentiel: 3 750 FCFA' },
         { type: 'bet_won', message: 'Félicitations ! Votre pari a été gagné - +2 500 FCFA' },
         { type: 'bet_lost', message: 'Votre pari a été perdu' }

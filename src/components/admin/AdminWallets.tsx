@@ -11,8 +11,10 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Wallet, Plus, ArrowUpDown, Loader2 } from 'lucide-react';
 import { formatFCFA } from '@/lib/fcfa';
+import { AdminContactSettings } from './AdminContactSettings';
 
 interface AdminWalletsProps {
   onStatsUpdate: () => void;
@@ -279,6 +281,14 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
 
   return (
     <div className="space-y-6">
+      <Tabs defaultValue="wallets" className="w-full">
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="wallets">Portefeuilles</TabsTrigger>
+          <TabsTrigger value="transactions">Transactions</TabsTrigger>
+          <TabsTrigger value="contact">Contact</TabsTrigger>
+        </TabsList>
+        
+        <TabsContent value="wallets" className="space-y-4">
       {/* Wallet Management */}
       <Card>
         <CardHeader>
@@ -420,7 +430,9 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
         </CardContent>
       </Card>
 
-      {/* Transaction History */}
+        </TabsContent>
+
+        <TabsContent value="transactions" className="space-y-4">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center space-x-2">
@@ -474,6 +486,12 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
           )}
         </CardContent>
       </Card>
+        </TabsContent>
+
+        <TabsContent value="contact" className="space-y-4">
+          <AdminContactSettings />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 };
