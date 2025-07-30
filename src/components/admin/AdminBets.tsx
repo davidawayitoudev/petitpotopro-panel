@@ -1,13 +1,300 @@
+// import React, { useState, useEffect } from 'react';
+// import { supabase } from '@/integrations/supabase/client';
+// import { useToast } from '@/hooks/use-toast';
+// import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+// import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+// import { Button } from '@/components/ui/button';
+// import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+// import { Badge } from '@/components/ui/badge';
+// import { Input } from '@/components/ui/input';
+// import { TrendingUp, Filter } from 'lucide-react';
+// import { formatTogoLocalDate } from '@/lib/dateUtils';
+
+// interface AdminBetsProps {
+//   onStatsUpdate: () => void;
+// }
+
+// export const AdminBets: React.FC<AdminBetsProps> = ({ onStatsUpdate }) => {
+//   const { toast } = useToast();
+//   const [bets, setBets] = useState<any[]>([]);
+//   const [matches, setMatches] = useState<any[]>([]);
+//   const [users, setUsers] = useState<any[]>([]);
+//   const [loading, setLoading] = useState(true);
+//   const [filter, setFilter] = useState({
+//     result: 'all',
+//     match_id: 'all',
+//     user_id: 'all'
+//   });
+
+//   useEffect(() => {
+//     loadData();
+//   }, []);
+
+//   const loadData = async () => {
+//     try {
+//       setLoading(true);
+//       const [betsResult, matchesResult, usersResult] = await Promise.all([
+//         supabase.from('bets').select('*, matches(home_team, away_team)').order('created_at', { ascending: false }),
+//         supabase.from('matches').select('id, home_team, away_team').order('start_time', { ascending: false }),
+//         supabase.from('user_profiles').select('user_id, phone')
+//       ]);
+
+//       if (betsResult.error) throw betsResult.error;
+//       if (matchesResult.error) throw matchesResult.error;
+//       if (usersResult.error) throw usersResult.error;
+
+//       setBets(betsResult.data || []);
+//       setMatches(matchesResult.data || []);
+//       setUsers(usersResult.data || []);
+//     } catch (error) {
+//       console.error('Error loading bets data:', error);
+//       toast({
+//         title: "Erreur",
+//         description: "Impossible de charger les données des paris",
+//         variant: "destructive"
+//       });
+//     } finally {
+//       setLoading(false);
+//     }
+//   };
+
+//   const updateBetResult = async (betId: string, result: string) => {
+//     try {
+//       const bet = bets.find(b => b.id === betId);
+//       if (!bet) return;
+
+//       const { error } = await supabase
+//         .from('bets')
+//         .update({ result })
+//         .eq('id', betId);
+      
+//       if (error) throw error;
+
+//       // If bet won, process payout
+//       if (result === 'won') {
+//         const payout = bet.amount * bet.odds;
+        
+//         // Get current wallet balance
+//         const { data: wallet, error: walletError } = await supabase
+//           .from('wallets')
+//           .select('balance')
+//           .eq('id', bet.user_id)
+//           .single();
+
+//         if (walletError) throw walletError;
+
+//         // Update wallet balance
+//         const { error: updateError } = await supabase
+//           .from('wallets')
+//           .update({ balance: wallet.balance + payout })
+//           .eq('id', bet.user_id);
+
+//         if (updateError) throw updateError;
+
+//         // Record transaction
+//         const { error: transactionError } = await supabase.from('transactions').insert([{
+//           user_id: bet.user_id,
+//           amount: payout,
+//           type: 'bet_win',
+//           match_id: bet.match_id
+//         }]);
+
+//         if (transactionError) throw transactionError;
+
+//         toast({ 
+//           title: "Succès", 
+//           description: `Pari marqué comme gagné. Paiement de ${payout} FCFA effectué.` 
+//         });
+//       } else {
+//         toast({ title: "Succès", description: "Résultat du pari mis à jour" });
+//       }
+
+//       await supabase.rpc('log_admin_action', {
+//         action_text: 'Mis à jour le résultat d\'un pari',
+//         details_json: { bet_id: betId, result }
+//       });
+
+//       await loadData();
+//       onStatsUpdate();
+//     } catch (error) {
+//       console.error('Error updating bet result:', error);
+//       toast({
+//         title: "Erreur",
+//         description: "Impossible de mettre à jour le résultat du pari",
+//         variant: "destructive"
+//       });
+//     }
+//   };
+
+//   const getUserPhone = (userId: string) => {
+//     const user = users.find(u => u.user_id === userId);
+//     return user?.phone || 'N/A';
+//   };
+
+//   const getMatchDisplay = (matchId: string) => {
+//     const match = matches.find(m => m.id === matchId);
+//     return match ? `${match.home_team} vs ${match.away_team}` : 'N/A';
+//   };
+
+//   const getBetResultBadgeVariant = (result: string) => {
+//     switch (result) {
+//       case 'won': return 'default';
+//       case 'lost': return 'destructive';
+//       case 'pending': return 'secondary';
+//       default: return 'outline';
+//     }
+//   };
+
+//   const getBetResultText = (result: string) => {
+//     switch (result) {
+//       case 'won': return 'Gagné';
+//       case 'lost': return 'Perdu';
+//       case 'pending': return 'En attente';
+//       default: return result;
+//     }
+//   };
+
+//   const filteredBets = bets.filter(bet => {
+//     if (filter.result !== 'all' && bet.result !== filter.result) return false;
+//     if (filter.match_id !== 'all' && bet.match_id !== filter.match_id) return false;
+//     if (filter.user_id !== 'all' && bet.user_id !== filter.user_id) return false;
+//     return true;
+//   });
+
+//   if (loading) {
+//     return <div className="p-6 text-center">Chargement des paris...</div>;
+//   }
+
+//   return (
+//     <div className="space-y-6">
+//       <Card>
+//         <CardHeader>
+//           <CardTitle className="flex items-center justify-between">
+//             <div className="flex items-center space-x-2">
+//               <TrendingUp className="h-5 w-5" />
+//               <span>Gestion des Paris</span>
+//             </div>
+//             <div className="flex items-center space-x-2">
+//               <Filter className="h-4 w-4" />
+//               <span className="text-sm">Filtres:</span>
+//               <Select
+//                 value={filter.result}
+//                 onValueChange={(value) => setFilter(prev => ({ ...prev, result: value }))}
+//               >
+//                 <SelectTrigger className="w-32">
+//                   <SelectValue />
+//                 </SelectTrigger>
+//                 <SelectContent>
+//                   <SelectItem value="all">Tous</SelectItem>
+//                   <SelectItem value="pending">En attente</SelectItem>
+//                   <SelectItem value="won">Gagnés</SelectItem>
+//                   <SelectItem value="lost">Perdus</SelectItem>
+//                 </SelectContent>
+//               </Select>
+//             </div>
+//           </CardTitle>
+//         </CardHeader>
+//         <CardContent>
+//           <Table>
+//             <TableHeader>
+//               <TableRow>
+//                 <TableHead>Utilisateur</TableHead>
+//                 <TableHead>Match</TableHead>
+//                 <TableHead>Prédiction</TableHead>
+//                 <TableHead>Mise</TableHead>
+//                 <TableHead>Cote</TableHead>
+//                 <TableHead>Gain Potentiel</TableHead>
+//                 <TableHead>Résultat</TableHead>
+//                 <TableHead>Date</TableHead>
+//                 <TableHead>Actions</TableHead>
+//               </TableRow>
+//             </TableHeader>
+//             <TableBody>
+//               {filteredBets.map((bet) => (
+//                 <TableRow key={bet.id}>
+//                   <TableCell>
+//                     <div className="flex flex-col">
+//                       <span>{getUserPhone(bet.user_id)}</span>
+//                       <span className="text-sm text-muted-foreground">
+//                         {bet.user_id.slice(0, 8)}...
+//                       </span>
+//                     </div>
+//                   </TableCell>
+//                   <TableCell>
+//                     <span className="text-sm">
+//                       {bet.matches ? `${bet.matches.home_team} vs ${bet.matches.away_team}` : getMatchDisplay(bet.match_id)}
+//                     </span>
+//                   </TableCell>
+//                   <TableCell>
+//                     <Badge variant="outline">
+//                       {bet.prediction === 'home' ? 'Domicile' : 
+//                        bet.prediction === 'away' ? 'Extérieur' : 
+//                        bet.prediction === 'draw' ? 'Match Nul' : bet.prediction}
+//                     </Badge>
+//                   </TableCell>
+//                   <TableCell>{bet.amount} FCFA</TableCell>
+//                   <TableCell>{bet.odds}</TableCell>
+//                   <TableCell>
+//                     <span className="font-medium text-green-600">
+//                       {(bet.amount * bet.odds).toFixed(0)} FCFA
+//                     </span>
+//                   </TableCell>
+//                   <TableCell>
+//                     <Badge variant={getBetResultBadgeVariant(bet.result)}>
+//                       {getBetResultText(bet.result)}
+//                     </Badge>
+//                   </TableCell>
+//                   <TableCell>
+//                     {formatTogoLocalDate(bet.created_at)}
+//                   </TableCell>
+//                   <TableCell>
+//                     {bet.result === 'pending' && (
+//                       <div className="flex space-x-1">
+//                         <Button
+//                           size="sm"
+//                           variant="default"
+//                           onClick={() => updateBetResult(bet.id, 'won')}
+//                         >
+//                           Gagné
+//                         </Button>
+//                         <Button
+//                           size="sm"
+//                           variant="destructive"
+//                           onClick={() => updateBetResult(bet.id, 'lost')}
+//                         >
+//                           Perdu
+//                         </Button>
+//                       </div>
+//                     )}
+//                   </TableCell>
+//                 </TableRow>
+//               ))}
+//             </TableBody>
+//           </Table>
+          
+//           {filteredBets.length === 0 && (
+//             <div className="text-center py-8 text-muted-foreground">
+//               Aucun pari trouvé avec les filtres actuels
+//             </div>
+//           )}
+//         </CardContent>
+//       </Card>
+//     </div>
+//   );
+// };
+
+
+
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { useRealtimeBetValidation } from '@/hooks/useRealtimeBetValidation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { TrendingUp, Filter } from 'lucide-react';
+import { TrendingUp, Filter, CheckCircle, AlertCircle, Trophy, XCircle } from 'lucide-react';
 import { formatTogoLocalDate } from '@/lib/dateUtils';
 
 interface AdminBetsProps {
@@ -26,6 +313,17 @@ export const AdminBets: React.FC<AdminBetsProps> = ({ onStatsUpdate }) => {
     user_id: 'all'
   });
 
+  // Hook de validation automatique
+  const { manualValidateMatch, isProcessing } = useRealtimeBetValidation(
+    (results) => {
+      console.log('Paris validés automatiquement:', results);
+      
+      // Recharger les données pour refléter les changements
+      loadData();
+      onStatsUpdate();
+    }
+  );
+
   useEffect(() => {
     loadData();
   }, []);
@@ -34,9 +332,17 @@ export const AdminBets: React.FC<AdminBetsProps> = ({ onStatsUpdate }) => {
     try {
       setLoading(true);
       const [betsResult, matchesResult, usersResult] = await Promise.all([
-        supabase.from('bets').select('*, matches(home_team, away_team)').order('created_at', { ascending: false }),
-        supabase.from('matches').select('id, home_team, away_team').order('start_time', { ascending: false }),
-        supabase.from('user_profiles').select('user_id, phone')
+        supabase
+          .from('bets')
+          .select('*, matches(home_team, away_team)')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('matches')
+          .select('id, home_team, away_team, status, home_score, away_score')
+          .order('start_time', { ascending: false }),
+        supabase
+          .from('user_profiles')
+          .select('user_id, phone')
       ]);
 
       if (betsResult.error) throw betsResult.error;
@@ -63,18 +369,23 @@ export const AdminBets: React.FC<AdminBetsProps> = ({ onStatsUpdate }) => {
       const bet = bets.find(b => b.id === betId);
       if (!bet) return;
 
-      const { error } = await supabase
-        .from('bets')
-        .update({ result })
-        .eq('id', betId);
-      
-      if (error) throw error;
+      // Vérifier que le pari est encore en attente
+      if (bet.result !== 'pending') {
+        toast({
+          title: "Erreur",
+          description: "Ce pari a déjà été validé",
+          variant: "destructive"
+        });
+        return;
+      }
 
-      // If bet won, process payout
+      let payout = 0;
+
+      // Si le pari est gagné, traiter le paiement
       if (result === 'won') {
-        const payout = bet.amount * bet.odds;
+        payout = bet.amount * bet.odds;
         
-        // Get current wallet balance
+        // Récupérer le solde actuel du portefeuille
         const { data: wallet, error: walletError } = await supabase
           .from('wallets')
           .select('balance')
@@ -83,7 +394,7 @@ export const AdminBets: React.FC<AdminBetsProps> = ({ onStatsUpdate }) => {
 
         if (walletError) throw walletError;
 
-        // Update wallet balance
+        // Mettre à jour le solde du portefeuille
         const { error: updateError } = await supabase
           .from('wallets')
           .update({ balance: wallet.balance + payout })
@@ -91,27 +402,49 @@ export const AdminBets: React.FC<AdminBetsProps> = ({ onStatsUpdate }) => {
 
         if (updateError) throw updateError;
 
-        // Record transaction
-        const { error: transactionError } = await supabase.from('transactions').insert([{
-          user_id: bet.user_id,
-          amount: payout,
-          type: 'bet_win',
-          match_id: bet.match_id
-        }]);
+        // Enregistrer la transaction
+        const { error: transactionError } = await supabase
+          .from('transactions')
+          .insert([{
+            user_id: bet.user_id,
+            amount: payout,
+            type: 'bet_win',
+            match_id: bet.match_id,
+            description: 'Gain manuel - Pari gagné'
+          }]);
 
         if (transactionError) throw transactionError;
-
-        toast({ 
-          title: "Succès", 
-          description: `Pari marqué comme gagné. Paiement de ${payout} FCFA effectué.` 
-        });
-      } else {
-        toast({ title: "Succès", description: "Résultat du pari mis à jour" });
       }
 
+      // Mettre à jour le pari avec une condition pour éviter les doublons
+      const { error } = await supabase
+        .from('bets')
+        .update({ 
+          result,
+          validated_at: new Date().toISOString(),
+          auto_validated: false
+        })
+        .eq('id', betId)
+        .eq('result', 'pending'); // Double vérification
+
+      if (error) throw error;
+
+      // Enregistrer l'action admin
       await supabase.rpc('log_admin_action', {
-        action_text: 'Mis à jour le résultat d\'un pari',
-        details_json: { bet_id: betId, result }
+        action_text: 'Validation manuelle d\'un pari',
+        details_json: { 
+          bet_id: betId, 
+          result,
+          payout: result === 'won' ? payout : 0,
+          auto_validated: false 
+        }
+      });
+
+      toast({ 
+        title: "Succès", 
+        description: result === 'won' 
+          ? `Pari marqué comme gagné. Paiement de ${payout.toFixed(0)} FCFA effectué.`
+          : "Pari marqué comme perdu"
       });
 
       await loadData();
@@ -123,6 +456,19 @@ export const AdminBets: React.FC<AdminBetsProps> = ({ onStatsUpdate }) => {
         description: "Impossible de mettre à jour le résultat du pari",
         variant: "destructive"
       });
+    }
+  };
+
+  // Validation manuelle d'un match complet
+  const handleManualMatchValidation = async (matchId: string) => {
+    try {
+      await manualValidateMatch(matchId);
+      toast({
+        title: "Validation en cours",
+        description: "Validation manuelle des paris du match démarrée...",
+      });
+    } catch (error) {
+      console.error('Error in manual match validation:', error);
     }
   };
 
@@ -154,6 +500,26 @@ export const AdminBets: React.FC<AdminBetsProps> = ({ onStatsUpdate }) => {
     }
   };
 
+  // Grouper les paris par match pour la validation en lot
+  const getMatchesWithPendingBets = () => {
+    const matchesWithBets = new Map();
+    
+    bets.filter(bet => bet.result === 'pending').forEach(bet => {
+      const matchId = bet.match_id;
+      if (!matchesWithBets.has(matchId)) {
+        const match = matches.find(m => m.id === matchId);
+        matchesWithBets.set(matchId, {
+          match,
+          bets: [],
+          isProcessing: isProcessing(matchId)
+        });
+      }
+      matchesWithBets.get(matchId).bets.push(bet);
+    });
+    
+    return Array.from(matchesWithBets.entries());
+  };
+
   const filteredBets = bets.filter(bet => {
     if (filter.result !== 'all' && bet.result !== filter.result) return false;
     if (filter.match_id !== 'all' && bet.match_id !== filter.match_id) return false;
@@ -167,6 +533,65 @@ export const AdminBets: React.FC<AdminBetsProps> = ({ onStatsUpdate }) => {
 
   return (
     <div className="space-y-6">
+      {/* Section de validation automatique par match */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center space-x-2">
+            <CheckCircle className="h-5 w-5 text-green-600" />
+            <span>Validation Automatique par Match</span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {getMatchesWithPendingBets().map(([matchId, data]) => (
+              <div key={matchId} className="border rounded-lg p-4 space-y-3">
+                <div className="font-medium text-sm">
+                  {data.match ? `${data.match.home_team} vs ${data.match.away_team}` : 'Match inconnu'}
+                </div>
+                <div className="text-sm text-muted-foreground">
+                  {data.bets.length} pari(s) en attente
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  Statut: {data.match?.status || 'Inconnu'}
+                  {data.match?.status === 'finished' && data.match.home_score !== null && data.match.away_score !== null && (
+                    <span className="ml-2 font-medium">
+                      ({data.match.home_score} - {data.match.away_score})
+                    </span>
+                  )}
+                </div>
+                <Button
+                  size="sm"
+                  onClick={() => handleManualMatchValidation(matchId)}
+                  disabled={data.isProcessing || data.match?.status !== 'finished'}
+                  className="w-full"
+                  variant={data.match?.status === 'finished' ? 'default' : 'secondary'}
+                >
+                  {data.isProcessing ? (
+                    <>
+                      <AlertCircle className="h-4 w-4 mr-2 animate-spin" />
+                      Validation...
+                    </>
+                  ) : data.match?.status === 'finished' ? (
+                    <>
+                      <CheckCircle className="h-4 w-4 mr-2" />
+                      Valider automatiquement
+                    </>
+                  ) : (
+                    'Match non terminé'
+                  )}
+                </Button>
+              </div>
+            ))}
+          </div>
+          {getMatchesWithPendingBets().length === 0 && (
+            <div className="text-center py-4 text-muted-foreground">
+              Aucun match avec des paris en attente
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Section de gestion des paris individuels */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center justify-between">
@@ -206,6 +631,7 @@ export const AdminBets: React.FC<AdminBetsProps> = ({ onStatsUpdate }) => {
                 <TableHead>Gain Potentiel</TableHead>
                 <TableHead>Résultat</TableHead>
                 <TableHead>Date</TableHead>
+                <TableHead>Type Validation</TableHead>
                 <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -248,21 +674,32 @@ export const AdminBets: React.FC<AdminBetsProps> = ({ onStatsUpdate }) => {
                     {formatTogoLocalDate(bet.created_at)}
                   </TableCell>
                   <TableCell>
+                    {bet.result !== 'pending' && (
+                      <Badge variant={bet.auto_validated ? 'default' : 'secondary'} className="text-xs">
+                        {bet.auto_validated ? 'Auto' : 'Manuel'}
+                      </Badge>
+                    )}
+                  </TableCell>
+                  <TableCell>
                     {bet.result === 'pending' && (
                       <div className="flex space-x-1">
                         <Button
                           size="sm"
                           variant="default"
                           onClick={() => updateBetResult(bet.id, 'won')}
+                          className="flex items-center space-x-1"
                         >
-                          Gagné
+                          <Trophy className="h-3 w-3" />
+                          <span>Gagné</span>
                         </Button>
                         <Button
                           size="sm"
                           variant="destructive"
                           onClick={() => updateBetResult(bet.id, 'lost')}
+                          className="flex items-center space-x-1"
                         >
-                          Perdu
+                          <XCircle className="h-3 w-3" />
+                          <span>Perdu</span>
                         </Button>
                       </div>
                     )}
