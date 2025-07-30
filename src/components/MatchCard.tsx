@@ -1,4 +1,4 @@
-import { Clock, Trophy, TrendingUp, Star, Plus, Check } from "lucide-react";
+import { Clock, Trophy, TrendingUp, Star, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +9,7 @@ import { useNavigate } from "react-router-dom";
 import { useFavorites } from "@/hooks/useFavorites";
 import { formatTogoDate } from "@/lib/dateUtils";
 import { useComboBet } from "@/contexts/ComboBetContext";
+import { useLongPress } from "@/hooks/useLongPress";
 
 interface MatchCardProps {
   homeTeam: string;
@@ -63,6 +64,18 @@ const MatchCard = ({
     }
     setBettingModal({ isOpen: true, betType });
   };
+
+  const createLongPressHandler = (prediction: '1' | 'X' | '2', oddsValue: number) => {
+    return useLongPress({
+      onLongPress: () => handleComboSelection(prediction, oddsValue),
+      onClick: () => handleBetClick(prediction),
+      delay: 500
+    });
+  };
+
+  const homeLongPress = createLongPressHandler('1', odds?.home || 1);
+  const drawLongPress = createLongPressHandler('X', odds?.draw || 1);
+  const awayLongPress = createLongPressHandler('2', odds?.away || 1);
 
   const closeBettingModal = () => {
     setBettingModal({ isOpen: false, betType: '1' });
@@ -233,72 +246,80 @@ const MatchCard = ({
                 <span className="text-xs text-muted-foreground">Cotes</span>
               </div>
               {user && (
-                <span className="text-xs text-muted-foreground">Pari simple ou combiné</span>
+                <span className="text-xs text-muted-foreground">Clic = Pari simple • Appui long = Combiné</span>
               )}
             </div>
             <div className="grid grid-cols-3 gap-2">
-              <div className="space-y-1">
+              {/* Home Team Odds (1) */}
+              <div>
                 <Button 
                   size="sm" 
-                  variant="outline" 
-                  className="text-xs font-semibold hover:bg-primary hover:text-primary-foreground w-full"
-                  onClick={() => handleBetClick('1')}
+                  variant={isSelected(matchId) ? "default" : "outline"}
+                  className={`text-xs font-semibold w-full transition-all duration-200 ${
+                    isSelected(matchId) 
+                      ? 'bg-green-600 hover:bg-green-700 text-white border-green-600' 
+                      : 'hover:bg-primary hover:text-primary-foreground'
+                  } ${
+                    homeLongPress.isLongPressing ? 'scale-95 bg-green-100 border-green-300' : ''
+                  }`}
+                  {...homeLongPress}
                 >
-                  1<br/>
-                  <span className="text-xs opacity-80">{odds.home}</span>
+                  <div className="flex flex-col items-center">
+                    <span>1</span>
+                    <span className="text-xs opacity-80">{odds.home}</span>
+                    {isSelected(matchId) && (
+                      <Check className="h-3 w-3 mt-1" />
+                    )}
+                  </div>
                 </Button>
-                {user && (
-                  <Button
-                    variant={isSelected(matchId) ? "default" : "ghost"}
-                    size="sm"
-                    onClick={() => handleComboSelection('1', odds.home)}
-                    className="w-full h-7 text-xs"
-                  >
-                    {isSelected(matchId) ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
-                  </Button>
-                )}
               </div>
-              <div className="space-y-1">
+
+              {/* Draw Odds (X) */}
+              <div>
                 <Button 
                   size="sm" 
-                  variant="outline"
-                  className="text-xs font-semibold hover:bg-primary hover:text-primary-foreground w-full"
-                  onClick={() => handleBetClick('X')}
+                  variant={isSelected(matchId) ? "default" : "outline"}
+                  className={`text-xs font-semibold w-full transition-all duration-200 ${
+                    isSelected(matchId) 
+                      ? 'bg-green-600 hover:bg-green-700 text-white border-green-600' 
+                      : 'hover:bg-primary hover:text-primary-foreground'
+                  } ${
+                    drawLongPress.isLongPressing ? 'scale-95 bg-green-100 border-green-300' : ''
+                  }`}
+                  {...drawLongPress}
                 >
-                  X<br/>
-                  <span className="text-xs opacity-80">{odds.draw}</span>
+                  <div className="flex flex-col items-center">
+                    <span>X</span>
+                    <span className="text-xs opacity-80">{odds.draw}</span>
+                    {isSelected(matchId) && (
+                      <Check className="h-3 w-3 mt-1" />
+                    )}
+                  </div>
                 </Button>
-                {user && (
-                  <Button
-                    variant={isSelected(matchId) ? "default" : "ghost"}
-                    size="sm"
-                    onClick={() => handleComboSelection('X', odds.draw)}
-                    className="w-full h-7 text-xs"
-                  >
-                    {isSelected(matchId) ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
-                  </Button>
-                )}
               </div>
-              <div className="space-y-1">
+
+              {/* Away Team Odds (2) */}
+              <div>
                 <Button 
                   size="sm" 
-                  variant="outline"
-                  className="text-xs font-semibold hover:bg-primary hover:text-primary-foreground w-full"
-                  onClick={() => handleBetClick('2')}
+                  variant={isSelected(matchId) ? "default" : "outline"}
+                  className={`text-xs font-semibold w-full transition-all duration-200 ${
+                    isSelected(matchId) 
+                      ? 'bg-green-600 hover:bg-green-700 text-white border-green-600' 
+                      : 'hover:bg-primary hover:text-primary-foreground'
+                  } ${
+                    awayLongPress.isLongPressing ? 'scale-95 bg-green-100 border-green-300' : ''
+                  }`}
+                  {...awayLongPress}
                 >
-                  2<br/>
-                  <span className="text-xs opacity-80">{odds.away}</span>
+                  <div className="flex flex-col items-center">
+                    <span>2</span>
+                    <span className="text-xs opacity-80">{odds.away}</span>
+                    {isSelected(matchId) && (
+                      <Check className="h-3 w-3 mt-1" />
+                    )}
+                  </div>
                 </Button>
-                {user && (
-                  <Button
-                    variant={isSelected(matchId) ? "default" : "ghost"}
-                    size="sm"
-                    onClick={() => handleComboSelection('2', odds.away)}
-                    className="w-full h-7 text-xs"
-                  >
-                    {isSelected(matchId) ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
-                  </Button>
-                )}
               </div>
             </div>
             {!user && (
