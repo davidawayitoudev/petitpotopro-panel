@@ -6,6 +6,7 @@ import MatchFilters from "@/components/MatchFilters";
 import { type Match } from "@/data/mockMatches";
 import { WalletDisplay } from "@/components/WalletDisplay";
 import { BettingHistory } from "@/components/BettingHistory";
+import { FloatingComboBet } from "@/components/FloatingComboBet";
 import { WalletProvider } from "@/contexts/WalletContext";
 import { Toaster } from "@/components/ui/toaster";
 import { useAuth } from "@/contexts/AuthContext";
@@ -291,6 +292,7 @@ const Index = () => {
           )}
         </div>
         
+        <FloatingComboBet />
         <Toaster />
       </div>
     </WalletProvider>

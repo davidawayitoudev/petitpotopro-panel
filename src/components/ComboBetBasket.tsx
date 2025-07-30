@@ -1,0 +1,176 @@
+import React, { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { X, ShoppingCart, TrendingUp, Calendar } from 'lucide-react';
+import { useComboBet } from '@/contexts/ComboBetContext';
+import { formatCurrency } from '@/lib/currency';
+import { format } from 'date-fns';
+import { fr } from 'date-fns/locale';
+
+interface ComboBetBasketProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+export function ComboBetBasket({ isOpen, onClose }: ComboBetBasketProps) {
+  const {
+    selections,
+    removeSelection,
+    clearSelections,
+    getTotalOdds,
+    getPotentialWin,
+    placeComboBet
+  } = useComboBet();
+  
+  const [amount, setAmount] = useState('');
+  const [isPlacing, setIsPlacing] = useState(false);
+
+  if (!isOpen || selections.length === 0) return null;
+
+  const numericAmount = parseInt(amount.replace(/[^\d]/g, '')) || 0;
+  const totalOdds = getTotalOdds();
+  const potentialWin = getPotentialWin(numericAmount);
+
+  const handleAmountChange = (value: string) => {
+    const numericValue = value.replace(/[^\d]/g, '');
+    if (numericValue) {
+      const number = parseInt(numericValue);
+      if (number <= 50000) {
+        setAmount(formatCurrency(number));
+      }
+    } else {
+      setAmount('');
+    }
+  };
+
+  const handlePlaceBet = async () => {
+    if (numericAmount < 100) return;
+    
+    setIsPlacing(true);
+    const success = await placeComboBet(numericAmount);
+    if (success) {
+      setAmount('');
+      onClose();
+    }
+    setIsPlacing(false);
+  };
+
+  const getPredictionLabel = (prediction: string) => {
+    switch (prediction) {
+      case '1': return 'Victoire domicile';
+      case 'X': return 'Match nul';
+      case '2': return 'Victoire extérieur';
+      default: return prediction;
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <Card className="w-full max-w-md max-h-[90vh] overflow-hidden">
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+          <CardTitle className="text-lg flex items-center gap-2">
+            <ShoppingCart className="h-5 w-5" />
+            Pari Combiné
+            <Badge variant="secondary">{selections.length}</Badge>
+          </CardTitle>
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            <X className="h-4 w-4" />
+          </Button>
+        </CardHeader>
+        
+        <CardContent className="space-y-4">
+          {/* Liste des sélections */}
+          <div className="space-y-2 max-h-48 overflow-y-auto">
+            {selections.map((selection) => (
+              <div
+                key={selection.matchId}
+                className="flex items-center justify-between p-3 bg-muted rounded-lg"
+              >
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-medium truncate">
+                    {selection.homeTeam} vs {selection.awayTeam}
+                  </div>
+                  <div className="text-xs text-muted-foreground flex items-center gap-1">
+                    <Calendar className="h-3 w-3" />
+                    {format(new Date(selection.startTime), 'dd/MM HH:mm', { locale: fr })}
+                  </div>
+                  <div className="text-xs">
+                    {getPredictionLabel(selection.prediction)} - {selection.odds}
+                  </div>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => removeSelection(selection.matchId)}
+                >
+                  <X className="h-3 w-3" />
+                </Button>
+              </div>
+            ))}
+          </div>
+
+          {/* Cote totale */}
+          <div className="bg-primary/10 p-3 rounded-lg">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium">Cote combinée :</span>
+              <span className="text-lg font-bold text-primary">
+                {totalOdds.toFixed(2)}
+              </span>
+            </div>
+          </div>
+
+          {/* Montant à parier */}
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Montant à parier</label>
+            <Input
+              type="text"
+              placeholder="Minimum 100 FCFA"
+              value={amount}
+              onChange={(e) => handleAmountChange(e.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">
+              Minimum: 100 FCFA - Maximum: 50 000 FCFA
+            </p>
+          </div>
+
+          {/* Gain potentiel */}
+          {numericAmount >= 100 && (
+            <div className="bg-secondary p-3 rounded-lg">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium flex items-center gap-1">
+                  <TrendingUp className="h-4 w-4" />
+                  Gain potentiel :
+                </span>
+                <span className="text-lg font-bold text-secondary-foreground">
+                  {formatCurrency(potentialWin)}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Actions */}
+          <div className="space-y-2">
+            <Button
+              onClick={handlePlaceBet}
+              disabled={numericAmount < 100 || isPlacing}
+              className="w-full"
+              size="lg"
+            >
+              {isPlacing ? 'Placement en cours...' : 'Placer le pari combiné'}
+            </Button>
+            
+            <Button
+              variant="outline"
+              onClick={clearSelections}
+              className="w-full"
+            >
+              Vider le panier
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

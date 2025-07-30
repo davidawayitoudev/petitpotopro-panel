@@ -109,6 +109,84 @@ export type Database = {
           },
         ]
       }
+      combo_bet_lines: {
+        Row: {
+          combo_bet_id: string
+          created_at: string
+          id: string
+          match_id: string
+          odds: number
+          prediction: string
+          result: string
+        }
+        Insert: {
+          combo_bet_id: string
+          created_at?: string
+          id?: string
+          match_id: string
+          odds: number
+          prediction: string
+          result?: string
+        }
+        Update: {
+          combo_bet_id?: string
+          created_at?: string
+          id?: string
+          match_id?: string
+          odds?: number
+          prediction?: string
+          result?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "combo_bet_lines_combo_bet_id_fkey"
+            columns: ["combo_bet_id"]
+            isOneToOne: false
+            referencedRelation: "combo_bets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "combo_bet_lines_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "matches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      combo_bets: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          potential_win: number
+          status: string
+          total_odds: number
+          user_id: string
+          validated_at: string | null
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          id?: string
+          potential_win: number
+          status?: string
+          total_odds: number
+          user_id: string
+          validated_at?: string | null
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          potential_win?: number
+          status?: string
+          total_odds?: number
+          user_id?: string
+          validated_at?: string | null
+        }
+        Relationships: []
+      }
       favorite_matches: {
         Row: {
           created_at: string
@@ -681,8 +759,16 @@ export type Database = {
         }
         Returns: Json
       }
+      place_combo_bet: {
+        Args: { p_selections: Json; p_amount: number }
+        Returns: Json
+      }
       toggle_user_lock: {
         Args: { p_user_id: string; p_is_locked: boolean; p_reason?: string }
+        Returns: undefined
+      }
+      validate_combo_bet_results: {
+        Args: Record<PropertyKey, never>
         Returns: undefined
       }
     }

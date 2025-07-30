@@ -1,4 +1,4 @@
-import { Clock, Trophy, TrendingUp, Star } from "lucide-react";
+import { Clock, Trophy, TrendingUp, Star, Plus, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +8,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { useFavorites } from "@/hooks/useFavorites";
 import { formatTogoDate } from "@/lib/dateUtils";
+import { useComboBet } from "@/contexts/ComboBetContext";
 
 interface MatchCardProps {
   homeTeam: string;
@@ -53,6 +54,7 @@ const MatchCard = ({
   const { user } = useAuth();
   const navigate = useNavigate();
   const { isFavorite, toggleFavorite, loading } = useFavorites();
+  const { addSelection, isSelected, removeSelection } = useComboBet();
 
   const handleBetClick = (betType: '1' | 'X' | '2') => {
     if (!user) {
@@ -64,6 +66,26 @@ const MatchCard = ({
 
   const closeBettingModal = () => {
     setBettingModal({ isOpen: false, betType: '1' });
+  };
+
+  const handleComboSelection = (prediction: '1' | 'X' | '2', odds: number) => {
+    if (!user) {
+      navigate('/auth');
+      return;
+    }
+
+    if (isSelected(matchId)) {
+      removeSelection(matchId);
+    } else {
+      addSelection({
+        matchId,
+        homeTeam,
+        awayTeam,
+        prediction,
+        odds,
+        startTime: originalStartTime || startTime
+      });
+    }
   };
   const getStatusBadge = () => {
     switch (status) {
@@ -205,38 +227,79 @@ const MatchCard = ({
         {/* Betting Section */}
         {canBet && odds && (
           <div className="mt-4 pt-4 border-t border-border">
-            <div className="flex items-center gap-1 mb-2">
-              <TrendingUp className="w-3 h-3 text-muted-foreground" />
-              <span className="text-xs text-muted-foreground">Cotes</span>
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-1">
+                <TrendingUp className="w-3 h-3 text-muted-foreground" />
+                <span className="text-xs text-muted-foreground">Cotes</span>
+              </div>
+              {user && (
+                <span className="text-xs text-muted-foreground">Pari simple ou combiné</span>
+              )}
             </div>
             <div className="grid grid-cols-3 gap-2">
-              <Button 
-                size="sm" 
-                variant="outline" 
-                className="text-xs font-semibold hover:bg-primary hover:text-primary-foreground"
-                onClick={() => handleBetClick('1')}
-              >
-                1<br/>
-                <span className="text-xs opacity-80">{odds.home}</span>
-              </Button>
-              <Button 
-                size="sm" 
-                variant="outline"
-                className="text-xs font-semibold hover:bg-primary hover:text-primary-foreground"
-                onClick={() => handleBetClick('X')}
-              >
-                X<br/>
-                <span className="text-xs opacity-80">{odds.draw}</span>
-              </Button>
-              <Button 
-                size="sm" 
-                variant="outline"
-                className="text-xs font-semibold hover:bg-primary hover:text-primary-foreground"
-                onClick={() => handleBetClick('2')}
-              >
-                2<br/>
-                <span className="text-xs opacity-80">{odds.away}</span>
-              </Button>
+              <div className="space-y-1">
+                <Button 
+                  size="sm" 
+                  variant="outline" 
+                  className="text-xs font-semibold hover:bg-primary hover:text-primary-foreground w-full"
+                  onClick={() => handleBetClick('1')}
+                >
+                  1<br/>
+                  <span className="text-xs opacity-80">{odds.home}</span>
+                </Button>
+                {user && (
+                  <Button
+                    variant={isSelected(matchId) ? "default" : "ghost"}
+                    size="sm"
+                    onClick={() => handleComboSelection('1', odds.home)}
+                    className="w-full h-7 text-xs"
+                  >
+                    {isSelected(matchId) ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
+                  </Button>
+                )}
+              </div>
+              <div className="space-y-1">
+                <Button 
+                  size="sm" 
+                  variant="outline"
+                  className="text-xs font-semibold hover:bg-primary hover:text-primary-foreground w-full"
+                  onClick={() => handleBetClick('X')}
+                >
+                  X<br/>
+                  <span className="text-xs opacity-80">{odds.draw}</span>
+                </Button>
+                {user && (
+                  <Button
+                    variant={isSelected(matchId) ? "default" : "ghost"}
+                    size="sm"
+                    onClick={() => handleComboSelection('X', odds.draw)}
+                    className="w-full h-7 text-xs"
+                  >
+                    {isSelected(matchId) ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
+                  </Button>
+                )}
+              </div>
+              <div className="space-y-1">
+                <Button 
+                  size="sm" 
+                  variant="outline"
+                  className="text-xs font-semibold hover:bg-primary hover:text-primary-foreground w-full"
+                  onClick={() => handleBetClick('2')}
+                >
+                  2<br/>
+                  <span className="text-xs opacity-80">{odds.away}</span>
+                </Button>
+                {user && (
+                  <Button
+                    variant={isSelected(matchId) ? "default" : "ghost"}
+                    size="sm"
+                    onClick={() => handleComboSelection('2', odds.away)}
+                    className="w-full h-7 text-xs"
+                  >
+                    {isSelected(matchId) ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
+                  </Button>
+                )}
+              </div>
             </div>
             {!user && (
               <div className="mt-3">
