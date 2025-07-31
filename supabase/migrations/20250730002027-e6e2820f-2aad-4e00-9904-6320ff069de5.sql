@@ -190,7 +190,7 @@ BEGIN
       
       -- Enregistrer la transaction
       INSERT INTO public.transactions (user_id, amount, type)
-      VALUES (combo_bet.user_id, combo_bet.potential_win, 'combo_win');
+      VALUES (combo_bet.user_id, combo_bet.potential_win, 'win');
       
     ELSE
       -- Au moins un pari est perdu

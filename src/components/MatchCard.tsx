@@ -1148,13 +1148,13 @@ const MatchCard = ({
           )}
 
           {/* Live Commentary */}
-          {status === "live" && (
+          {/* {status === "live" && (
             <div className="mt-3 p-2 bg-muted rounded-lg">
               <p className="text-xs text-muted-foreground">
                 ⚽ But de {homeTeam} à la {minute}e minute!
               </p>
             </div>
-          )}
+          )} */}
         </CardContent>
       </Card>
 

@@ -505,6 +505,157 @@ export const useRealtimeBetValidation = (onBetsValidated?: (results: BetValidati
       processingRef.current.delete(matchId);
     }
   }, [determineBetResult, processBetWin, toast, onBetsValidated]);
+  
+  const getMatchScore = async (matchId: string): Promise<{ homeScore: number; awayScore: number } | null> => {
+    const { data, error } = await supabase
+      .from('matches')
+      .select('home_score, away_score, status')
+      .eq('id', matchId)
+      .single();
+
+    if (error || !data || data.status !== 'finished') {
+      console.warn(`Match ${matchId} not finished or error fetching score`, error);
+      return null;
+    }
+
+    return {
+      homeScore: data.home_score,
+      awayScore: data.away_score,
+    };
+  };
+  const creditUser = async (userId: string, amount: number): Promise<void> => {
+    try {
+      const { data: wallet, error: walletError } = await supabase
+        .from('wallets')
+        .select('balance')
+        .eq('id', userId)
+        .single();
+
+      if (walletError) throw walletError;
+
+      const { error: updateError } = await supabase
+        .from('wallets')
+        .update({ balance: wallet.balance + amount })
+        .eq('id', userId);
+
+      if (updateError) throw updateError;
+
+      const { error: transactionError } = await supabase
+        .from('transactions')
+        .insert([
+          {
+            user_id: userId,
+            amount,
+            type: 'bet_win',
+            description: `Gain automatique - Pari combiné gagné`,
+          },
+        ]);
+
+      if (transactionError) throw transactionError;
+
+    } catch (error) {
+      console.error('Erreur lors du crédit utilisateur :', error);
+      throw error; // ou gérer l’erreur selon ta logique
+    }
+  };
+
+
+
+  const validateMatchComboBets = async (matchId: string, homeScore: number, awayScore: number) => {
+    // Eviter reprocessing similaire à validateMatchBets (tu peux réutiliser processedMatchesRef et processingRef si besoin)
+
+    try {
+      console.log(`Auto-validating combo bets for match ${matchId} - Score: ${homeScore}-${awayScore}`);
+
+      // Récupérer les combinaisons en attente contenant ce match
+      const { data: pendingComboBets, error: comboError } = await supabase
+        .from('combo_bets')
+        .select(`id, amount, total_odds, user_id, status, combo_bet_lines(match_id, prediction, odds, result)`)
+        .contains('combo_bet_lines.match_id', [matchId])  // combos qui ont au moins une sélection sur ce match
+        .eq('status', 'pending');
+
+      if (comboError) {
+        console.error('Erreur récupération combo_bets', comboError);
+        return;
+      }
+
+      if (!pendingComboBets || pendingComboBets.length === 0) {
+        console.log('No pending combo bets to validate for this match');
+        return;
+      }
+
+      for (const combo of pendingComboBets) {
+        // Commencer en supposant que le combo est gagnant
+        let comboWon = true;
+
+        for (const selection of combo.combo_bet_lines) {
+          // Pour chaque sélection, on doit récupérer le score réel du match associé
+          // Ici on suppose que tu as une fonction getMatchScore(matchId) qui retourne { homeScore, awayScore }
+          const matchScore = await getMatchScore(selection.match_id);
+          if (!matchScore) {
+            console.warn(`No score found for match ${selection.match_id}, skipping combo validation for now`);
+            comboWon = false; // Ne peut pas valider ce combo maintenant
+            break;
+          }
+
+          const selResult = determineBetResult(selection.prediction, matchScore.homeScore, matchScore.awayScore);
+          if (selResult !== 'won') {
+            comboWon = false;
+            break; // Une seule erreur suffit pour perdre le combo
+          }
+        }
+
+        const finalResult = comboWon ? 'won' : 'lost';
+        let payout = 0;
+
+        if (finalResult === 'won') {
+          payout = combo.amount * combo.total_odds;
+
+          // Créditer le portefeuille de l’utilisateur
+          await creditUser(combo.user_id, payout);
+        }
+
+        // Mettre à jour le pari combiné avec le résultat final
+        const { error: updateError } = await supabase
+          .from('combo_bets')
+          .update({
+            result: finalResult,
+            validated_at: new Date().toISOString(),
+            auto_validated: true,
+          })
+          .eq('id', combo.id)
+          .eq('status', 'pending'); // éviter double update
+
+        if (updateError) {
+          console.error(`Erreur mise à jour combo bet ${combo.id}:`, updateError);
+          continue;
+        }
+
+        // Log admin automatique (optionnel)
+        await supabase.rpc('log_admin_action', {
+          action_text: 'Validation automatique pari combiné',
+          details_json: {
+            combo_bet_id: combo.id,
+            result: finalResult,
+            payout,
+            auto_validated: true,
+          }
+        });
+
+        console.log(`Combo bet ${combo.id} validated as ${finalResult} with payout ${payout}`);
+      }
+
+    } catch (error) {
+      console.error('Erreur dans validateMatchComboBets:', error);
+      toast({
+        title: "Erreur de validation",
+        description: "Erreur lors de la validation automatique des paris combinés",
+        variant: "destructive",
+      });
+    }
+  };
+
+
 
   // Gestionnaire des changements de matches en temps réel
   const handleMatchUpdate = useCallback((payload: any) => {
@@ -530,6 +681,7 @@ export const useRealtimeBetValidation = (onBetsValidated?: (results: BetValidati
       // Petite pause pour éviter les conflits
       setTimeout(() => {
         validateMatchBets(newRecord.id, newRecord.home_score, newRecord.away_score);
+        validateMatchComboBets(newRecord.id, newRecord.home_score, newRecord.away_score)
       }, 1000);
     }
   }, [validateMatchBets]);
