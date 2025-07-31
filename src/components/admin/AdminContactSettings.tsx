@@ -161,7 +161,7 @@ export const AdminContactSettings: React.FC = () => {
             type="tel"
             value={whatsappNumber}
             onChange={(e) => setWhatsappNumber(e.target.value)}
-            placeholder="+228 98 92 61 92"
+            placeholder="+228 92 64 65 46"
             className={!validatePhoneNumber(whatsappNumber) && whatsappNumber ? 'border-destructive' : ''}
           />
           {!validatePhoneNumber(whatsappNumber) && whatsappNumber && (

@@ -99,7 +99,7 @@ export const PhonePasswordForm: React.FC<PhonePasswordFormProps> = ({ onNext }) 
         toast({
           variant: "destructive",
           title: "Compte existant",
-          description: `Un compte est déjà enregistré avec ce numéro de téléphone. Contactez l'administrateur via WhatsApp au +228 98 92 61 92 pour plus d'informations ou utilisez la fonction de connexion.`
+          description: `Un compte est déjà enregistré avec ce numéro de téléphone. Contactez l'administrateur via WhatsApp au +228 92 64 65 46 pour plus d'informations ou utilisez la fonction de connexion.`
         });
         setLoading(false);
         return;
