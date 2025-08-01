@@ -7,6 +7,12 @@ import { Badge } from '@/components/ui/badge';
 import { Phone, MessageSquare, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
+import { 
+  sanitizePhoneNumber, 
+  validateTogoPhoneNumber, 
+  validateOTPCode,
+  checkClientRateLimit 
+} from '@/utils/inputValidation';
 
 interface PhoneAuthProps {
   onSuccess: (phoneNumber: string) => void;
@@ -30,7 +36,8 @@ export const PhoneAuth: React.FC<PhoneAuthProps> = ({ onSuccess }) => {
   const [channel, setChannel] = useState<'sms' | 'whatsapp'>('sms');
 
   const formatPhoneNumber = (value: string) => {
-    const digits = value.replace(/\D/g, '');
+    const sanitized = sanitizePhoneNumber(value);
+    const digits = sanitized.replace(/\D/g, '');
     if (digits.length <= 2) return digits;
     if (digits.length <= 4) return `${digits.slice(0, 2)} ${digits.slice(2)}`;
     if (digits.length <= 6) return `${digits.slice(0, 2)} ${digits.slice(2, 4)} ${digits.slice(4)}`;
@@ -48,11 +55,23 @@ export const PhoneAuth: React.FC<PhoneAuthProps> = ({ onSuccess }) => {
   };
 
   const sendOTP = async () => {
-    if (!validateTogoPhone(phoneNumber)) {
+    const fullPhoneNumber = getFullPhoneNumber();
+    
+    if (!validateTogoPhoneNumber(fullPhoneNumber)) {
       toast({
         variant: "destructive",
         title: "Numéro invalide",
         description: "Le numéro doit commencer par 7 ou 9 et contenir 8 chiffres."
+      });
+      return;
+    }
+
+    // Check client-side rate limiting
+    if (!checkClientRateLimit(`otp_request_${fullPhoneNumber}`, 3, 15 * 60 * 1000)) {
+      toast({
+        variant: "destructive",
+        title: "Trop de tentatives",
+        description: "Veuillez attendre 15 minutes avant de redemander un code."
       });
       return;
     }
@@ -107,11 +126,22 @@ export const PhoneAuth: React.FC<PhoneAuthProps> = ({ onSuccess }) => {
   };
 
   const verifyOTP = async () => {
-    if (otp.length !== 6) {
+    if (!validateOTPCode(otp)) {
       toast({
         variant: "destructive",
         title: "Code invalide",
         description: "Le code doit contenir 6 chiffres"
+      });
+      return;
+    }
+
+    // Check client-side rate limiting for verification
+    const fullPhoneNumber = getFullPhoneNumber();
+    if (!checkClientRateLimit(`otp_verify_${fullPhoneNumber}`, 5, 15 * 60 * 1000)) {
+      toast({
+        variant: "destructive",
+        title: "Trop de tentatives",
+        description: "Veuillez attendre 15 minutes avant de réessayer."
       });
       return;
     }

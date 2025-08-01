@@ -5,6 +5,11 @@ import { Label } from '@/components/ui/label';
 import { Eye, EyeOff, Phone, Lock, Loader2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
+import { 
+  sanitizePhoneNumber, 
+  validateTogoPhoneNumber, 
+  checkClientRateLimit 
+} from '@/utils/inputValidation';
 
 interface LoginFormProps {
   onSuccess?: () => void;
@@ -19,16 +24,12 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
   const [loading, setLoading] = useState(false);
 
   const formatPhoneNumber = (value: string) => {
-    const digits = value.replace(/\D/g, '');
+    const sanitized = sanitizePhoneNumber(value);
+    const digits = sanitized.replace(/\D/g, '');
     if (digits.length <= 2) return digits;
     if (digits.length <= 4) return `${digits.slice(0, 2)} ${digits.slice(2)}`;
     if (digits.length <= 6) return `${digits.slice(0, 2)} ${digits.slice(2, 4)} ${digits.slice(4)}`;
     return `${digits.slice(0, 2)} ${digits.slice(2, 4)} ${digits.slice(4, 6)} ${digits.slice(6, 8)}`;
-  };
-
-  const validateTogoPhone = (phone: string) => {
-    const digits = phone.replace(/\s/g, '');
-    return /^[79][0-9]{7}$/.test(digits);
   };
 
   const handlePhoneChange = (value: string) => {
@@ -38,11 +39,25 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!validateTogoPhone(phoneNumber)) {
+    // Format phone number for Togo (+228)
+    const cleanPhone = phoneNumber.replace(/\s/g, '');
+    const fullPhoneNumber = `+228${cleanPhone}`;
+    
+    if (!validateTogoPhoneNumber(fullPhoneNumber)) {
       toast({
         variant: "destructive",
         title: "Numéro invalide",
         description: "Le numéro doit commencer par 7 ou 9 et contenir 8 chiffres."
+      });
+      return;
+    }
+
+    // Check client-side rate limiting for login attempts
+    if (!checkClientRateLimit(`login_${fullPhoneNumber}`, 5, 15 * 60 * 1000)) {
+      toast({
+        variant: "destructive",
+        title: "Trop de tentatives",
+        description: "Veuillez attendre 15 minutes avant de réessayer."
       });
       return;
     }
@@ -57,10 +72,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
     }
 
     setLoading(true);
-    
-    // Format phone number for Togo (+228)
-    const cleanPhone = phoneNumber.replace(/\s/g, '');
-    const fullPhoneNumber = `+228${cleanPhone}`;
     
     console.log('Attempting login with phone:', fullPhoneNumber);
     
@@ -98,6 +109,11 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const validateTogoPhone = (phone: string) => {
+    const digits = phone.replace(/\s/g, '');
+    return /^[79][0-9]{7}$/.test(digits);
   };
 
   const isFormValid = validateTogoPhone(phoneNumber) && password.length >= 6;
