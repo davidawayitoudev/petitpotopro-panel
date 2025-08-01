@@ -7,7 +7,7 @@ interface ContactSettings {
 
 export const useContactSettings = () => {
   const [contactSettings, setContactSettings] = useState<ContactSettings>({
-    whatsapp_number: '+228 92 64 65 46'
+    whatsapp_number: '+228 70 12 88 88'
   });
   const [loading, setLoading] = useState(true);
 

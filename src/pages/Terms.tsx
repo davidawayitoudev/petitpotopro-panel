@@ -120,7 +120,7 @@ const Terms = () => {
             <section>
               <h3 className="text-lg font-semibold mb-3">11. Contact</h3>
               <p className="text-sm text-muted-foreground leading-relaxed">
-                Pour toute question concernant ces conditions d'utilisation, vous pouvez nous contacter via WhatsApp au +228 92 64 65 46 
+                Pour toute question concernant ces conditions d'utilisation, vous pouvez nous contacter via WhatsApp au +228 70 12 88 88 
                 ou par email à getintouch@tensecursarl.com.
               </p>
             </section>
