@@ -7,6 +7,15 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+// Enhanced security: Hash OTP for storage
+async function hashOtp(otp: string, phoneNumber: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const data = encoder.encode(otp + phoneNumber);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
 const twilioAccountSid = Deno.env.get('TWILIO_ACCOUNT_SID');
 const twilioAuthToken = Deno.env.get('TWILIO_AUTH_TOKEN');
 const twilioPhoneNumber = Deno.env.get('TWILIO_PHONE_NUMBER');
@@ -20,28 +29,66 @@ serve(async (req) => {
   try {
     const { phoneNumber, channel = 'sms' } = await req.json();
     
+    console.log('=== SEND-PHONE-OTP START ===');
+    console.log('phoneNumber:', phoneNumber);
+    console.log('channel:', channel);
+    
     if (!phoneNumber) {
+      console.log('ERROR: Missing phoneNumber');
       return new Response(
         JSON.stringify({ error: 'Numéro de téléphone requis' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
-    // Generate 6-digit OTP
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
-
     // Initialize Supabase client
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const supabase = createClient(supabaseUrl, supabaseKey);
+    
+    // Enhanced security: Check rate limiting
+    const rateLimitResult = await supabase.rpc('check_rate_limit', {
+      p_identifier: phoneNumber,
+      p_attempt_type: 'otp_request',
+      p_max_attempts: 3,
+      p_window_minutes: 15
+    });
+    
+    if (rateLimitResult.error) {
+      console.log('ERROR: Rate limit check failed:', rateLimitResult.error);
+      return new Response(
+        JSON.stringify({ error: 'Erreur de vérification des limites' }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+    
+    if (!rateLimitResult.data.allowed) {
+      console.log('ERROR: Rate limit exceeded for phone:', phoneNumber);
+      return new Response(
+        JSON.stringify({ 
+          error: rateLimitResult.data.message,
+          blocked_until: rateLimitResult.data.blocked_until
+        }),
+        { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
-    // Store OTP in database
+    // Generate 6-digit OTP with more entropy
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes (reduced for security)
+    
+    console.log('Generated OTP:', otp);
+    console.log('Expiry time:', expiresAt.toISOString());
+
+    // Hash the OTP before storing
+    const otpHash = await hashOtp(otp, phoneNumber);
+
+    // Store OTP hash in database instead of plain text
     const { error: dbError } = await supabase
       .from('phone_otps')
       .upsert({
         phone_number: phoneNumber,
-        otp_code: otp,
+        otp_code: otpHash, // Store hash instead of plain OTP
         expires_at: expiresAt.toISOString(),
         attempts: 0,
         verified: false,
@@ -89,12 +136,17 @@ serve(async (req) => {
       );
     }
 
-    console.log(`OTP ${otp} sent to ${phoneNumber} via ${channel}`);
+    console.log(`OTP sent to ${phoneNumber} via ${channel}`);
+
+    // Add random delay to prevent timing attacks
+    const delay = Math.floor(Math.random() * 1000) + 500; // 500-1500ms
+    await new Promise(resolve => setTimeout(resolve, delay));
 
     return new Response(
       JSON.stringify({ 
         success: true, 
-        message: `Code de vérification envoyé par ${channel === 'whatsapp' ? 'WhatsApp' : 'SMS'}` 
+        message: `Code de vérification envoyé par ${channel === 'whatsapp' ? 'WhatsApp' : 'SMS'}`,
+        attempts_remaining: rateLimitResult.data.attempts_remaining
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );

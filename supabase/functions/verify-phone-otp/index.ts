@@ -7,6 +7,15 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+// Enhanced security: Hash OTP for comparison
+async function hashOtp(otp: string, phoneNumber: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const data = encoder.encode(otp + phoneNumber);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
@@ -34,6 +43,36 @@ serve(async (req) => {
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const supabase = createClient(supabaseUrl, supabaseKey);
 
+    // Enhanced security: Check rate limiting for verification attempts
+    const rateLimitResult = await supabase.rpc('check_rate_limit', {
+      p_identifier: phoneNumber,
+      p_attempt_type: 'otp_verify',
+      p_max_attempts: 5,
+      p_window_minutes: 15
+    });
+    
+    if (rateLimitResult.error) {
+      console.log('ERROR: Rate limit check failed:', rateLimitResult.error);
+      return new Response(
+        JSON.stringify({ error: 'Erreur de vérification des limites' }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+    
+    if (!rateLimitResult.data.allowed) {
+      console.log('ERROR: Rate limit exceeded for verification:', phoneNumber);
+      return new Response(
+        JSON.stringify({ 
+          error: rateLimitResult.data.message,
+          blocked_until: rateLimitResult.data.blocked_until
+        }),
+        { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Hash the provided OTP to compare with stored hash
+    const otpHash = await hashOtp(otp, phoneNumber);
+
     // Check if this is for user creation (userData provided)
     if (userData) {
       console.log('=== USER CREATION MODE ===');
@@ -46,7 +85,7 @@ serve(async (req) => {
         .from('phone_otps')
         .select('*')
         .eq('phone_number', phoneNumber)
-        .eq('otp_code', otp)
+        .eq('otp_code', otpHash) // Compare with hash
         .eq('verified', true)
         .gte('created_at', tenMinutesAgo)
         .order('created_at', { ascending: false })
@@ -131,7 +170,7 @@ serve(async (req) => {
         .from('phone_otps')
         .select('*')
         .eq('phone_number', phoneNumber)
-        .eq('otp_code', otp)
+        .eq('otp_code', otpHash) // Compare with hash
         .eq('verified', false)
         .gte('expires_at', new Date().toISOString())
         .order('created_at', { ascending: false })
@@ -157,14 +196,27 @@ serve(async (req) => {
 
       const otp_data = otpRecord[0];
       
-      // Check attempts limit
+      // Check attempts limit (enhanced security)
       if (otp_data.attempts >= 3) {
         console.log('ERROR: Too many attempts');
+        
+        // Block this OTP permanently after 3 failed attempts
+        await supabase
+          .from('phone_otps')
+          .update({ verified: true }) // Mark as used to prevent further attempts
+          .eq('id', otp_data.id);
+          
         return new Response(
           JSON.stringify({ error: 'Trop de tentatives. Demandez un nouveau code.' }),
           { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
+
+      // Increment attempt counter before validation
+      await supabase
+        .from('phone_otps')
+        .update({ attempts: otp_data.attempts + 1 })
+        .eq('id', otp_data.id);
 
       // Mark OTP as verified
       const { error: updateError } = await supabase
@@ -181,6 +233,10 @@ serve(async (req) => {
       }
 
       console.log('OTP verified successfully');
+      
+      // Add random delay to prevent timing attacks
+      const delay = Math.floor(Math.random() * 500) + 200; // 200-700ms
+      await new Promise(resolve => setTimeout(resolve, delay));
       
       return new Response(
         JSON.stringify({ 

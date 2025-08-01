@@ -62,6 +62,81 @@ export type Database = {
         }
         Relationships: []
       }
+      auth_rate_limits: {
+        Row: {
+          attempt_type: string
+          attempts: number | null
+          blocked_until: string | null
+          created_at: string | null
+          id: string
+          identifier: string
+          last_attempt: string | null
+        }
+        Insert: {
+          attempt_type: string
+          attempts?: number | null
+          blocked_until?: string | null
+          created_at?: string | null
+          id?: string
+          identifier: string
+          last_attempt?: string | null
+        }
+        Update: {
+          attempt_type?: string
+          attempts?: number | null
+          blocked_until?: string | null
+          created_at?: string | null
+          id?: string
+          identifier?: string
+          last_attempt?: string | null
+        }
+        Relationships: []
+      }
+      bet_selections: {
+        Row: {
+          coupon_id: string
+          created_at: string
+          id: string
+          match_id: string | null
+          odds: number
+          prediction: string
+          status: string
+        }
+        Insert: {
+          coupon_id: string
+          created_at?: string
+          id?: string
+          match_id?: string | null
+          odds: number
+          prediction: string
+          status?: string
+        }
+        Update: {
+          coupon_id?: string
+          created_at?: string
+          id?: string
+          match_id?: string | null
+          odds?: number
+          prediction?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bet_selections_coupon_id_fkey"
+            columns: ["coupon_id"]
+            isOneToOne: false
+            referencedRelation: "coupon"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bet_selections_coupon_id_fkey"
+            columns: ["coupon_id"]
+            isOneToOne: false
+            referencedRelation: "coupon_summary"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bets: {
         Row: {
           amount: number
@@ -184,6 +259,39 @@ export type Database = {
           total_odds?: number
           user_id?: string
           validated_at?: string | null
+        }
+        Relationships: []
+      }
+      coupon: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          settled_at: string | null
+          status: string
+          total_odds: number
+          type: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          id?: string
+          settled_at?: string | null
+          status?: string
+          total_odds: number
+          type: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          settled_at?: string | null
+          status?: string
+          total_odds?: number
+          type?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -668,7 +776,24 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      coupon_summary: {
+        Row: {
+          amount: number | null
+          created_at: string | null
+          id: string | null
+          lost_selections: number | null
+          pending_selections: number | null
+          potential_payout: number | null
+          selections_count: number | null
+          settled_at: string | null
+          status: string | null
+          total_odds: number | null
+          type: string | null
+          user_id: string | null
+          won_selections: number | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       add_wallet_funds: {
@@ -681,6 +806,19 @@ export type Database = {
       }
       admin_reset_user_password: {
         Args: { p_email: string }
+        Returns: Json
+      }
+      calculate_coupon_total_odds: {
+        Args: { coupon_uuid: string }
+        Returns: number
+      }
+      check_rate_limit: {
+        Args: {
+          p_identifier: string
+          p_attempt_type: string
+          p_max_attempts?: number
+          p_window_minutes?: number
+        }
         Returns: Json
       }
       create_missing_profiles: {
@@ -730,6 +868,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      get_combo_platform_financial_stats: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_platform_financial_stats: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -765,6 +907,10 @@ export type Database = {
       }
       toggle_user_lock: {
         Args: { p_user_id: string; p_is_locked: boolean; p_reason?: string }
+        Returns: undefined
+      }
+      update_coupon_status: {
+        Args: { coupon_uuid: string }
         Returns: undefined
       }
       validate_combo_bet_results: {
