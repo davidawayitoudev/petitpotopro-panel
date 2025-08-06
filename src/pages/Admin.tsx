@@ -960,6 +960,9 @@
 // export default Admin;
 
 
+
+
+// le bilan financier qui fonctionne depouis le debut des phases finales
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -1081,6 +1084,63 @@ const Admin = () => {
     checkAdminAccess();
   }, [user, authLoading, navigate, toast]);
 
+  // load state des phases finales (8è de finale 4 premier match)
+  // const loadStats = async () => {
+  //   try {
+  //     // Load dashboard statistics and betting statistics
+  //     const [
+  //       usersResult, 
+  //       matchesResult, 
+  //       betsResult, 
+  //       walletsResult, 
+  //       pendingComboBetsResult,
+  //       comboStatsResult
+  //     ] = await Promise.all([
+  //       supabase.from('user_profiles').select('id', { count: 'exact' }),
+  //       supabase.from('matches').select('id', { count: 'exact' }),
+  //       supabase.from('bets').select('id', { count: 'exact' }),
+  //       supabase.from('wallets').select('balance'),
+  //       // Récupérer les paris combinés en attente avec leurs montants
+  //       supabase
+  //         .from('combo_bets')
+  //         .select('amount, potential_win, total_odds')
+  //         .eq('status', 'pending'),
+  //       supabase.rpc('get_combo_platform_financial_stats' as any) // Fonction RPC pour les stats des combinés
+  //     ]);
+
+  //     const totalWalletBalance = walletsResult.data?.reduce((sum, wallet) => sum + (wallet.balance || 0), 0) || 0;
+      
+  //     // Calculer les statistiques des paris combinés en attente
+  //     const pendingComboBets = pendingComboBetsResult.data || [];
+  //     const totalPendingComboBets = pendingComboBets.length;
+  //     const totalPendingComboAmount = pendingComboBets.reduce((sum, bet) => sum + (bet.amount || 0), 0);
+  //     const totalPendingComboPotential = pendingComboBets.reduce((sum, bet) => {
+  //       // Utiliser potential_win si disponible, sinon calculer avec amount * total_odds
+  //       return sum + (bet.potential_win || (bet.amount * bet.total_odds) || 0);
+  //     }, 0);
+      
+  //     // Extract combo platform financial statistics
+  //     const comboStats = comboStatsResult.data || {};
+
+  //     setStats({
+  //       totalUsers: usersResult.count || 0,
+  //       totalMatches: matchesResult.count || 0,
+  //       totalBets: betsResult.count || 0,
+  //       totalWalletBalance,
+  //       totalPendingComboBets,
+  //       totalPendingComboAmount,
+  //       totalPendingComboPotential,
+  //       effectiveBalance: totalWalletBalance - totalPendingComboPotential, // Balance effective = solde total - gains potentiels
+  //       comboPlatformGains: comboStats.combo_platform_gains || 0,
+  //       comboPlatformLosses: comboStats.combo_platform_losses || 0,
+  //       comboPlatformProfit: (comboStats.combo_platform_gains || 0) - (comboStats.combo_platform_losses || 0)
+  //     });
+  //   } catch (error) {
+  //     console.error('Error loading stats:', error);
+  //   }
+  // };
+
+
   const loadStats = async () => {
     try {
       // Load dashboard statistics and betting statistics
@@ -1090,7 +1150,9 @@ const Admin = () => {
         betsResult, 
         walletsResult, 
         pendingComboBetsResult,
-        comboStatsResult
+        // Remplacer l'appel RPC par une requête directe avec filtre de date
+        wonComboBetsResult,
+        lostComboBetsResult
       ] = await Promise.all([
         supabase.from('user_profiles').select('id', { count: 'exact' }),
         supabase.from('matches').select('id', { count: 'exact' }),
@@ -1101,7 +1163,18 @@ const Admin = () => {
           .from('combo_bets')
           .select('amount, potential_win, total_odds')
           .eq('status', 'pending'),
-        supabase.rpc('get_combo_platform_financial_stats' as any) // Fonction RPC pour les stats des combinés
+        // Paris combinés gagnés depuis le 4 août 2025
+        supabase
+          .from('combo_bets')
+          .select('potential_win')
+          .eq('status', 'won')
+          .gte('created_at', '2025-08-04T00:00:00'),
+        // Paris combinés perdus depuis le 4 août 2025
+        supabase
+          .from('combo_bets')
+          .select('amount')
+          .eq('status', 'lost')
+          .gte('created_at', '2025-08-04T00:00:00')
       ]);
 
       const totalWalletBalance = walletsResult.data?.reduce((sum, wallet) => sum + (wallet.balance || 0), 0) || 0;
@@ -1115,8 +1188,10 @@ const Admin = () => {
         return sum + (bet.potential_win || (bet.amount * bet.total_odds) || 0);
       }, 0);
       
-      // Extract combo platform financial statistics
-      const comboStats = comboStatsResult.data || {};
+      // Calculer les statistiques financières des paris combinés depuis le 4 août 2025
+      const comboPlatformGains = lostComboBetsResult.data?.reduce((sum, bet) => sum + (bet.amount || 0), 0) || 0;
+      const comboPlatformLosses = wonComboBetsResult.data?.reduce((sum, bet) => sum + (bet.potential_win || 0), 0) || 0;
+      const comboPlatformProfit = comboPlatformGains - comboPlatformLosses;
 
       setStats({
         totalUsers: usersResult.count || 0,
@@ -1127,9 +1202,9 @@ const Admin = () => {
         totalPendingComboAmount,
         totalPendingComboPotential,
         effectiveBalance: totalWalletBalance - totalPendingComboPotential, // Balance effective = solde total - gains potentiels
-        comboPlatformGains: comboStats.combo_platform_gains || 0,
-        comboPlatformLosses: comboStats.combo_platform_losses || 0,
-        comboPlatformProfit: (comboStats.combo_platform_gains || 0) - (comboStats.combo_platform_losses || 0)
+        comboPlatformGains,
+        comboPlatformLosses,
+        comboPlatformProfit
       });
     } catch (error) {
       console.error('Error loading stats:', error);

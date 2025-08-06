@@ -328,6 +328,16 @@ export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({
           )}
         </Button>
       </div>
+      {/* Logo TJ en bas du formulaire */}
+      <div className="flex justify-center mt-6 pt-4 border-t border-gray-100">
+        <div className="w-16 h-16 rounded-lg overflow-hidden shadow-sm bg-white p-1">
+          <img 
+            src="/images/tensecur.jpg" 
+            alt="Tensecur Logo" 
+            className="w-full h-full object-contain"
+          />
+        </div>
+      </div>
     </form>
   );
 };
