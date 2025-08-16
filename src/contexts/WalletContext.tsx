@@ -706,12 +706,12 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     if (!user) return;
     
     try {
-      // Get wallet balance
+      // Get wallet balance - use maybeSingle to handle cases where no wallet exists
       const { data: wallet, error: walletError } = await supabase
         .from('wallets')
         .select('balance')
         .eq('id', user.id)
-        .single();
+        .maybeSingle();
 
       if (walletError) throw walletError;
       
