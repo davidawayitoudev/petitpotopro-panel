@@ -2,9 +2,19 @@ import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+// Secure CORS - restrict to known domains
+const allowedOrigins = [
+  'https://petitpoto.pro',
+  'https://updates.petitpoto.pro',
+  'https://ywbrliizqsmyribxtldb.lovableproject.com'
+];
+
+const getCorsHeaders = (origin: string | null) => {
+  const isAllowed = origin && allowedOrigins.includes(origin);
+  return {
+    'Access-Control-Allow-Origin': isAllowed ? origin : 'null',
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  };
 };
 
 // Enhanced security: Hash OTP for storage
@@ -21,6 +31,9 @@ const twilioAuthToken = Deno.env.get('TWILIO_AUTH_TOKEN');
 const twilioPhoneNumber = Deno.env.get('TWILIO_PHONE_NUMBER');
 
 serve(async (req) => {
+  const origin = req.headers.get('origin');
+  const corsHeaders = getCorsHeaders(origin);
+
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
@@ -29,12 +42,12 @@ serve(async (req) => {
   try {
     const { phoneNumber, channel = 'sms' } = await req.json();
     
-    console.log('=== SEND-PHONE-OTP START ===');
-    console.log('phoneNumber:', phoneNumber);
-    console.log('channel:', channel);
+    // Secure logging - mask sensitive data
+    const requestId = crypto.randomUUID().slice(0, 8);
+    console.log(`[${requestId}] OTP request for phone: ${phoneNumber ? phoneNumber.slice(0, 4) + '****' + phoneNumber.slice(-2) : 'undefined'}, channel: ${channel}`);
     
     if (!phoneNumber) {
-      console.log('ERROR: Missing phoneNumber');
+      console.log(`[${requestId}] ERROR: Missing phoneNumber`);
       return new Response(
         JSON.stringify({ error: 'Numéro de téléphone requis' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -55,7 +68,7 @@ serve(async (req) => {
     });
     
     if (rateLimitResult.error) {
-      console.log('ERROR: Rate limit check failed:', rateLimitResult.error);
+      console.log(`[${requestId}] ERROR: Rate limit check failed:`, rateLimitResult.error);
       return new Response(
         JSON.stringify({ error: 'Erreur de vérification des limites' }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -63,7 +76,7 @@ serve(async (req) => {
     }
     
     if (!rateLimitResult.data.allowed) {
-      console.log('ERROR: Rate limit exceeded for phone:', phoneNumber);
+      console.log(`[${requestId}] ERROR: Rate limit exceeded`);
       return new Response(
         JSON.stringify({ 
           error: rateLimitResult.data.message,
@@ -77,8 +90,8 @@ serve(async (req) => {
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes (reduced for security)
     
-    console.log('Generated OTP:', otp);
-    console.log('Expiry time:', expiresAt.toISOString());
+    // Secure logging - never log actual OTP
+    console.log(`[${requestId}] OTP generated and will expire at: ${expiresAt.toISOString()}`);
 
     // Hash the OTP before storing
     const otpHash = await hashOtp(otp, phoneNumber);
@@ -96,7 +109,7 @@ serve(async (req) => {
       });
 
     if (dbError) {
-      console.error('Database error:', dbError);
+      console.error(`[${requestId}] Database error:`, dbError);
       return new Response(
         JSON.stringify({ error: 'Erreur lors de la sauvegarde de l\'OTP' }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -129,14 +142,14 @@ serve(async (req) => {
 
     if (!twilioResponse.ok) {
       const error = await twilioResponse.text();
-      console.error('Twilio error:', error);
+      console.error(`[${requestId}] Twilio error:`, error);
       return new Response(
         JSON.stringify({ error: 'Erreur lors de l\'envoi du SMS' }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
-    console.log(`OTP sent to ${phoneNumber} via ${channel}`);
+    console.log(`[${requestId}] OTP sent successfully via ${channel}`);
 
     // Add random delay to prevent timing attacks
     const delay = Math.floor(Math.random() * 1000) + 500; // 500-1500ms
