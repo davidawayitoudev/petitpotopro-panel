@@ -7,7 +7,7 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instanciate createClient with right options
+  // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "12.2.3 (519615d)"
@@ -439,14 +439,17 @@ export type Database = {
       }
       matches: {
         Row: {
+          away_penaltykick: number | null
           away_score: number | null
           away_team: string
           away_team_id: string | null
           created_at: string
+          home_penaltykick: number | null
           home_score: number | null
           home_team: string
           home_team_id: string | null
           id: string
+          ispenaltykick: boolean | null
           league_name: string | null
           minute: number | null
           odds_away: number | null
@@ -456,14 +459,17 @@ export type Database = {
           status: string
         }
         Insert: {
+          away_penaltykick?: number | null
           away_score?: number | null
           away_team: string
           away_team_id?: string | null
           created_at?: string
+          home_penaltykick?: number | null
           home_score?: number | null
           home_team: string
           home_team_id?: string | null
           id?: string
+          ispenaltykick?: boolean | null
           league_name?: string | null
           minute?: number | null
           odds_away?: number | null
@@ -473,14 +479,17 @@ export type Database = {
           status?: string
         }
         Update: {
+          away_penaltykick?: number | null
           away_score?: number | null
           away_team?: string
           away_team_id?: string | null
           created_at?: string
+          home_penaltykick?: number | null
           home_score?: number | null
           home_team?: string
           home_team_id?: string | null
           id?: string
+          ispenaltykick?: boolean | null
           league_name?: string | null
           minute?: number | null
           odds_away?: number | null
@@ -814,8 +823,8 @@ export type Database = {
       }
       check_rate_limit: {
         Args: {
-          p_identifier: string
           p_attempt_type: string
+          p_identifier: string
           p_max_attempts?: number
           p_window_minutes?: number
         }
@@ -827,10 +836,10 @@ export type Database = {
       }
       create_notification: {
         Args: {
-          p_user_id: string
-          p_type: string
-          p_message: string
           p_match_id?: string
+          p_message: string
+          p_type: string
+          p_user_id: string
         }
         Returns: string
       }
@@ -841,27 +850,27 @@ export type Database = {
       get_all_users_with_profiles: {
         Args: Record<PropertyKey, never>
         Returns: {
+          address: string
+          age: number
           auth_user_id: string
-          email: string
-          created_at: string
-          last_sign_in_at: string
           confirmed_at: string
-          profile_id: string
+          created_at: string
+          email: string
+          failed_login_attempts: number
+          first_name: string
           is_admin: boolean
           is_locked: boolean
+          last_login_at: string
+          last_name: string
+          last_sign_in_at: string
+          lock_reason: string
           locked_at: string
           locked_by: string
-          lock_reason: string
-          failed_login_attempts: number
-          last_login_at: string
           phone: string
-          profile_created_at: string
-          first_name: string
-          last_name: string
-          username: string
-          age: number
-          address: string
           phone_number: string
+          profile_created_at: string
+          profile_id: string
+          username: string
         }[]
       }
       get_betting_statistics: {
@@ -894,19 +903,19 @@ export type Database = {
       }
       place_bet: {
         Args: {
-          p_match_id: string
           p_amount: number
+          p_match_id: string
           p_odds: number
           p_prediction: string
         }
         Returns: Json
       }
       place_combo_bet: {
-        Args: { p_selections: Json; p_amount: number }
+        Args: { p_amount: number; p_selections: Json }
         Returns: Json
       }
       toggle_user_lock: {
-        Args: { p_user_id: string; p_is_locked: boolean; p_reason?: string }
+        Args: { p_is_locked: boolean; p_reason?: string; p_user_id: string }
         Returns: undefined
       }
       update_coupon_status: {
