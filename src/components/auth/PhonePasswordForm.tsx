@@ -75,7 +75,9 @@ export const PhonePasswordForm: React.FC<PhonePasswordFormProps> = ({ onNext }) 
       
       console.log('Checking for existing account with phone:', fullPhoneNumber);
       
-      const { data: existingUsers, error: usersError } = await supabase.rpc('get_all_users_with_profiles');
+      const { data: existingUsers, error: usersError } = await supabase.rpc('find_user_for_login', {
+        p_phone_number: fullPhoneNumber
+      });
       
       if (usersError) {
         console.error('Error checking existing users:', usersError);
@@ -88,11 +90,8 @@ export const PhonePasswordForm: React.FC<PhonePasswordFormProps> = ({ onNext }) 
         return;
       }
 
-      // Chercher un utilisateur avec ce numéro
-      const existingUser = existingUsers?.find((user: any) => {
-        const userPhone = user.phone_number?.replace(/^\+?228/, '') || user.phone?.replace(/^\+?228/, '');
-        return userPhone === cleanPhone;
-      });
+      // Chercher un utilisateur avec ce numéro - la fonction trouve déjà l'utilisateur correspondant
+      const existingUser = existingUsers?.[0]; // La fonction retourne l'utilisateur trouvé
 
       if (existingUser) {
         console.log('Existing user found:', existingUser);

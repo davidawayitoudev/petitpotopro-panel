@@ -847,6 +847,14 @@ export type Database = {
         Args: { p_user_id: string }
         Returns: Json
       }
+      find_user_for_login: {
+        Args: { p_phone_number: string }
+        Returns: {
+          auth_user_id: string
+          email: string
+          phone_number: string
+        }[]
+      }
       get_all_users_with_profiles: {
         Args: Record<PropertyKey, never>
         Returns: {

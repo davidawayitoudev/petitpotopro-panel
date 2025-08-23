@@ -176,30 +176,17 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       console.log('Generated email failed, trying to find existing user...');
       
       // If generated email fails, look for existing users with this phone
-      const { data: authUsers, error: usersError } = await supabase.rpc('get_all_users_with_profiles');
+      const { data: authUsers, error: usersError } = await supabase.rpc('find_user_for_login', {
+        p_phone_number: phone
+      });
       
       if (usersError) {
         console.error('Error fetching users:', usersError);
         return { error: usersError };
       }
       
-      // Find user with matching phone number
-      const userRecord = authUsers?.find((u: any) => {
-        const profilePhone = u.phone_number || '';
-        const userProfilePhone = u.phone || '';
-        
-        // Clean all phone numbers for comparison
-        const cleanProfilePhone = profilePhone.replace(/^\+?228/, '');
-        const cleanUserProfilePhone = userProfilePhone.replace(/^\+?228/, '');
-        
-        console.log('Comparing:', {
-          input: cleanPhone,
-          profilePhone: cleanProfilePhone,
-          userProfilePhone: cleanUserProfilePhone
-        });
-        
-        return cleanProfilePhone === cleanPhone || cleanUserProfilePhone === cleanPhone;
-      });
+      // Find user with matching phone number - the function already filters
+      const userRecord = authUsers?.[0]; // The function returns the matching user
       
       console.log('Matching user found:', userRecord);
       
@@ -212,7 +199,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         return { error };
       } else {
         // No user found with this phone number
-        console.log('No user found with phone number:', cleanPhone);
+        console.log('No user found with phone number');
         return { error: { message: 'Numéro de téléphone non reconnu ou mot de passe incorrect' } };
       }
       
