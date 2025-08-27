@@ -159,23 +159,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     console.log('Original phone input:', phone);
     
     try {
-      // First, try with generated email format (for new OTP accounts)
-      const generatedEmail = `228${cleanPhone}@zemoz.app`;
-      console.log('Trying login with generated email:', generatedEmail);
-      
-      const { error: generatedEmailError } = await supabase.auth.signInWithPassword({
-        email: generatedEmail,
-        password,
-      });
-      
-      if (!generatedEmailError) {
-        console.log('Successfully logged in with generated email');
-        return { error: null };
-      }
-      
-      console.log('Generated email failed, trying to find existing user...');
-      
-      // If generated email fails, look for existing users with this phone
+      // First, look for existing users with this phone using our RPC function
       const { data: authUsers, error: usersError } = await supabase.rpc('find_user_for_login', {
         p_phone_number: phone
       });
@@ -185,27 +169,46 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         return { error: usersError };
       }
       
-      // Find user with matching phone number - the function already filters
-      const userRecord = authUsers?.[0]; // The function returns the matching user
+      console.log('RPC function returned:', authUsers);
       
-      console.log('Matching user found:', userRecord);
+      // Find user with matching phone number
+      const userRecord = authUsers?.[0];
       
       if (userRecord && userRecord.email) {
-        console.log('Logging in with existing user email:', userRecord.email);
+        console.log('Found user, attempting login with email:', userRecord.email);
         const { error } = await supabase.auth.signInWithPassword({
           email: userRecord.email,
           password,
         });
-        return { error };
+        
+        if (error) {
+          console.error('Login failed with error:', error);
+          return { error: { message: 'Numéro de téléphone ou mot de passe incorrect' } };
+        }
+        
+        console.log('Login successful');
+        return { error: null };
       } else {
-        // No user found with this phone number
-        console.log('No user found with phone number');
-        return { error: { message: 'Numéro de téléphone non reconnu ou mot de passe incorrect' } };
+        // Try with direct email format as fallback
+        const directEmail = `${cleanPhone}@zemoz.app`;
+        console.log('No user found via RPC, trying direct email:', directEmail);
+        
+        const { error } = await supabase.auth.signInWithPassword({
+          email: directEmail,
+          password,
+        });
+        
+        if (error) {
+          console.log('Direct email login also failed');
+          return { error: { message: 'Numéro de téléphone ou mot de passe incorrect' } };
+        }
+        
+        return { error: null };
       }
       
     } catch (error) {
       console.error('Error in signInWithPhone:', error);
-      return { error };
+      return { error: { message: 'Une erreur inattendue s\'est produite' } };
     }
   };
 

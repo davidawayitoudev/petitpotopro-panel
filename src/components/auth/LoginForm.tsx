@@ -318,7 +318,8 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
 
   const validateTogoPhone = (phone: string) => {
     const digits = phone.replace(/\s/g, '');
-    return /^[79][0-9]{7}$/.test(digits);
+    // Accept numbers starting with 7, 9, or 0 (more flexible)
+    return /^[079][0-9]{7}$/.test(digits);
   };
 
   const isFormValid = validateTogoPhone(phoneNumber) && password.length >= 6;
