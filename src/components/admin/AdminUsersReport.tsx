@@ -56,7 +56,10 @@ export const AdminUsersReport: React.FC = () => {
     try {
       const { data, error } = await supabase.rpc('get_users_financial_report');
       
-      if (error) throw error;
+      if (error) {
+        console.error('Database error:', error);
+        throw error;
+      }
       
       setReportData(data || []);
       
