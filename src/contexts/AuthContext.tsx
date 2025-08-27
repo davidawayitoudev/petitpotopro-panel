@@ -94,18 +94,14 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   };
 
   useEffect(() => {
-    // Set up auth state listener
+    // Set up auth state listener (SYNCHRONOUS to prevent deadlocks)
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
+      (event, session) => {
+        console.log('🔐 Auth event:', event, session ? 'Session exists' : 'No session');
         setSession(session);
         setUser(session?.user ?? null);
         
-        if (session?.user) {
-          setTimeout(() => {
-            fetchProfile(session.user.id);
-            fetchUserProfile(session.user.id);
-          }, 0);
-        } else {
+        if (!session?.user) {
           setProfile(null);
           setUserProfile(null);
         }
@@ -116,6 +112,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
     // Check for existing session
     supabase.auth.getSession().then(({ data: { session } }) => {
+      console.log('🔐 Initial session check:', session ? 'Session exists' : 'No session');
       setSession(session);
       setUser(session?.user ?? null);
       
@@ -128,6 +125,15 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
     return () => subscription.unsubscribe();
   }, []);
+
+  // Separate effect for profile fetching when user changes
+  useEffect(() => {
+    if (user?.id) {
+      console.log('👤 User detected, fetching profiles for:', user.id);
+      fetchProfile(user.id);
+      fetchUserProfile(user.id);
+    }
+  }, [user?.id]);
 
   const signOut = async () => {
     await supabase.auth.signOut();

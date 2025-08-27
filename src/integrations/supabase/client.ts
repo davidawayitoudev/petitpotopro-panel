@@ -12,6 +12,7 @@ export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABL
   auth: {
     storage: localStorage,
     persistSession: true,
-    autoRefreshToken: true,
+    autoRefreshToken: false, // Temporarily disabled to prevent token refresh conflicts
+    multiTab: true, // Allow multiple tabs without conflicts
   }
 });
