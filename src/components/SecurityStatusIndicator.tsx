@@ -35,24 +35,20 @@ export function SecurityStatusIndicator() {
         warnings.push('Session expirée - veuillez vous reconnecter');
       }
 
-      // Disable domain check for development environments
-      // const hostname = window.location.hostname;
-      // const isSecureDomain = hostname === 'updates.petitpoto.pro' ||
-      //                       hostname === 'petitpoto.pro' ||
-      //                       hostname === 'localhost' ||
-      //                       hostname.includes('lovableproject.com') ||
-      //                       hostname.includes('lovable.app') ||
-      //                       hostname.includes('lovable.dev') ||
-      //                       hostname.includes('sandbox.lovable.dev');
+      // Check if accessing from authorized domain - only petitpoto.pro allowed
+      const hostname = window.location.hostname;
+      const isAuthorizedDomain = hostname === 'petitpoto.pro' || 
+                                 hostname === 'www.petitpoto.pro' ||
+                                 hostname === 'localhost';
       
-      // if (!isSecureDomain) {
-      //   warnings.push('Accès depuis un domaine non sécurisé');
-      // }
+      if (!isAuthorizedDomain) {
+        warnings.push('Accès depuis un domaine non autorisé');
+      }
 
-      // Check for HTTPS - disabled for development
-      // if (window.location.protocol !== 'https:' && hostname !== 'localhost') {
-      //   warnings.push('Connexion non sécurisée (HTTP)');
-      // }
+      // Check for HTTPS on production domain
+      if (window.location.protocol !== 'https:' && hostname !== 'localhost') {
+        warnings.push('Connexion non sécurisée (HTTP)');
+      }
 
       setStatus({
         isSecure: warnings.length === 0,
