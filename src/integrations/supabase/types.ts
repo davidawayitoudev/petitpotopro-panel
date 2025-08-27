@@ -897,6 +897,38 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      get_users_financial_report: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          combo_lost_bets_count: number
+          combo_net_profit_loss: number
+          combo_pending_bets_amount: number
+          combo_pending_bets_count: number
+          combo_total_bet_amount: number
+          combo_total_bets_count: number
+          combo_total_losses: number
+          combo_total_winnings: number
+          combo_won_bets_count: number
+          current_balance: number
+          email: string
+          first_name: string
+          last_activity: string
+          last_name: string
+          lost_bets_count: number
+          net_profit_loss: number
+          pending_bets_amount: number
+          pending_bets_count: number
+          phone_number: string
+          registration_date: string
+          total_bet_amount: number
+          total_bets_count: number
+          total_deposited: number
+          total_losses: number
+          total_winnings: number
+          user_id: string
+          won_bets_count: number
+        }[]
+      }
       is_admin: {
         Args: Record<PropertyKey, never>
         Returns: boolean
