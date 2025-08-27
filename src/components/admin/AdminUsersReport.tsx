@@ -6,6 +6,7 @@ import { Download, FileSpreadsheet, Users, TrendingUp, TrendingDown, DollarSign,
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { formatFCFA } from '@/lib/fcfa';
+import { useAuth } from '@/contexts/AuthContext';
 import * as XLSX from 'xlsx';
 
 interface UserReport {
@@ -49,6 +50,7 @@ export const AdminUsersReport: React.FC = () => {
     totalLosses: 0,
     platformProfit: 0
   });
+  const { userProfile } = useAuth();
   const { toast } = useToast();
 
   const generateReport = async () => {
@@ -195,6 +197,22 @@ export const AdminUsersReport: React.FC = () => {
       });
     }
   };
+
+  // Check admin access
+  if (!userProfile?.is_admin) {
+    return (
+      <div className="space-y-6">
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-12">
+            <h3 className="text-lg font-semibold mb-2 text-red-600">Accès refusé</h3>
+            <p className="text-muted-foreground text-center">
+              Vous devez être administrateur pour accéder à cette fonctionnalité.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
