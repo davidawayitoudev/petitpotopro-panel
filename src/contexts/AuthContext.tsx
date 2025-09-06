@@ -94,16 +94,33 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   };
 
   useEffect(() => {
-    // Set up auth state listener (SYNCHRONOUS to prevent deadlocks)
+    let mounted = true;
+    
+    // Set up auth state listener
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
+      async (event, session) => {
+        if (!mounted) return;
+        
         console.log('🔐 Auth event:', event, session ? 'Session exists' : 'No session');
+        
         setSession(session);
         setUser(session?.user ?? null);
         
-        if (!session?.user) {
+        if (event === 'SIGNED_OUT' || !session?.user) {
           setProfile(null);
           setUserProfile(null);
+        } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+          // Fetch profiles only on successful auth events
+          if (session?.user) {
+            try {
+              await Promise.all([
+                fetchProfile(session.user.id),
+                fetchUserProfile(session.user.id)
+              ]);
+            } catch (error) {
+              console.error('Error fetching profiles:', error);
+            }
+          }
         }
         
         setLoading(false);
@@ -112,28 +129,30 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
     // Check for existing session
     supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!mounted) return;
+      
       console.log('🔐 Initial session check:', session ? 'Session exists' : 'No session');
       setSession(session);
       setUser(session?.user ?? null);
       
       if (session?.user) {
-        fetchProfile(session.user.id);
-        fetchUserProfile(session.user.id);
+        Promise.all([
+          fetchProfile(session.user.id),
+          fetchUserProfile(session.user.id)
+        ]).catch(error => {
+          console.error('Error fetching initial profiles:', error);
+        });
       }
       setLoading(false);
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
-  // Separate effect for profile fetching when user changes
-  useEffect(() => {
-    if (user?.id) {
-      console.log('👤 User detected, fetching profiles for:', user.id);
-      fetchProfile(user.id);
-      fetchUserProfile(user.id);
-    }
-  }, [user?.id]);
+  // Remove redundant profile fetching effect to prevent excessive calls
 
   const signOut = async () => {
     await supabase.auth.signOut();
