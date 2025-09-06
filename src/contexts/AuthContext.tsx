@@ -96,9 +96,9 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   useEffect(() => {
     let mounted = true;
     
-    // Set up auth state listener
+    // Set up auth state listener - MUST be synchronous to prevent token refresh loops
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
+      (event, session) => {
         if (!mounted) return;
         
         console.log('🔐 Auth event:', event, session ? 'Session exists' : 'No session');
@@ -110,16 +110,14 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
           setProfile(null);
           setUserProfile(null);
         } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
-          // Fetch profiles only on successful auth events
+          // Defer profile fetching to prevent blocking the auth flow
           if (session?.user) {
-            try {
-              await Promise.all([
-                fetchProfile(session.user.id),
-                fetchUserProfile(session.user.id)
-              ]);
-            } catch (error) {
-              console.error('Error fetching profiles:', error);
-            }
+            setTimeout(() => {
+              if (mounted) {
+                fetchProfile(session.user.id);
+                fetchUserProfile(session.user.id);
+              }
+            }, 0);
           }
         }
         
