@@ -109,15 +109,15 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         if (event === 'SIGNED_OUT' || !session?.user) {
           setProfile(null);
           setUserProfile(null);
-        } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
-          // Defer profile fetching to prevent blocking the auth flow
+        } else if (event === 'SIGNED_IN') {
+          // Only fetch profiles on initial sign in to prevent loops
           if (session?.user) {
             setTimeout(() => {
               if (mounted) {
                 fetchProfile(session.user.id);
                 fetchUserProfile(session.user.id);
               }
-            }, 0);
+            }, 100);
           }
         }
         

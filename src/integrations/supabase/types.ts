@@ -128,13 +128,6 @@ export type Database = {
             referencedRelation: "coupon"
             referencedColumns: ["id"]
           },
-          {
-            foreignKeyName: "bet_selections_coupon_id_fkey"
-            columns: ["coupon_id"]
-            isOneToOne: false
-            referencedRelation: "coupon_summary"
-            referencedColumns: ["id"]
-          },
         ]
       }
       bets: {
@@ -785,24 +778,7 @@ export type Database = {
       }
     }
     Views: {
-      coupon_summary: {
-        Row: {
-          amount: number | null
-          created_at: string | null
-          id: string | null
-          lost_selections: number | null
-          pending_selections: number | null
-          potential_payout: number | null
-          selections_count: number | null
-          settled_at: string | null
-          status: string | null
-          total_odds: number | null
-          type: string | null
-          user_id: string | null
-          won_selections: number | null
-        }
-        Relationships: []
-      }
+      [_ in never]: never
     }
     Functions: {
       add_wallet_funds: {
