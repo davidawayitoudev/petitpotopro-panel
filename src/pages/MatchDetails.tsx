@@ -89,7 +89,7 @@ const MatchDetails = () => {
     if (!match) return;
     
     const marketId = `${match.id}_${market}`; 
-    const displayPrediction = `${market}: ${label}`; /
+    const displayPrediction = `${market}: ${label}`; 
     
     // On cherche si un pari existe déjà pour CE marché sur CE match
     const existingSelection = selections.find(s => s.id === marketId);
