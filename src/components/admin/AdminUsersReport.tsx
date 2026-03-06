@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Download, FileSpreadsheet, Users, TrendingUp, TrendingDown, DollarSign, Calendar } from 'lucide-react';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/lib/api';
 import { useToast } from '@/hooks/use-toast';
 import { formatFCFA } from '@/lib/fcfa';
 import { useAuth } from '@/contexts/AuthContext';
@@ -56,18 +56,18 @@ export const AdminUsersReport: React.FC = () => {
   const generateReport = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.rpc('get_users_financial_report');
+      const result = await api.get('/admins/report');
       
-      if (error) {
-        console.error('Database error:', error);
-        throw error;
+      if (result.status !== 200) {
+        throw new Error('Failed to generate report');
       }
       
-      setReportData(data || []);
+      const data = result.data || [];
+      setReportData(data);
       
       // Calculate summary statistics
-      if (data) {
-        const summary = data.reduce((acc, user) => ({
+      if (data && Array.isArray(data)) {
+        const summary = data.reduce((acc: any, user: any) => ({
           totalUsers: acc.totalUsers + 1,
           totalDeposited: acc.totalDeposited + (user.total_deposited || 0),
           totalBetAmount: acc.totalBetAmount + (user.total_bet_amount || 0) + (user.combo_total_bet_amount || 0),

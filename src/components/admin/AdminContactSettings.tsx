@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/lib/api';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Save, Phone } from 'lucide-react';
 
@@ -26,25 +26,14 @@ export const AdminContactSettings: React.FC = () => {
 
   const fetchContactSettings = async () => {
     try {
-      const { data, error } = await supabase
-        .from('admin_contact_settings')
-        .select('*')
-        .limit(1)
-        .maybeSingle();
-
-      if (error) {
-        console.error('Error fetching contact settings:', error);
-        toast({
-          variant: "destructive",
-          title: "Erreur",
-          description: "Impossible de charger les paramètres de contact"
-        });
-        return;
-      }
-
-      if (data) {
-        setSettings(data);
-        setWhatsappNumber(data.whatsapp_number);
+      const result = await api.get('/admin-contact-settings');
+      
+      if (result.status === 200 && result.data) {
+        const data = Array.isArray(result.data) ? result.data[0] : result.data;
+        if (data) {
+          setSettings(data);
+          setWhatsappNumber(data.whatsapp_number);
+        }
       }
     } catch (error) {
       console.error('Error in fetchContactSettings:', error);
@@ -67,27 +56,20 @@ export const AdminContactSettings: React.FC = () => {
     try {
       const updateData = {
         whatsapp_number: whatsappNumber.trim(),
-        updated_by: (await supabase.auth.getUser()).data.user?.id
+        id: settings?.id
       };
 
-      let error;
+      let result;
       if (settings) {
-        // Mettre à jour l'enregistrement existant
-        const result = await supabase
-          .from('admin_contact_settings')
-          .update(updateData)
-          .eq('id', settings.id);
-        error = result.error;
+        // Update existing record
+        result = await api.patch('/admin-contact-settings', updateData);
       } else {
-        // Créer un nouvel enregistrement
-        const result = await supabase
-          .from('admin_contact_settings')
-          .insert([updateData]);
-        error = result.error;
+        // Create new record
+        result = await api.post('/admin-contact-settings', { whatsapp_number: whatsappNumber.trim() });
       }
 
-      if (error) {
-        console.error('Error saving contact settings:', error);
+      if (result.status < 200 || result.status >= 300) {
+        console.error('Error saving contact settings:', result);
         toast({
           variant: "destructive",
           title: "Erreur",
@@ -101,7 +83,7 @@ export const AdminContactSettings: React.FC = () => {
         description: "Les paramètres de contact ont été mis à jour avec succès"
       });
 
-      // Recharger les paramètres
+      // Reload settings
       await fetchContactSettings();
     } catch (error) {
       console.error('Error in saveContactSettings:', error);

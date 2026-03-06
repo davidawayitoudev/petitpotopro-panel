@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/lib/api';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,16 +8,17 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, Edit, Trash2, Users } from 'lucide-react';
+import { Plus, Edit, Trash2, Users, CheckCircle2, XCircle } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 interface Player {
   id: string;
-  first_name: string;
-  last_name: string;
-  position?: string;
-  jersey_number?: number;
-  team_id: string;
-  created_at: string;
+  firstname: string;
+  lastname: string;
+  phone: string;
+  team: string; // ID de l'équipe
+  avatar?: string;
+  isActivated?: boolean;
 }
 
 interface Team {
@@ -34,14 +35,17 @@ const AdminPlayers: React.FC<AdminPlayersProps> = ({ teamId }) => {
   const [teams, setTeams] = useState<Team[]>([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingPlayer, setEditingPlayer] = useState<Player | null>(null);
+  const [editingPlayer, setEditingPlayer] = useState<any>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  
   const [formData, setFormData] = useState({
-    first_name: '',
-    last_name: '',
-    position: '',
-    jersey_number: '',
-    team_id: teamId || ''
+    firstname: '',
+    lastname: '',
+    phone: '',
+    country: 'Togo',
+    team: teamId || ''
   });
+
   const { toast } = useToast();
 
   useEffect(() => {
@@ -50,43 +54,26 @@ const AdminPlayers: React.FC<AdminPlayersProps> = ({ teamId }) => {
 
   const loadData = async () => {
     try {
-      // Load teams
-      const { data: teamsData } = await supabase
-        .from('teams')
-        .select('id, name')
-        .order('name');
+      setLoading(true);
+      const [teamsRes, playersRes] = await Promise.all([
+        api.get('/teams'),
+        api.get('/players')
+      ]);
+
+      if (teamsRes.data) setTeams(teamsRes.data);
       
-      if (teamsData) setTeams(teamsData);
-
-      // Load players
-      let query = supabase
-        .from('players')
-        .select(`
-          id,
-          first_name,
-          last_name,
-          position,
-          jersey_number,
-          team_id,
-          created_at,
-          teams!inner(name)
-        `)
-        .order('first_name');
-
+      // On récupère les données brutes
+      const rawPlayers = playersRes.data || [];
+      
+      // Filtrage si on est dans une équipe spécifique
+      let filtered = rawPlayers;
       if (teamId) {
-        query = query.eq('team_id', teamId);
+        filtered = rawPlayers.filter((p: any) => p.team === teamId);
       }
-
-      const { data: playersData } = await query;
       
-      if (playersData) setPlayers(playersData);
+      setPlayers(filtered);
     } catch (error) {
-      console.error('Error loading data:', error);
-      toast({
-        title: "Erreur",
-        description: "Impossible de charger les données",
-        variant: "destructive"
-      });
+      console.error('Erreur chargement:', error);
     } finally {
       setLoading(false);
     }
@@ -94,260 +81,194 @@ const AdminPlayers: React.FC<AdminPlayersProps> = ({ teamId }) => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
     try {
-      const playerData = {
-        first_name: formData.first_name,
-        last_name: formData.last_name,
-        position: formData.position || null,
-        jersey_number: formData.jersey_number ? parseInt(formData.jersey_number) : null,
-        team_id: formData.team_id
-      };
+      const form = new FormData();
+      form.append('firstname', formData.firstname);
+      form.append('lastname', formData.lastname);
+      form.append('phone', formData.phone);
+      form.append('team', formData.team);
+      form.append('country', formData.country);
+
+      if (selectedFile) form.append('avatar', selectedFile);
 
       if (editingPlayer) {
-        const { error } = await supabase
-          .from('players')
-          .update(playerData)
-          .eq('id', editingPlayer.id);
-
-        if (error) throw error;
-        
-        toast({
-          title: "Joueur modifié",
-          description: "Le joueur a été modifié avec succès",
-        });
+        form.append('id', editingPlayer.id);
+        await api.patch('/players', form);
+        toast({ title: "Succès", description: "Joueur mis à jour" });
       } else {
-        const { error } = await supabase
-          .from('players')
-          .insert(playerData);
-
-        if (error) throw error;
-        
-        toast({
-          title: "Joueur ajouté",
-          description: "Le joueur a été ajouté avec succès",
-        });
+        if (!selectedFile) {
+          toast({ title: "Erreur", description: "L'avatar est obligatoire", variant: "destructive" });
+          return;
+        }
+        await api.post('/players', form);
+        toast({ title: "Succès", description: "Joueur créé avec succès" });
       }
 
       setDialogOpen(false);
-      setEditingPlayer(null);
-      setFormData({ first_name: '', last_name: '', position: '', jersey_number: '', team_id: teamId || '' });
+      resetForm();
       loadData();
-    } catch (error) {
-      console.error('Error saving player:', error);
+    } catch (error: any) {
       toast({
         title: "Erreur",
-        description: "Impossible de sauvegarder le joueur",
+        description: error.response?.data?.message || "Une erreur est survenue",
         variant: "destructive"
       });
     }
   };
 
-  const handleEdit = (player: Player) => {
-    setEditingPlayer(player);
+  const resetForm = () => {
+    setEditingPlayer(null);
+    setSelectedFile(null);
     setFormData({
-      first_name: player.first_name,
-      last_name: player.last_name,
-      position: player.position || '',
-      jersey_number: player.jersey_number?.toString() || '',
-      team_id: player.team_id
+      firstname: '',
+      lastname: '',
+      phone: '',
+      country: 'Togo',
+      team: teamId || ''
     });
-    setDialogOpen(true);
   };
 
-  const handleDelete = async (playerId: string) => {
-    if (!confirm('Êtes-vous sûr de vouloir supprimer ce joueur ?')) return;
-
-    try {
-      const { error } = await supabase
-        .from('players')
-        .delete()
-        .eq('id', playerId);
-
-      if (error) throw error;
-
-      toast({
-        title: "Joueur supprimé",
-        description: "Le joueur a été supprimé avec succès",
-      });
-      
-      loadData();
-    } catch (error) {
-      console.error('Error deleting player:', error);
-      toast({
-        title: "Erreur",
-        description: "Impossible de supprimer le joueur",
-        variant: "destructive"
-      });
-    }
+  const getTeamName = (id: string) => {
+    return teams.find(t => t.id === id)?.name || "Sans équipe";
   };
 
-  if (loading) {
-    return <div className="flex justify-center p-4">Chargement...</div>;
-  }
+  if (loading) return <div className="p-10 text-center text-muted-foreground animate-pulse">Chargement de l'effectif...</div>;
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <CardTitle className="flex items-center gap-2">
-            <Users className="h-5 w-5" />
-            Gestion des Joueurs
-          </CardTitle>
-          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-            <DialogTrigger asChild>
-              <Button onClick={() => {
-                setEditingPlayer(null);
-                setFormData({ first_name: '', last_name: '', position: '', jersey_number: '', team_id: teamId || '' });
-              }}>
-                <Plus className="h-4 w-4 mr-2" />
-                Ajouter un joueur
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>
-                  {editingPlayer ? 'Modifier le joueur' : 'Ajouter un joueur'}
-                </DialogTitle>
-              </DialogHeader>
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div>
-                  <Label htmlFor="first_name">Prénom *</Label>
-                  <Input
-                    id="first_name"
-                    value={formData.first_name}
-                    onChange={(e) => setFormData({ ...formData, first_name: e.target.value })}
-                    required
-                  />
+    <Card className="border-none shadow-none">
+      <CardHeader className="flex flex-row items-center justify-between px-0">
+        <CardTitle className="text-xl font-bold flex items-center gap-2">
+          <Users className="h-5 w-5 text-primary" /> 
+          {teamId ? `Joueurs de l'équipe` : "Tous les Joueurs"}
+        </CardTitle>
+        <Dialog open={dialogOpen} onOpenChange={(open) => { if(!open) resetForm(); setDialogOpen(open); }}>
+          <DialogTrigger asChild>
+            <Button size="sm" className="bg-primary">
+              <Plus className="h-4 w-4 mr-1" /> Ajouter
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader><DialogTitle>{editingPlayer ? 'Modifier le joueur' : 'Nouveau Joueur'}</DialogTitle></DialogHeader>
+            <form onSubmit={handleSubmit} className="space-y-4 pt-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Prénom</Label>
+                  <Input value={formData.firstname} onChange={e => setFormData({...formData, firstname: e.target.value})} required />
                 </div>
-                
-                <div>
-                  <Label htmlFor="last_name">Nom *</Label>
-                  <Input
-                    id="last_name"
-                    value={formData.last_name}
-                    onChange={(e) => setFormData({ ...formData, last_name: e.target.value })}
-                    required
-                  />
+                <div className="space-y-2">
+                  <Label>Nom</Label>
+                  <Input value={formData.lastname} onChange={e => setFormData({...formData, lastname: e.target.value})} required />
                 </div>
-                
-                {!teamId && (
-                  <div>
-                    <Label htmlFor="team">Équipe *</Label>
-                    <Select 
-                      value={formData.team_id} 
-                      onValueChange={(value) => setFormData({ ...formData, team_id: value })}
-                      required
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Sélectionner une équipe" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {teams.map((team) => (
-                          <SelectItem key={team.id} value={team.id}>
-                            {team.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                )}
-
-                <div>
-                  <Label htmlFor="position">Position</Label>
-                  <Select 
-                    value={formData.position} 
-                    onValueChange={(value) => setFormData({ ...formData, position: value })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Sélectionner une position" />
-                    </SelectTrigger>
+              </div>
+              <div className="space-y-2">
+                <Label>Numéro de téléphone</Label>
+                <Input type="tel" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} required />
+              </div>
+              {!teamId && (
+                <div className="space-y-2">
+                  <Label>Équipe</Label>
+                  <Select value={formData.team} onValueChange={val => setFormData({...formData, team: val})}>
+                    <SelectTrigger><SelectValue placeholder="Sélectionner" /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="gardien">Gardien</SelectItem>
-                      <SelectItem value="defenseur">Défenseur</SelectItem>
-                      <SelectItem value="milieu">Milieu</SelectItem>
-                      <SelectItem value="attaquant">Attaquant</SelectItem>
+                      {teams.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
-
-                <div>
-                  <Label htmlFor="jersey_number">Numéro de maillot</Label>
-                  <Input
-                    id="jersey_number"
-                    type="number"
-                    min="1"
-                    max="99"
-                    value={formData.jersey_number}
-                    onChange={(e) => setFormData({ ...formData, jersey_number: e.target.value })}
-                  />
-                </div>
-
-                <div className="flex justify-end space-x-2">
-                  <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
-                    Annuler
-                  </Button>
-                  <Button type="submit">
-                    {editingPlayer ? 'Modifier' : 'Ajouter'}
-                  </Button>
-                </div>
-              </form>
-            </DialogContent>
-          </Dialog>
-        </div>
+              )}
+              <div className="space-y-2">
+                <Label>Photo (Avatar)</Label>
+                <Input type="file" accept="image/*" onChange={e => setSelectedFile(e.target.files?.[0] || null)} required={!editingPlayer} />
+              </div>
+              <Button type="submit" className="w-full mt-4">Confirmer</Button>
+            </form>
+          </DialogContent>
+        </Dialog>
       </CardHeader>
-      <CardContent>
-        {players.length === 0 ? (
-          <p className="text-center text-muted-foreground py-4">
-            Aucun joueur trouvé
-          </p>
-        ) : (
+      
+      <CardContent className="px-0">
+        <div className="rounded-md border">
           <Table>
-            <TableHeader>
+            <TableHeader className="bg-muted/50">
               <TableRow>
-                <TableHead>Nom complet</TableHead>
-                {!teamId && <TableHead>Équipe</TableHead>}
-                <TableHead>Position</TableHead>
+                <TableHead>Joueur</TableHead>
+                <TableHead>Équipe</TableHead>
                 <TableHead>Numéro</TableHead>
-                <TableHead>Actions</TableHead>
+                <TableHead>Statut</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
-                </TableHeader>
-                 <TableBody>
-                   {players.map((player) => (
-                     <TableRow key={player.id}>
-                  <TableCell className="font-medium">
-                    {player.first_name} {player.last_name}
-                  </TableCell>
-                  {!teamId && (
-                    <TableCell>
-                      {teams.find(t => t.id === player.team_id)?.name}
-                    </TableCell>
-                  )}
-                  <TableCell>{player.position || '-'}</TableCell>
-                  <TableCell>{player.jersey_number || '-'}</TableCell>
-                  <TableCell>
-                    <div className="flex space-x-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleEdit(player)}
-                      >
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleDelete(player.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
+            </TableHeader>
+            <TableBody>
+              {players.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center py-10 text-muted-foreground">
+                    Aucun joueur trouvé dans la base de données.
                   </TableCell>
                 </TableRow>
-              ))}
+              ) : (
+                players.map((p) => (
+                  <TableRow key={p.id}>
+                    <TableCell className="font-medium">
+                      <div className="flex items-center gap-3">
+                        <Avatar className="h-9 w-9 border">
+                          <AvatarImage src={p.avatar} />
+                          <AvatarFallback className="bg-primary/10 text-primary text-xs">
+                            {p.firstname[0]}{p.lastname[0]}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex flex-col">
+                          <span className="capitalize">{p.firstname} {p.lastname}</span>
+                          <span className="text-[10px] text-muted-foreground">{p.id.slice(0,8)}</span>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-sm">
+                      {getTeamName(p.team)}
+                    </TableCell>
+                    <TableCell className="text-sm text-muted-foreground">
+                      {p.phone}
+                    </TableCell>
+                    <TableCell>
+                      {p.isActivated !== false ? (
+                        <div className="flex items-center gap-1 text-green-600 text-xs">
+                          <CheckCircle2 className="h-3 w-3" /> Actif
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-1 text-red-500 text-xs">
+                          <XCircle className="h-3 w-3" /> Inactif
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-2">
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => {
+                          setEditingPlayer(p);
+                          setFormData({
+                            firstname: p.firstname,
+                            lastname: p.lastname,
+                            phone: p.phone,
+                            country: 'Togo',
+                            team: p.team
+                          });
+                          setDialogOpen(true);
+                        }}>
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={async () => {
+                          if(confirm("Supprimer ce joueur ?")) {
+                            await api.delete(`/players/${p.id}`);
+                            loadData();
+                          }
+                        }}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
-        )}
+        </div>
       </CardContent>
     </Card>
   );

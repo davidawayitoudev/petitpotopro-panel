@@ -4,7 +4,6 @@ import {
   Head,
   Heading,
   Html,
-  Link,
   Preview,
   Text,
   Section,
@@ -22,7 +21,7 @@ interface ConfirmationEmailProps {
 }
 
 export const ConfirmationEmail = ({
-  token_hash,
+  token,
   supabase_url,
   email_action_type,
   redirect_to,
@@ -59,7 +58,7 @@ export const ConfirmationEmail = ({
           
           <Section style={buttonContainer}>
             <Button
-              href={`${supabase_url}/auth/v1/verify?token=${token_hash}&type=${email_action_type}&redirect_to=${encodeURIComponent('https://petitpoto.pro/auth')}`}
+              href={`${supabase_url}/auth/v1/verify?token=${token}&type=${email_action_type}&redirect_to=${encodeURIComponent(redirect_to)}`}
               style={button}
             >
               Confirmer mon inscription
@@ -70,7 +69,7 @@ export const ConfirmationEmail = ({
             Ou copiez et collez ce lien dans votre navigateur:
           </Text>
           <Text style={linkText}>
-            {`${supabase_url}/auth/v1/verify?token=${token_hash}&type=${email_action_type}&redirect_to=${encodeURIComponent('https://petitpoto.pro/auth')}`}
+            {`${supabase_url}/auth/v1/verify?token=${token}&type=${email_action_type}&redirect_to=${encodeURIComponent(redirect_to)}`}
           </Text>
           
           <Text style={warningText}>

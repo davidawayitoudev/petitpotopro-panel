@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/lib/api';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -21,14 +21,10 @@ export const AdminLogs: React.FC = () => {
   const loadLogs = async () => {
     try {
       setLoading(true);
-      const { data, error } = await supabase
-        .from('admin_logs')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(100);
+      const result = await api.get('/admin-logs');
 
-      if (error) throw error;
-      setLogs(data || []);
+      if (result.status !== 200) throw new Error('Failed to load logs');
+      setLogs(result.data || []);
     } catch (error) {
       console.error('Error loading admin logs:', error);
       toast({

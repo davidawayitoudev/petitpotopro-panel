@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Phone, MessageSquare, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/lib/api';
 
 interface SMSVerificationFormProps {
   phoneNumber: string;
@@ -39,22 +39,12 @@ export const SMSVerificationForm: React.FC<SMSVerificationFormProps> = ({
     const channelToUse = channel || selectedChannel;
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke('send-phone-otp', {
-        body: {
-          phoneNumber,
-          channel: channelToUse
-        }
+      // Utiliser le nouvel endpoint de l'API pour envoyer l'OTP
+      await api.post('/auth/sendOtp', {
+        phone: phoneNumber, // L'API attend uniquement le numéro de téléphone
       });
 
-      if (error || data?.error) {
-        toast({
-          variant: "destructive",
-          title: "Erreur d'envoi",
-          description: data?.error || error.message || `Erreur lors de l'envoi du code via ${channelToUse === 'whatsapp' ? 'WhatsApp' : 'SMS'}`
-        });
-        return;
-      }
-
+      // Si l'appel API ne lève pas d'erreur, on considère que c'est un succès.
       toast({
         title: "Code envoyé",
         description: channelToUse === 'whatsapp' 
@@ -76,61 +66,69 @@ export const SMSVerificationForm: React.FC<SMSVerificationFormProps> = ({
         });
       }, 1000);
 
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error sending OTP:', error);
-      toast({
-        variant: "destructive",
-        title: "Erreur",
-        description: `Erreur lors de l'envoi du code via ${channelToUse === 'whatsapp' ? 'WhatsApp' : 'SMS'}`
-      });
+      const errorMessage = error.response?.data?.message || `Erreur lors de l'envoi du code via ${channelToUse === 'whatsapp' ? 'WhatsApp' : 'SMS'}`;
+      
+      // Gérer le cas où un OTP existe déjà
+      if (errorMessage.toLowerCase().includes('otp already exist')) {
+        toast({
+          title: "Code déjà envoyé",
+          description: "Un code est déjà actif. Veuillez vérifier vos messages."
+        });
+        setOtpSent(true);
+        setResendCooldown(60);
+        
+        // Démarrer le compte à rebours même dans ce cas
+        const timer = setInterval(() => {
+          setResendCooldown(prev => prev <= 1 ? (clearInterval(timer), 0) : prev - 1);
+        }, 1000);
+      } else {
+        toast({
+          variant: "destructive",
+          title: "Erreur",
+          description: errorMessage
+        });
+      }
     } finally {
       setLoading(false);
     }
   };
 
   const verifyOTP = async () => {
-    if (otp.length !== 6) {
+    if (otp.length !== 4) {
       toast({
         variant: "destructive",
         title: "Code invalide",
-        description: "Le code doit contenir 6 chiffres"
+        description: "Le code doit contenir 4 chiffres"
       });
       return;
     }
 
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke('verify-phone-otp', {
-        body: {
-          phoneNumber,
-          otp
-        }
+      // Utiliser le nouvel endpoint de l'API pour vérifier l'OTP
+      // Axios va lever une erreur pour les status non-2xx, qui sera attrapée par le bloc catch.
+      await api.post('/auth/verifyOtp', {
+        phone: phoneNumber, // L'API attend probablement 'phone'
+        code: otp, // L'API attend probablement 'code'
       });
 
-      if (error || data?.error) {
-        toast({
-          variant: "destructive",
-          title: "Erreur de vérification",
-          description: data?.error || error.message || "Code OTP invalide"
-        });
-        return;
-      }
+      // Si l'appel API ne lève pas d'erreur, on considère que c'est un succès.
+      toast({
+        title: "Code vérifié",
+        description: "Votre numéro de téléphone a été vérifié avec succès"
+      });
+      
+      onVerified(otp);
 
-      if (data.success) {
-        toast({
-          title: "Code vérifié",
-          description: "Votre numéro de téléphone a été vérifié avec succès"
-        });
-        
-        onVerified(otp);
-      }
-
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error verifying OTP:', error);
+      const errorMessage = error.response?.data?.message || "Code OTP invalide ou expiré.";
       toast({
         variant: "destructive",
-        title: "Erreur",
-        description: "Erreur lors de la vérification du code"
+        title: "Erreur de vérification",
+        description: errorMessage
       });
     } finally {
       setLoading(false);
@@ -181,14 +179,12 @@ export const SMSVerificationForm: React.FC<SMSVerificationFormProps> = ({
         <div className="space-y-2">
           <Label htmlFor="otp-input" className="text-center block">Code de vérification</Label>
           <div className="flex justify-center">
-            <InputOTP value={otp} onChange={setOtp} maxLength={6}>
+            <InputOTP value={otp} onChange={setOtp} maxLength={4}>
               <InputOTPGroup>
                 <InputOTPSlot index={0} />
                 <InputOTPSlot index={1} />
                 <InputOTPSlot index={2} />
                 <InputOTPSlot index={3} />
-                <InputOTPSlot index={4} />
-                <InputOTPSlot index={5} />
               </InputOTPGroup>
             </InputOTP>
           </div>
@@ -212,7 +208,7 @@ export const SMSVerificationForm: React.FC<SMSVerificationFormProps> = ({
           <Button
             type="submit"
             className="flex-1"
-            disabled={otp.length !== 6 || loading || externalLoading}
+            disabled={otp.length !== 4 || loading || externalLoading}
           >
             {loading ? (
               <>

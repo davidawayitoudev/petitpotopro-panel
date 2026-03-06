@@ -4,15 +4,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Eye, EyeOff, User, Phone, Mail, Lock } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import Header from "@/components/Header";
 import { useAuth } from "@/contexts/AuthContext";
 import { WalletProvider } from "@/contexts/WalletContext";
 import { Navigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
-interface UserProfile {
-  phone: string;
-}
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+
 const Profile = () => {
   const {
     user,
@@ -23,10 +22,7 @@ const Profile = () => {
   } = useToast();
 
   // Initialize all state hooks first
-  const [profile, setProfile] = useState<UserProfile>({
-    phone: ''
-  });
-  const [loading, setLoading] = useState(true);
+  const { loading: authLoading } = useAuth();
   const [updating, setUpdating] = useState(false);
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -38,53 +34,22 @@ const Profile = () => {
   const [hasPhoneChanges, setHasPhoneChanges] = useState(false);
   const [hasPasswordChanges, setHasPasswordChanges] = useState(false);
 
-  // Memoize fetchProfile to prevent unnecessary re-renders
-  const fetchProfile = useCallback(async () => {
-    if (!user) return;
-    try {
-      const {
-        data,
-        error
-      } = await supabase.from('user_profiles').select('phone').eq('user_id', user.id).maybeSingle();
-      if (error && error.code !== 'PGRST116') {
-        throw error;
-      }
-      const profileData = data || {
-        phone: ''
-      };
-      setProfile(profileData);
-      setPhoneNumber(profileData.phone || '');
-    } catch (error) {
-      console.error('Erreur lors du chargement du profil:', error);
-      toast({
-        title: "Erreur",
-        description: "Impossible de charger le profil.",
-        variant: "destructive"
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [user, toast]);
-
   // All useEffect hooks with proper dependencies
   useEffect(() => {
     if (user) {
-      fetchProfile();
-    } else {
-      setLoading(false);
+      // Initialiser le numéro de téléphone à partir de l'objet utilisateur dans le contexte d'authentification
+      setPhoneNumber(user.phone ? user.phone.replace(/^\+?228/, '') : '');
     }
-  }, [user, fetchProfile]);
+  }, [user]);
+
   useEffect(() => {
-    setHasPhoneChanges(phoneNumber !== profile.phone);
-  }, [phoneNumber, profile.phone]);
+    setHasPhoneChanges(user ? `+228${phoneNumber.replace(/\s/g, '')}` !== user.phone : false);
+  }, [phoneNumber, user]);
+
   useEffect(() => {
     setHasPasswordChanges(currentPassword.length > 0 && newPassword.length > 0 && confirmPassword.length > 0);
   }, [currentPassword, newPassword, confirmPassword]);
 
-  // Conditional rendering without early return to avoid hook issues
-  if (!user) {
-    return <Navigate to="/auth" replace />;
-  }
   const validatePhoneNumber = (phone: string): boolean => {
     const togoPhoneRegex = /^[79]\d{7}$/;
     return togoPhoneRegex.test(phone.replace(/\s+/g, ''));
@@ -100,28 +65,12 @@ const Profile = () => {
     const formatted = formatPhoneNumber(e.target.value);
     setPhoneNumber(formatted);
   };
-  const sendPhoneUpdateConfirmation = async (newPhone: string) => {
-    try {
-      const userName = user?.user_metadata?.first_name || user?.email?.split('@')[0] || 'Utilisateur';
-      const {
-        error
-      } = await supabase.functions.invoke('send-phone-update-confirmation', {
-        body: {
-          userEmail: user?.email,
-          userName,
-          newPhoneNumber: newPhone
-        }
-      });
-      if (error) {
-        console.error('Erreur lors de l\'envoi de l\'email:', error);
-      }
-    } catch (error) {
-      console.error('Erreur lors de l\'envoi de l\'email de confirmation:', error);
-    }
-  };
+
   const updatePhone = async () => {
     if (!user) return;
     const cleanPhone = phoneNumber.replace(/\s+/g, '');
+    const fullPhoneNumber = `+228${cleanPhone}`;
+
     if (!validatePhoneNumber(cleanPhone)) {
       toast({
         title: "Erreur",
@@ -130,36 +79,35 @@ const Profile = () => {
       });
       return;
     }
+
     setUpdating(true);
     try {
-      const {
-        error
-      } = await supabase.from('user_profiles').upsert({
-        user_id: user.id,
-        phone: cleanPhone
-      }, {
-        onConflict: 'user_id'
+      // Utiliser le nouvel endpoint de l'API pour mettre à jour l'utilisateur
+      // L'API attend l'ID de l'utilisateur dans le corps pour PATCH /users/update
+      await api.patch('/users/update', {
+        id: user.id,
+        phone: fullPhoneNumber
       });
-      if (error) throw error;
-      setProfile({
-        phone: cleanPhone
-      });
-      await sendPhoneUpdateConfirmation(phoneNumber);
+
       toast({
         title: "Succès",
-        description: "Numéro de téléphone mis à jour avec succès. Un email de confirmation a été envoyé."
+        description: "Numéro de téléphone mis à jour. Veuillez vous reconnecter pour voir les changements."
       });
-    } catch (error) {
+      
+      setHasPhoneChanges(false);
+
+    } catch (error: any) {
       console.error('Erreur lors de la mise à jour du téléphone:', error);
       toast({
         title: "Erreur",
-        description: "Impossible de mettre à jour le numéro de téléphone.",
+        description: error.response?.data?.message || "Impossible de mettre à jour le numéro de téléphone.",
         variant: "destructive"
       });
     } finally {
       setUpdating(false);
     }
   };
+
   const updatePassword = async () => {
     if (newPassword !== confirmPassword) {
       toast({
@@ -178,31 +126,42 @@ const Profile = () => {
       return;
     }
     setUpdating(true);
+
+    if (!user) return;
+
     try {
-      const {
-        error
-      } = await supabase.auth.updateUser({
-        password: newPassword
+      // L'API attend multipart/form-data pour le changement de mot de passe
+      const formData = new FormData();
+      formData.append('id', user.id);
+      formData.append('oldpass', currentPassword);
+      formData.append('newpass', newPassword);
+      formData.append('confirm', confirmPassword);
+
+      await api.post('/users/change-pass', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
       });
-      if (error) throw error;
+
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
       toast({
         title: "Succès",
-        description: "Mot de passe mis à jour avec succès."
+        description: "Mot de passe mis à jour avec succès. Vous pourriez être déconnecté."
       });
-    } catch (error) {
+    } catch (error: any) {
       console.error('Erreur lors de la mise à jour du mot de passe:', error);
       toast({
         title: "Erreur",
-        description: "Impossible de mettre à jour le mot de passe.",
+        description: error.response?.data?.message || "Impossible de mettre à jour le mot de passe.",
         variant: "destructive"
       });
     } finally {
       setUpdating(false);
     }
   };
+
   const handleSignOut = async () => {
     try {
       await signOut();
@@ -215,7 +174,8 @@ const Profile = () => {
       });
     }
   };
-  if (loading) {
+
+  if (authLoading) {
     return <WalletProvider>
         <div className="min-h-screen bg-background">
           <Header />
@@ -227,14 +187,33 @@ const Profile = () => {
         </div>
       </WalletProvider>;
   }
+
+  if (!user) {
+    return <Navigate to="/auth" replace />;
+  }
+
   return <WalletProvider>
-      <div className="min-h-screen bg-background">
+      <div className="min-h-screen bg-background pb-24 animate-in fade-in duration-500">
         <Header />
         <div className="container mx-auto px-4 py-6">
           <div className="max-w-2xl mx-auto space-y-6">
-            <h1 className="text-2xl md:text-3xl font-bold text-foreground">
-              Mon Profil
-            </h1>
+            <div className="flex items-center gap-4">
+              <Avatar className="h-16 w-16 border-2 border-primary/10">
+                <AvatarImage src={user?.user_metadata?.avatar_url} />
+                <AvatarFallback className="bg-primary/10 text-primary text-xl font-bold">
+                  {user?.firstname?.[0]?.toUpperCase() || 'U'}
+                  {user?.lastname?.[0]?.toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+              <div>
+                <h1 className="text-2xl font-bold text-foreground">
+                  {user?.firstname || 'Utilisateur'} {user?.lastname}
+                </h1>
+                <p className="text-sm text-muted-foreground">
+                  Mon Profil
+                </p>
+              </div>
+            </div>
 
             {/* User Information */}
             <Card>
@@ -249,13 +228,13 @@ const Profile = () => {
                   <div>
                     <Label className="text-sm font-medium">Prénom</Label>
                     <div className="text-muted-foreground">
-                      {user.user_metadata?.first_name || 'Non renseigné'}
+                      {user?.firstname || 'Non renseigné'}
                     </div>
                   </div>
                   <div>
                     <Label className="text-sm font-medium">Nom</Label>
                     <div className="text-muted-foreground">
-                      {user.user_metadata?.last_name || 'Non renseigné'}
+                      {user?.lastname || 'Non renseigné'}
                     </div>
                   </div>
                 </div>
@@ -266,7 +245,7 @@ const Profile = () => {
                     Téléphone
                   </Label>
                   <div className="text-muted-foreground">
-                    {profile.phone ? `+228 ${formatPhoneNumber(profile.phone.replace(/^\+?228/, ''))}` : 'Non renseigné'}
+                    {user.phone ? user.phone : 'Non renseigné'}
                   </div>
                 </div>
                 
@@ -275,7 +254,7 @@ const Profile = () => {
                     <Mail className="h-4 w-4" />
                     Email
                   </Label>
-                  <div className="text-muted-foreground">{user.email}</div>
+                  <div className="text-muted-foreground">{user?.email}</div>
                 </div>
               </CardContent>
             </Card>
@@ -290,8 +269,8 @@ const Profile = () => {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
-                  <Label htmlFor="phone">Numéro de téléphone</Label>
-                  <Input id="phone" type="tel" value={phoneNumber} onChange={handlePhoneChange} placeholder="XX XX XX XX" maxLength={11} disabled={loading || updating} />
+                  <Label htmlFor="phone">Nouveau numéro de téléphone</Label>
+                  <Input id="phone" type="tel" value={phoneNumber} onChange={handlePhoneChange} placeholder="XX XX XX XX" maxLength={11} disabled={updating} />
                   
                 </div>
                 
@@ -313,7 +292,7 @@ const Profile = () => {
                 <div>
                   <Label htmlFor="current-password">Mot de passe actuel</Label>
                   <div className="relative">
-                    <Input id="current-password" type={showCurrentPassword ? "text" : "password"} value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} placeholder="Votre mot de passe actuel" disabled={updating} />
+                    <Input id="current-password" type={showCurrentPassword ? "text" : "password"} value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} placeholder="Votre mot de passe actuel" disabled={updating} required />
                     <Button type="button" variant="ghost" size="sm" className="absolute right-0 top-0 h-full px-3 hover:bg-transparent" onClick={() => setShowCurrentPassword(!showCurrentPassword)}>
                       {showCurrentPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </Button>
@@ -323,7 +302,7 @@ const Profile = () => {
                 <div>
                   <Label htmlFor="new-password">Nouveau mot de passe</Label>
                   <div className="relative">
-                    <Input id="new-password" type={showNewPassword ? "text" : "password"} value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="Votre nouveau mot de passe" disabled={updating} />
+                    <Input id="new-password" type={showNewPassword ? "text" : "password"} value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="Minimum 6 caractères" disabled={updating} required />
                     <Button type="button" variant="ghost" size="sm" className="absolute right-0 top-0 h-full px-3 hover:bg-transparent" onClick={() => setShowNewPassword(!showNewPassword)}>
                       {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </Button>
@@ -333,7 +312,7 @@ const Profile = () => {
                 <div>
                   <Label htmlFor="confirm-password">Confirmer le nouveau mot de passe</Label>
                   <div className="relative">
-                    <Input id="confirm-password" type={showConfirmPassword ? "text" : "password"} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} placeholder="Confirmez votre nouveau mot de passe" disabled={updating} />
+                    <Input id="confirm-password" type={showConfirmPassword ? "text" : "password"} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} placeholder="Confirmez votre nouveau mot de passe" disabled={updating} required />
                     <Button type="button" variant="ghost" size="sm" className="absolute right-0 top-0 h-full px-3 hover:bg-transparent" onClick={() => setShowConfirmPassword(!showConfirmPassword)}>
                       {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </Button>

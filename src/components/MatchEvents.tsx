@@ -1,156 +1,85 @@
-import React, { useState, useEffect } from 'react';
-import { supabase } from '@/integrations/supabase/client';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Goal, Clock, AlertTriangle } from 'lucide-react';
-import { formatTogoLocalTime } from '@/lib/dateUtils';
+import React from 'react';
+import { Card, CardContent } from '@/components/ui/card';
+import { BarChart2, ShieldAlert, Flag } from 'lucide-react';
 
-interface Player {
-  id: string;
-  first_name: string;
-  last_name: string;
-  team_id: string;
-}
-
-interface Team {
-  id: string;
-  name: string;
-}
-
-interface MatchEvent {
-  id: string;
-  type: string;
-  minute?: number;
-  player_id?: string;
-  team_id: string;
-  created_at: string;
-  players?: Player;
-  teams?: Team;
+interface MatchStats {
+  homeCorners: number;
+  awayCorners: number;
+  homeFouls: number;
+  awayFouls: number;
+  homeYellowCards: number;
+  awayYellowCards: number;
+  homeRedCards: number;
+  awayRedCards: number;
 }
 
 interface MatchEventsProps {
-  matchId: string;
+  stats: MatchStats;
 }
 
-const MatchEvents: React.FC<MatchEventsProps> = ({ matchId }) => {
-  const [events, setEvents] = useState<MatchEvent[]>([]);
-  const [loading, setLoading] = useState(true);
+const MatchEvents: React.FC<MatchEventsProps> = ({ stats }) => {
+  const renderStatBar = (label: string, home: number, away: number, colorClass: string, icon: React.ReactNode) => {
+    const total = (home + away) || 1;
+    const homePercent = (home / total) * 100;
 
-  useEffect(() => {
-    loadEvents();
-  }, [matchId]);
-
-  const loadEvents = async () => {
-    try {
-      const { data: eventsData } = await supabase
-        .from('match_events')
-        .select(`
-          *,
-          players(id, first_name, last_name, team_id),
-          teams(id, name)
-        `)
-        .eq('match_id', matchId)
-        .order('minute', { ascending: true });
-
-      if (eventsData) setEvents(eventsData);
-    } catch (error) {
-      console.error('Error loading events:', error);
-    } finally {
-      setLoading(false);
-    }
+    return (
+      <div className="space-y-2">
+        <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+          <span className="flex items-center gap-1.5 w-12 justify-start text-black text-sm">{home}</span>
+          <span className="flex items-center gap-1">
+            {icon}
+            {label}
+          </span>
+          <span className="flex items-center gap-1.5 w-12 justify-end text-black text-sm">{away}</span>
+        </div>
+        <div className="relative w-full h-2 bg-gray-100 rounded-full overflow-hidden flex">
+          <div 
+            className={`h-full ${colorClass} transition-all duration-700 ease-out border-r border-white`} 
+            style={{ width: `${homePercent}%` }} 
+          />
+          <div 
+            className="h-full bg-gray-300 opacity-40 transition-all duration-700 ease-out" 
+            style={{ width: `${100 - homePercent}%` }} 
+          />
+        </div>
+      </div>
+    );
   };
-
-  // const getEventIcon = (type: string) => {
-  //   switch (type) {
-  //     case 'goal':
-  //       return <Goal className="h-4 w-4 text-green-600" />;
-  //     case 'card':
-  //       return <AlertTriangle className="h-4 w-4 text-yellow-600" />;
-  //     default:
-  //       return <Clock className="h-4 w-4" />;
-  //   }
-  // };
-
-  const getEventIcon = (eventType: string) => {
-    switch (eventType) {
-      case 'goal':
-        return '⚽';
-      case 'own_goal':
-        return '⚽';
-      case 'card':
-        return '🟨';
-      case 'card':
-        return '🟥';
-      case 'substitution':
-        return '🔄';
-      case 'penalty':
-        return '⚽';
-      default:
-        return '🔄';
-    }
-  };
-
-  const getEventLabel = (type: string) => {
-    switch (type) {
-      case 'goal':
-        return 'But';
-      case 'card':
-        return 'Carton';
-      case 'substitution':
-        return 'Remplacement';
-      default:
-        return type;
-    }
-  };
-
-  if (loading) {
-    return <div className="flex justify-center p-4">Chargement...</div>;
-  }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Clock className="h-5 w-5" />
-          Événements du Match
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        {events.length === 0 ? (
-          <p className="text-center text-muted-foreground py-4">
-            Aucun événement enregistré
-          </p>
-        ) : (
-          <div className="space-y-3 max-h-96 overflow-y-auto">
-            {events.map((event) => (
-              <div
-                key={event.id}
-                className="flex items-center justify-between p-3 border rounded-lg"
-              >
-                <div className="flex items-center gap-3">
-                  {getEventIcon(event.type)}
-                  <div>
-                    <div className="font-medium">
-                      {getEventLabel(event.type)}
-                      {event.minute && (
-                        <Badge variant="outline" className="ml-2">
-                          {event.minute}'
-                        </Badge>
-                      )}
-                    </div>
-                    <div className="text-sm text-muted-foreground">
-                      {event.players ? `${event.players.first_name} ${event.players.last_name}` : "Joueur non spécifié"} 
-                      {event.teams?.name && ` (${event.teams.name})`}
-                    </div>
-                  </div>
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  {formatTogoLocalTime(event.created_at)}
-                </div>
-              </div>
-            ))}
+    <Card className="border-none shadow-sm bg-white overflow-hidden">
+      <div className="bg-slate-50 px-4 py-2 border-b border-slate-100 flex items-center gap-2">
+        <BarChart2 className="w-4 h-4 text-primary" />
+        <span className="text-xs font-bold uppercase">Statistiques du match</span>
+      </div>
+      <CardContent className="p-5 space-y-6">
+        {renderStatBar("Corners", stats.homeCorners, stats.awayCorners, "bg-blue-500", <Flag className="w-3 h-3" />)}
+        {renderStatBar("Fautes", stats.homeFouls, stats.awayFouls, "bg-orange-500", <ShieldAlert className="w-3 h-3" />)}
+
+        <div className="pt-2 grid grid-cols-2 gap-8">
+          {/* Cartons Domicile */}
+          <div className="flex justify-center items-center gap-4 bg-slate-50 py-2 rounded-xl">
+             <div className="flex items-center gap-1.5">
+                <div className="w-3 h-4 bg-yellow-400 rounded-sm shadow-sm animate-pulse" />
+                <span className="text-sm font-bold">{stats.homeYellowCards}</span>
+             </div>
+             <div className="flex items-center gap-1.5">
+                <div className="w-3 h-4 bg-red-500 rounded-sm shadow-sm" />
+                <span className="text-sm font-bold">{stats.homeRedCards}</span>
+             </div>
           </div>
-        )}
+          {/* Cartons Extérieur */}
+          <div className="flex justify-center items-center gap-4 bg-slate-50 py-2 rounded-xl">
+             <div className="flex items-center gap-1.5">
+                <span className="text-sm font-bold">{stats.awayYellowCards}</span>
+                <div className="w-3 h-4 bg-yellow-400 rounded-sm shadow-sm animate-pulse" />
+             </div>
+             <div className="flex items-center gap-1.5">
+                <span className="text-sm font-bold">{stats.awayRedCards}</span>
+                <div className="w-3 h-4 bg-red-500 rounded-sm shadow-sm" />
+             </div>
+          </div>
+        </div>
       </CardContent>
     </Card>
   );

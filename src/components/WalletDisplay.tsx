@@ -6,6 +6,9 @@ import { useWallet } from '@/contexts/WalletContext';
 import { useContactSettings } from '@/hooks/useContactSettings';
 import { useToast } from '@/hooks/use-toast';
 import { Wallet, Plus, MessageCircle, Copy } from 'lucide-react';
+import { Wallet, Plus } from 'lucide-react';
+import { ContactAdminDialog } from './ContactAdminDialog';
+
 export function WalletDisplay() {
   const {
     balance,
@@ -88,5 +91,12 @@ export function WalletDisplay() {
           </div>
         </DialogContent>
       </Dialog>
+      <ContactAdminDialog 
+        isOpen={showTopUpModal} 
+        onOpenChange={setShowTopUpModal}
+        title="Recharger votre portefeuille"
+        message="Contactez l'administrateur via WhatsApp pour effectuer une recharge :"
+        whatsappMessage="Bonjour, je souhaite effectuer une recharge sur mon compte Zemoz."
+      />
     </>;
 }

@@ -5,7 +5,7 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { CheckCircle, AlertCircle, Loader2, User, Mail, Calendar, MapPin } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/lib/api'; // Importer notre nouveau client API
 
 interface PersonalInfoFormProps {
   phoneNumber: string;
@@ -96,63 +96,47 @@ export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({
 
     setLoading(true);
 
+    // Le payload doit correspondre à votre DTO `UserRegisterDTO`
     const userData = {
-      firstName: formData.firstName.trim(),
-      lastName: formData.lastName.trim(),
-      username: formData.firstName.trim() + '_' + formData.lastName.trim(), // Generate username
-      age: parseInt(formData.age),
-      address: formData.email.trim() || 'Non spécifiée', // Use email as address for now
-      password
+      firstname: formData.firstName.trim(),
+      lastname: formData.lastName.trim(),
+      email: formData.email.trim() || null,
+      phone: phoneNumber,
+      password: password,
+      confirmPass: password, // L'API attend une confirmation
+      sex: 'MALE', // Valeur par défaut requise par l'API (ou ajouter un champ dans le formulaire)
+      country: 'Togo', // Valeur par défaut
+      avatar: '', // Chaîne vide pour l'instant
     };
 
     try {
-      console.log('Creating account with phone number:', phoneNumber);
-      console.log('User data:', userData);
+      console.log('Creating account with data:', userData);
       
-      const { data, error } = await supabase.functions.invoke('verify-phone-otp', {
-        body: {
-          phoneNumber,
-          otp: verifiedOtp, // Use the actual verified OTP code
-          userData
-        }
-      });
+      // Remplacer l'appel de la fonction Supabase par un appel à l'API
+      // L'OTP a déjà été vérifié à l'étape précédente avec /auth/verifyOtp
+      const { data } = await api.post('/users/register', userData);
 
-      console.log('Response from verify-phone-otp:', { data, error });
+      console.log('Response from /users/register:', { data });
 
-      if (error) {
-        console.error('Supabase function error:', error);
-        toast({
-          variant: "destructive",
-          title: "Erreur de création",
-          description: error.message || "Erreur lors de la création du compte"
-        });
-      } else if (data?.error) {
-        console.error('Function returned error:', data.error);
-        toast({
-          variant: "destructive",
-          title: "Erreur de création",
-          description: data.error || "Erreur lors de la création du compte"
-        });
-      } else if (data?.success) {
+      if (data && data.id) { // Une réponse réussie contient un utilisateur avec un ID
         toast({
           title: "Compte créé avec succès!",
           description: "Vous pouvez maintenant vous connecter avec votre numéro de téléphone."
         });
         onSuccess();
       } else {
-        console.error('Unexpected response format:', data);
         toast({
           variant: "destructive",
           title: "Erreur de création",
-          description: "Format de réponse inattendu"
+          description: data?.message || "Erreur lors de la création du compte."
         });
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Account creation error:', error);
       toast({
         variant: "destructive",
         title: "Erreur d'inscription",
-        description: "Une erreur inattendue s'est produite. Veuillez réessayer."
+        description: error.response?.data?.message || "Une erreur inattendue s'est produite.",
       });
     } finally {
       setLoading(false);

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { formatTogoLocalDateTime } from '@/lib/dateUtils';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/lib/api';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -32,12 +32,12 @@ export const AdminNotifications: React.FC = () => {
     try {
       setLoading(true);
       const [notificationsResult, matchesResult] = await Promise.all([
-        supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(50),
-        supabase.from('matches').select('id, home_team, away_team').order('start_time', { ascending: false })
+        api.get('/notifications'),
+        api.get('/matchs')
       ]);
 
-      if (notificationsResult.error) throw notificationsResult.error;
-      if (matchesResult.error) throw matchesResult.error;
+      if (notificationsResult.status !== 200) throw new Error('Failed to load notifications');
+      if (matchesResult.status !== 200) throw new Error('Failed to load matches');
 
       setNotifications(notificationsResult.data || []);
       setMatches(matchesResult.data || []);
@@ -64,55 +64,19 @@ export const AdminNotifications: React.FC = () => {
         return;
       }
 
-      // Get target users
-      let userIds: string[] = [];
-      if (newNotification.match_id) {
-        // Get users who bet on this match
-        const { data: betsData, error: betsError } = await supabase
-          .from('bets')
-          .select('user_id')
-          .eq('match_id', newNotification.match_id);
-        
-        if (betsError) throw betsError;
-        userIds = [...new Set(betsData.map(bet => bet.user_id))];
-      } else {
-        // Send to all users
-        const { data: usersData, error: usersError } = await supabase
-          .from('user_profiles')
-          .select('user_id');
-        
-        if (usersError) throw usersError;
-        userIds = usersData.map(user => user.user_id);
-      }
-
-      if (userIds.length === 0) {
-        toast({
-          title: "Attention",
-          description: "Aucun utilisateur cible trouvé",
-          variant: "destructive"
-        });
-        return;
-      }
-
-      // Create notifications for all target users
-      const notifications = userIds.map(userId => ({
-        user_id: userId,
+      // Send notification via API
+      const result = await api.post('/notifications', {
         message: newNotification.message.trim(),
         type: newNotification.type,
         match_id: newNotification.match_id || null
-      }));
-
-      const { error } = await supabase.from('notifications').insert(notifications);
-      if (error) throw error;
-
-      await supabase.rpc('log_admin_action', {
-        action_text: 'Envoyé une notification',
-        details_json: { ...newNotification, user_count: userIds.length }
       });
 
+      if (result.status !== 201) throw new Error('Failed to send notification');
+
+      const userCount = result.data?.user_count || 1;
       toast({ 
         title: "Succès", 
-        description: `Notification envoyée à ${userIds.length} utilisateur(s)` 
+        description: `Notification envoyée à ${userCount} utilisateur(s)` 
       });
       
       setNewNotification({ message: '', type: 'system', match_id: '' });

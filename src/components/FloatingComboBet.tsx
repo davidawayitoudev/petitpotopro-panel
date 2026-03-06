@@ -15,7 +15,7 @@ export function FloatingComboBet() {
 
   return (
     <>
-      <div className="fixed bottom-4 right-4 z-40">
+      <div className="fixed bottom-20 right-4 z-40">
         <Button
           onClick={() => setIsBasketOpen(true)}
           size="lg"

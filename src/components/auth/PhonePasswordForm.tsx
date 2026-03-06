@@ -4,7 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Eye, EyeOff, Phone, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/lib/api';
 
 interface PhonePasswordFormProps {
   onNext: (phoneNumber: string, password: string) => void;
@@ -71,37 +71,37 @@ export const PhonePasswordForm: React.FC<PhonePasswordFormProps> = ({ onNext }) 
     try {
       // Vérifier si le numéro existe déjà en base
       const cleanPhone = phoneNumber.replace(/\s/g, '');
-      const fullPhoneNumber = `+228${cleanPhone}`;
+      const fullPhoneNumber = `+228${cleanPhone}`; // En supposant que l'API attend le préfixe +228
       
       console.log('Checking for existing account with phone:', fullPhoneNumber);
       
-      const { data: existingUsers, error: usersError } = await supabase.rpc('find_user_for_login', {
-        p_phone_number: fullPhoneNumber
-      });
-      
-      if (usersError) {
-        console.error('Error checking existing users:', usersError);
-        toast({
-          variant: "destructive",
-          title: "Erreur de vérification",
-          description: "Impossible de vérifier les comptes existants. Veuillez réessayer."
+      // Utiliser le nouvel endpoint de l'API pour rechercher un utilisateur par téléphone
+      try {
+        const { data: existingUser } = await api.get('/users/search', {
+          params: { phone: fullPhoneNumber }
         });
-        setLoading(false);
-        return;
-      }
 
-      // Chercher un utilisateur avec ce numéro - la fonction trouve déjà l'utilisateur correspondant
-      const existingUser = existingUsers?.[0]; // La fonction retourne l'utilisateur trouvé
-
-      if (existingUser) {
-        console.log('Existing user found:', existingUser);
-        toast({
-          variant: "destructive",
-          title: "Compte existant",
-          description: `Un compte est déjà enregistré avec ce numéro de téléphone. Contactez l'administrateur via WhatsApp au +228 70 12 88 88 pour plus d'informations ou utilisez la fonction de connexion.`
-        });
-        setLoading(false);
-        return;
+        // Si la requête réussit, cela signifie qu'un utilisateur a été trouvé
+        if (existingUser && existingUser.id) {
+          console.log('Existing user found:', existingUser);
+          toast({
+            variant: "destructive",
+            title: "Compte existant",
+            description: `Un compte est déjà enregistré avec ce numéro. Veuillez vous connecter ou contacter le support.`
+          });
+          setLoading(false);
+          return;
+        }
+      } catch (searchError: any) {
+        // Une erreur 404 Not Found est le résultat attendu si l'utilisateur n'existe pas.
+        // Nous pouvons l'ignorer en toute sécurité et continuer.
+        if (searchError.response?.status !== 404) {
+          // Pour toute autre erreur (500, erreur réseau, etc.), nous devons nous arrêter et informer l'utilisateur.
+          console.error('Error checking for existing user:', searchError);
+          toast({ variant: "destructive", title: "Erreur de vérification", description: "Impossible de vérifier le numéro. Veuillez réessayer." });
+          setLoading(false);
+          return;
+        }
       }
 
       console.log('No existing user found, proceeding with registration');

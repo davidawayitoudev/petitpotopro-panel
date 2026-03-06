@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,7 @@ export function AdminInformations() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string>("");
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [formData, setFormData] = useState({
     title: "",
@@ -32,13 +33,17 @@ export function AdminInformations() {
 
   const fetchInformations = async () => {
     try {
-      const { data, error } = await supabase
-        .from("informations")
-        .select("*")
-        .order("created_at", { ascending: false });
+      const { data } = await api.get("/infos");
 
-      if (error) throw error;
-      setInformations(data || []);
+      // Map API response to component state
+      const mappedInfos = (data || []).map((info: any) => ({
+        id: info.id,
+        title: info['titre de la Info'],
+        content: info['description de la Info'],
+        image_url: info.image,
+        created_at: new Date().toISOString() // API doesn't seem to return date
+      }));
+      setInformations(mappedInfos);
     } catch (error) {
       console.error("Error fetching informations:", error);
       toast({
@@ -64,27 +69,27 @@ export function AdminInformations() {
 
     setIsSubmitting(true);
     try {
-      // Use uploaded image URL if available, otherwise use the manually entered URL
-      const finalImageUrl = uploadedImageUrl || formData.image_url;
-      const finalFormData = { ...formData, image_url: finalImageUrl };
+      const formDataToSend = new FormData();
+      formDataToSend.append('titre de la Info', formData.title);
+      formDataToSend.append('description de la Info', formData.content);
+      
+      if (selectedFile) {
+        formDataToSend.append('image', selectedFile);
+      }
 
       if (editingId) {
-        const { error } = await supabase
-          .from("informations")
-          .update(finalFormData)
-          .eq("id", editingId);
-
-        if (error) throw error;
+        formDataToSend.append('id', editingId);
+        await api.patch('/infos', formDataToSend, {
+          headers: { 'Content-Type': 'multipart/form-data' }
+        });
         toast({
           title: "Succès",
           description: "Information mise à jour avec succès",
         });
       } else {
-        const { error } = await supabase
-          .from("informations")
-          .insert([finalFormData]);
-
-        if (error) throw error;
+        await api.post('/infos', formDataToSend, {
+          headers: { 'Content-Type': 'multipart/form-data' }
+        });
         toast({
           title: "Succès",
           description: "Information créée avec succès",
@@ -93,6 +98,7 @@ export function AdminInformations() {
 
       setFormData({ title: "", content: "", image_url: "" });
       setUploadedImageUrl("");
+      setSelectedFile(null);
       setEditingId(null);
       fetchInformations();
     } catch (error) {
@@ -123,12 +129,7 @@ export function AdminInformations() {
     }
 
     try {
-      const { error } = await supabase
-        .from("informations")
-        .delete()
-        .eq("id", id);
-
-      if (error) throw error;
+      await api.delete(`/infos/${id}`);
 
       toast({
         title: "Succès",
@@ -148,6 +149,7 @@ export function AdminInformations() {
   const resetForm = () => {
     setFormData({ title: "", content: "", image_url: "" });
     setUploadedImageUrl("");
+    setSelectedFile(null);
     setEditingId(null);
   };
 
@@ -175,57 +177,13 @@ export function AdminInformations() {
       return;
     }
 
-    setUploadingImage(true);
-
-    try {
-      // Generate unique filename
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${Date.now()}_${Math.random().toString(36).substring(2)}.${fileExt}`;
-
-      // Upload to Supabase Storage
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from('information-images')
-        .upload(fileName, file);
-
-      if (uploadError) throw uploadError;
-
-      // Get public URL
-      const { data: urlData } = supabase.storage
-        .from('information-images')
-        .getPublicUrl(fileName);
-
-      setUploadedImageUrl(urlData.publicUrl);
-      toast({
-        title: "Succès",
-        description: "Image uploadée avec succès",
-      });
-    } catch (error) {
-      console.error('Error uploading image:', error);
-      toast({
-        title: "Erreur",
-        description: "Impossible d'uploader l'image",
-        variant: "destructive",
-      });
-    } finally {
-      setUploadingImage(false);
-    }
+    setSelectedFile(file);
+    setUploadedImageUrl(URL.createObjectURL(file));
   };
 
   const removeUploadedImage = async () => {
-    if (uploadedImageUrl) {
-      try {
-        // Extract filename from URL to delete from storage
-        const fileName = uploadedImageUrl.split('/').pop();
-        if (fileName) {
-          await supabase.storage
-            .from('information-images')
-            .remove([fileName]);
-        }
-      } catch (error) {
-        console.error('Error deleting image:', error);
-      }
-    }
     setUploadedImageUrl("");
+    setSelectedFile(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -293,7 +251,7 @@ export function AdminInformations() {
                     disabled={uploadingImage}
                   >
                     <Upload className="h-4 w-4 mr-2" />
-                    {uploadingImage ? "Upload en cours..." : "Uploader une image"}
+                    Sélectionner une image
                   </Button>
                   {uploadedImageUrl && (
                     <Button
@@ -329,24 +287,6 @@ export function AdminInformations() {
                   </div>
                 </div>
 
-                <div>
-                  <label htmlFor="image_url" className="block text-sm font-medium mb-2">
-                    URL de l'image
-                  </label>
-                  <Input
-                    id="image_url"
-                    value={formData.image_url}
-                    onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
-                    placeholder="https://example.com/image.jpg"
-                    type="url"
-                    disabled={!!uploadedImageUrl}
-                  />
-                  {uploadedImageUrl && (
-                    <p className="text-xs text-muted-foreground mt-1">
-                      L'image uploadée sera utilisée au lieu de cette URL
-                    </p>
-                  )}
-                </div>
               </div>
             </div>
 

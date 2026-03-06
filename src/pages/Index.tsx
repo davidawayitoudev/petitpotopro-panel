@@ -1,465 +1,134 @@
-
-// import { useState, useEffect } from "react";
-// import Header from "@/components/Header";
-// import MatchCard from "@/components/MatchCard";
-// import MatchFilters from "@/components/MatchFilters";
-// import { type Match } from "@/data/mockMatches";
-// import { WalletDisplay } from "@/components/WalletDisplay";
-// import { BettingHistory } from "@/components/BettingHistory";
-// import { FloatingComboBet } from "@/components/FloatingComboBet";
-// import { WalletProvider } from "@/contexts/WalletContext";
-// import { Toaster } from "@/components/ui/toaster";
-// import { useAuth } from "@/contexts/AuthContext";
-// import { Button } from "@/components/ui/button";
-// import { useNavigate } from "react-router-dom";
-// import { useNotificationSimulator } from "@/hooks/useNotificationSimulator";
-// import { supabase } from "@/integrations/supabase/client";
-// import { useFavorites } from "@/hooks/useFavorites";
-// import { Loader2 } from "lucide-react";
-
-// const Index = () => {
-//   const [activeFilter, setActiveFilter] = useState<"all" | "live" | "upcoming" | "finished">("all");
-//   const [matches, setMatches] = useState<Match[]>([]);
-//   const [loading, setLoading] = useState(true);
-//   const [error, setError] = useState<string | null>(null);
-//   const { user, signOut } = useAuth();
-//   const navigate = useNavigate();
-//   const { favorites } = useFavorites();
-  
-//   // Simulate real-time notifications for demo
-//   useNotificationSimulator();
-
-//   // Fetch matches from Supabase
-//   useEffect(() => {
-//     const fetchMatches = async () => {
-//       try {
-//         setLoading(true);
-//         setError(null);
-        
-//         const { data, error } = await supabase
-//           .from('matches')
-//           .select(`
-//             *,
-//             home_team_rel:teams!matches_home_team_id_fkey(name, logo_url),
-//             away_team_rel:teams!matches_away_team_id_fkey(name, logo_url)
-//           `)
-//           .order('start_time', { ascending: true });
-
-//         if (error) {
-//           console.error('Error fetching matches:', error);
-//           setError('Impossible de charger les matchs. Veuillez réessayer.');
-//           return;
-//         }
-
-//         // Transform Supabase data to Match interface
-//         const transformedMatches: Match[] = (data || []).map(match => {
-//           const matchDate = new Date(match.start_time);
-//           let startTime = '';
-          
-//           // Format time based on match status
-//           if (match.status === 'upcoming') {
-//             // Show date and time for upcoming matches
-//             startTime = matchDate.toLocaleString('fr-FR', {
-//               day: '2-digit',
-//               month: '2-digit',
-//               hour: '2-digit',
-//               minute: '2-digit'
-//             });
-//           } else if (match.status === 'finished') {
-//             // Show only date for finished matches
-//             startTime = matchDate.toLocaleDateString('fr-FR', {
-//               day: '2-digit',
-//               month: '2-digit'
-//             });
-//           } else {
-//             // For live matches, show time only
-//             startTime = matchDate.toLocaleTimeString('fr-FR', {
-//               hour: '2-digit',
-//               minute: '2-digit'
-//             });
-//           }
-
-//           return {
-//             id: match.id,
-//             homeTeam: match.home_team_rel?.name || match.home_team,
-//             awayTeam: match.away_team_rel?.name || match.away_team,
-//             homeTeamLogo: match.home_team_rel?.logo_url,
-//             awayTeamLogo: match.away_team_rel?.logo_url,
-//             homeScore: match.home_score,
-//             awayScore: match.away_score,
-//             status: match.status as "upcoming" | "live" | "finished",
-//             startTime,
-//             minute: match.minute,
-//             leagueName: match.league_name || "Championnat National",
-//             odds: match.odds_home && match.odds_draw && match.odds_away ? {
-//               home: Number(match.odds_home),
-//               draw: Number(match.odds_draw),
-//               away: Number(match.odds_away)
-//             } : undefined,
-//             // Store original date for sorting
-//             originalStartTime: match.start_time
-//           };
-//         });
-
-//         setMatches(transformedMatches);
-//       } catch (error) {
-//         console.error('Error fetching matches:', error);
-//         setError('Une erreur est survenue lors du chargement des matchs.');
-//       } finally {
-//         setLoading(false);
-//       }
-//     };
-
-//     fetchMatches();
-
-//     // Set up real-time subscription for match updates
-//     const channel = supabase
-//       .channel('matches-changes')
-//       .on('postgres_changes', {
-//         event: '*',
-//         schema: 'public',
-//         table: 'matches'
-//       }, () => {
-//         // Refetch matches when changes occur
-//         fetchMatches();
-//       })
-//       .subscribe();
-
-//     return () => {
-//       supabase.removeChannel(channel);
-//     };
-//   }, []);
-
-//   // Filter and sort matches based on active filter
-//   const filteredMatches = matches
-//     .filter(match => {
-//       if (activeFilter === "all") return true;
-//       return match.status === activeFilter;
-//     })
-//     .sort((a, b) => {
-//       // Define status priority: live > upcoming > finished
-//       const statusPriority = { live: 3, upcoming: 2, finished: 1 };
-      
-//       // For "all" filter, sort by status priority first
-//       if (activeFilter === "all") {
-//         const statusDiff = statusPriority[b.status] - statusPriority[a.status];
-//         if (statusDiff !== 0) return statusDiff;
-//       }
-      
-//       // Within same status, favorites come first
-//       const aIsFavorite = favorites.includes(a.id);
-//       const bIsFavorite = favorites.includes(b.id);
-      
-//       if (aIsFavorite && !bIsFavorite) return -1;
-//       if (!aIsFavorite && bIsFavorite) return 1;
-      
-//       // Finally sort by start time (earliest first for upcoming, latest first for finished)
-//       const aTime = new Date(a.originalStartTime || a.startTime).getTime();
-//       const bTime = new Date(b.originalStartTime || b.startTime).getTime();
-      
-//       if (a.status === 'finished') {
-//         return bTime - aTime; // Latest finished matches first
-//       }
-//       return aTime - bTime; // Earliest upcoming matches first
-//     });
-
-//   // Count matches by status
-//   const liveCount = matches.filter(m => m.status === "live").length;
-//   const upcomingCount = matches.filter(m => m.status === "upcoming").length;
-//   const finishedCount = matches.filter(m => m.status === "finished").length;
-
-//   const handleRetry = () => {
-//     setError(null);
-//     window.location.reload();
-//   };
-
-//   return (
-//     <WalletProvider>
-//       <div className="min-h-screen bg-background">
-//         <Header />
-        
-//         <div className="container mx-auto max-w-md">
-//           {/* Welcome Section */}
-//           <div className="bg-gradient-to-r from-primary to-primary-hover text-primary-foreground p-6 mx-4 mt-4 rounded-xl shadow-card">
-//             <h2 className="text-lg font-bold mb-1">
-//               Bienvenue {user?.user_metadata?.first_name || 'sur Zemoz'}!
-//             </h2>
-//             <p className="text-sm opacity-90">Pariez sur vos équipes préférées du Tournoi</p>
-//             <div className="flex items-center gap-4 mt-3 text-sm">
-//               <div className="flex items-center gap-1">
-//                 <div className="w-2 h-2 bg-warning rounded-full animate-pulse"></div>
-//                 <span>{liveCount} matchs en direct</span>
-//               </div>
-//               <div>
-//                 <span>{upcomingCount} matchs à venir</span>
-//               </div>
-//             </div>
-//           </div>
-
-//           {/* Login CTA for non-authenticated users */}
-//           {!user && (
-//             <div className="px-4 mt-4">
-//               <div className="text-center mb-4">
-//                 <Button onClick={() => navigate('/auth')} className="w-full">
-//                   Se connecter pour parier
-//                 </Button>
-//               </div>
-//             </div>
-//           )}
-
-//           {/* Error State */}
-//           {error && (
-//             <div className="px-4 mt-4">
-//               <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-4 text-center">
-//                 <p className="text-destructive mb-3">{error}</p>
-//                 <Button variant="outline" onClick={handleRetry}>
-//                   Réessayer
-//                 </Button>
-//               </div>
-//             </div>
-//           )}
-
-//           {/* Loading State */}
-//           {loading && (
-//             <div className="flex items-center justify-center py-12">
-//               <Loader2 className="h-8 w-8 animate-spin" />
-//               <span className="ml-2">Chargement des matchs...</span>
-//             </div>
-//           )}
-
-//           {/* Match Filters */}
-//           {!loading && !error && (
-//             <div className="mt-6">
-//               <MatchFilters 
-//                 activeFilter={activeFilter}
-//                 onFilterChange={setActiveFilter}
-//                 liveCount={liveCount}
-//                 upcomingCount={upcomingCount}
-//                 finishedCount={finishedCount}
-//                 totalCount={matches.length}
-//               />
-//             </div>
-//           )}
-
-//           {/* Matches List */}
-//           {!loading && !error && (
-//             <div className="px-4 py-4 space-y-4">
-//               {filteredMatches.length > 0 ? (
-//                 filteredMatches.map((match) => (
-//                   <MatchCard key={match.id} {...match} matchId={match.id} />
-//                 ))
-//               ) : (
-//                 <div className="text-center py-8">
-//                   <p className="text-muted-foreground">
-//                     {activeFilter === "all" 
-//                       ? "Aucun match disponible"
-//                       : `Aucun match ${activeFilter === "live" ? "en direct" : activeFilter === "upcoming" ? "à venir" : "terminé"}`
-//                     }
-//                   </p>
-//                 </div>
-//               )}
-//             </div>
-//           )}
-
-//           {/* Betting History */}
-//           {user && !loading && (
-//             <div className="px-4 pb-4">
-//               <BettingHistory />
-//             </div>
-//           )}
-
-//           {/* Quick Stats */}
-//           {!loading && !error && matches.length > 0 && (
-//             <div className="px-4 pb-6">
-//               <div className="bg-card border border-border rounded-lg p-4">
-//                 <h3 className="font-semibold text-sm mb-3">Statistiques du jour</h3>
-//                 <div className="grid grid-cols-3 gap-4 text-center">
-//                   <div>
-//                     <div className="text-2xl font-bold text-primary">{matches.length}</div>
-//                     <div className="text-xs text-muted-foreground">Total matchs</div>
-//                   </div>
-//                   <div>
-//                     <div className="text-2xl font-bold text-warning">{liveCount}</div>
-//                     <div className="text-xs text-muted-foreground">En direct</div>
-//                   </div>
-//                   <div>
-//                     <div className="text-2xl font-bold text-accent">{upcomingCount}</div>
-//                     <div className="text-xs text-muted-foreground">À venir</div>
-//                   </div>
-//                 </div>
-//               </div>
-//             </div>
-//           )}
-//         </div>
-        
-//         <FloatingComboBet />
-//         <Toaster />
-//       </div>
-//     </WalletProvider>
-//   );
-// };
-
-// export default Index;
-
-
-
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import Header from "@/components/Header";
 import MatchCard from "@/components/MatchCard";
-import MatchFilters from "@/components/MatchFilters";
 import { type Match } from "@/data/mockMatches";
-import { WalletDisplay } from "@/components/WalletDisplay";
-import { BettingHistory } from "@/components/BettingHistory";
-import { WalletProvider } from "@/contexts/WalletContext";
-import { Toaster } from "@/components/ui/toaster";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
-import { useNotificationSimulator } from "@/hooks/useNotificationSimulator";
-import { supabase } from "@/integrations/supabase/client";
-import { useFavorites } from "@/hooks/useFavorites";
-import { useRealtimeMatches } from "@/hooks/useRealtimeMatches";
-import { Loader2, Activity } from "lucide-react";
+import { api } from '@/lib/api';
+import { Loader2, Trophy, MonitorPlay, Gamepad2, Dribbble, Circle, Info, Ticket, ChevronRight, Calendar } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { FloatingComboBet } from "@/components/FloatingComboBet";
+import { Toaster } from "@/components/ui/toaster";
 
 const Index = () => {
-  const [activeFilter, setActiveFilter] = useState<"all" | "live" | "upcoming" | "finished">("all");
   const [initialMatches, setInitialMatches] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
-  const { favorites } = useFavorites();
   const { toast } = useToast();
-  
-  // Utiliser le hook real-time
-  const { 
-    matches: realtimeMatches, 
-    realtimeConnected, 
-    reconnectAttempts,
-    reconnectToRealtime 
-  } = useRealtimeMatches(initialMatches);
-  
-  // Simulate real-time notifications for demo
-  useNotificationSimulator();
+  const [activeSport, setActiveSport] = useState("football");
 
-  // Transform Supabase data to Match interface
-  const transformMatch = (match: any): Match => {
-    const matchDate = new Date(match.start_time);
+  const sports = [
+    { id: 'football', label: 'Football', icon: Trophy },
+    { id: 'basket', label: 'Basket', icon: Dribbble },
+    { id: 'tennis', label: 'Tennis', icon: Circle },
+    { id: 'esports', label: 'Esports', icon: Gamepad2 },
+    { id: 'volley', label: 'Volley', icon: Circle },
+  ];
+
+  const handleSportClick = (sportId: string) => {
+    if (['football', 'basket'].includes(sportId)) {
+      setActiveSport(sportId);
+    } else {
+      toast({
+        title: "En travaux",
+        description: "Cette section sera bientôt disponible.",
+      });
+    }
+  };
+
+  const transformMatch = (match: any): any => {
+    const matchDate = new Date(match.date);
     let startTime = '';
     
-    if (match.status === 'upcoming') {
+    const statusMap: Record<string, string> = {
+      'A_VENIR': 'upcoming',
+      'EN_COURS': 'live',
+      'TERMINE': 'finished'
+    };
+    const status = statusMap[match.etat] || 'upcoming';
+
+    if (status === 'upcoming') {
       startTime = matchDate.toLocaleString('fr-FR', {
-        day: '2-digit',
-        month: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit'
+        day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
       });
-    } else if (match.status === 'finished') {
+    } else if (status === 'finished') {
       startTime = matchDate.toLocaleDateString('fr-FR', {
-        day: '2-digit',
-        month: '2-digit'
+        day: '2-digit', month: '2-digit'
       });
     } else {
       startTime = matchDate.toLocaleTimeString('fr-FR', {
-        hour: '2-digit',
-        minute: '2-digit'
+        hour: '2-digit', minute: '2-digit'
       });
+    }
+
+    const computeMinute = () => {
+      if (typeof match.minute === 'number' && match.minute >= 0) return match.minute;
+      if (status === 'live') {
+        const start = new Date(match.date).getTime();
+        const now = Date.now();
+        return now < start ? 0 : Math.floor((now - start) / 60000);
+      }
+      return 0;
+    };
+
+    let oddsObject = { home: 1.0, draw: 1.0, away: 1.0 };
+    if (match.odds) {
+      oddsObject = {
+        home: Number(match.odds.V1) || 0,
+        draw: Number(match.odds.X) || 0,
+        away: Number(match.odds.V2) || 0,
+      };
+    } else if (match.odds_home != null) {
+      oddsObject = {
+        home: Number(match.odds_home) || 0,
+        draw: Number(match.odds_draw) || 0,
+        away: Number(match.odds_away) || 0,
+      };
     }
 
     return {
       id: match.id,
-      homeTeam: match.home_team_rel?.name || match.home_team,
-      awayTeam: match.away_team_rel?.name || match.away_team,
-      homeTeamLogo: match.home_team_rel?.logo_url,
-      awayTeamLogo: match.away_team_rel?.logo_url,
-      homeScore: match.home_score,
-      awayScore: match.away_score,
-      status: match.status as "upcoming" | "live" | "finished",
-      startTime,
-      minute: match.minute,
-      leagueName: match.league_name || "Championnat National",
-      odds: match.odds_home && match.odds_draw && match.odds_away ? {
-        home: Number(match.odds_home),
-        draw: Number(match.odds_draw),
-        away: Number(match.odds_away)
-      } : undefined,
-      originalStartTime: match.start_time
+      homeTeam: match.home?.name || 'Équipe inconnue',
+      awayTeam: match.away?.name || 'Équipe inconnue',
+      homeTeamLogo: match.home?.logo,
+      awayTeamLogo: match.away?.logo,
+      homeScore: match.scores?.home || 0,
+      awayScore: match.scores?.away || 0,
+      status: status,
+      startTime: startTime,
+      minute: computeMinute(),
+      leagueName: match.type || "Championnat National",
+      odds: oddsObject,
+      originalStartTime: match.date,
+      sport: 'football',
+      stats: match.stats,
+      events: match.events
     };
   };
 
-  // Fetch initial matches from Supabase
   useEffect(() => {
     const fetchMatches = async () => {
       try {
         setLoading(true);
         setError(null);
-        
-        const { data, error } = await supabase
-          .from('matches')
-          .select(`
-            *,
-            home_team_rel:teams!matches_home_team_id_fkey(name, logo_url),
-            away_team_rel:teams!matches_away_team_id_fkey(name, logo_url)
-          `)
-          .order('start_time', { ascending: true });
-
-        if (error) {
-          console.error('Error fetching matches:', error);
-          setError('Impossible de charger les matchs. Veuillez réessayer.');
-          return;
-        }
-
-        // Set initial matches for real-time hook
-        setInitialMatches(data || []);
+        const response = await api.get('/matchs');
+        setInitialMatches(response.data || []);
       } catch (error) {
-        console.error('Error fetching matches:', error);
-        setError('Une erreur est survenue lors du chargement des matchs.');
+        setError('Impossible de charger les matchs.');
       } finally {
         setLoading(false);
       }
     };
-
     fetchMatches();
   }, []);
 
-  // Transform real-time matches
-  const matches = realtimeMatches.map(transformMatch);
-
-  // Filter and sort matches based on active filter
-  const filteredMatches = matches
-    .filter(match => {
-      if (activeFilter === "all") return true;
-      return match.status === activeFilter;
-    })
-    .sort((a, b) => {
-      const statusPriority = { live: 3, upcoming: 2, finished: 1 };
-      
-      if (activeFilter === "all") {
-        const statusDiff = statusPriority[b.status] - statusPriority[a.status];
-        if (statusDiff !== 0) return statusDiff;
-      }
-      
-      const aIsFavorite = favorites.includes(a.id);
-      const bIsFavorite = favorites.includes(b.id);
-      
-      if (aIsFavorite && !bIsFavorite) return -1;
-      if (!aIsFavorite && bIsFavorite) return 1;
-      
-      const aTime = new Date(a.originalStartTime || a.startTime).getTime();
-      const bTime = new Date(b.originalStartTime || b.startTime).getTime();
-      
-      if (a.status === 'finished') {
-        return bTime - aTime;
-      }
-      return aTime - bTime;
-    });
-
-  // Count matches by status
-  const liveCount = matches.filter(m => m.status === "live").length;
-  const upcomingCount = matches.filter(m => m.status === "upcoming").length;
-  const finishedCount = matches.filter(m => m.status === "finished").length;
+  const matches = initialMatches.map(transformMatch);
+  const filteredMatches = matches.filter(match => match.sport === activeSport);
+  
+  const liveMatches = filteredMatches.filter(m => m.status === 'live');
+  const upcomingMatches = filteredMatches.filter(m => m.status === 'upcoming');
 
   const handleRetry = () => {
     setError(null);
@@ -467,151 +136,118 @@ const Index = () => {
   };
 
   return (
-    <WalletProvider>
-      <div className="min-h-screen bg-background">
-        <Header />
-        
-        <div className="container mx-auto max-w-md">
-          {/* Welcome Section avec indicateur de connexion discret */}
-          <div className="bg-gradient-to-r from-primary to-primary-hover text-primary-foreground p-6 mx-4 mt-4 rounded-xl shadow-card">
-            <div className="flex items-center justify-between mb-1">
-              <h2 className="text-lg font-bold">
-                Bienvenue {user?.user_metadata?.first_name || 'sur Zemoz'}!
-              </h2>
-              {/* Indicateur de connexion temps réel - seulement si actif */}
-              {realtimeConnected && (
-                <div className="flex items-center">
-                  <Activity className="h-4 w-4 text-green-300 animate-pulse" />
+    <div className="min-h-screen bg-[#f0f2f5] pb-24 font-sans animate-in fade-in duration-500">
+      <Header />
+
+      <div className="mb-2 overflow-x-auto no-scrollbar px-4 py-3 bg-white shadow-sm">
+        <div className="flex gap-6">
+          {sports.map((sport) => {
+            const isActive = activeSport === sport.id;
+            return (
+              <div 
+                key={sport.id} 
+                className={`flex flex-col items-center gap-1 cursor-pointer transition-all ${!isActive ? 'opacity-50 grayscale hover:grayscale-0' : ''}`}
+                onClick={() => handleSportClick(sport.id)}
+              >
+                <div className={`w-12 h-12 rounded-full flex items-center justify-center border-2 ${isActive ? 'bg-green-600 shadow-md border-green-100' : 'bg-gray-100 border-gray-200'}`}>
+                  <sport.icon className={`w-5 h-5 ${isActive ? 'text-white animate-bounce' : 'text-gray-400'}`} />
                 </div>
-              )}
-            </div>
-            <p className="text-sm opacity-90">Pariez sur vos équipes préférées du Tournoi</p>
-            <div className="flex items-center gap-4 mt-3 text-sm">
-              <div className="flex items-center gap-1">
-                <div className="w-2 h-2 bg-warning rounded-full animate-pulse"></div>
-                <span>{liveCount} matchs en direct</span>
+                <span className={`text-[10px] font-bold uppercase ${isActive ? 'text-green-700' : 'text-gray-500 font-medium'}`}>{sport.label}</span>
               </div>
-              <div>
-                <span>{upcomingCount} matchs à venir</span>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="container mx-auto max-w-md px-2">
+        {!user && (
+          <div className="mb-4 mt-2">
+            <Button onClick={() => navigate('/auth')} className="w-full bg-green-600 hover:bg-green-700 text-white font-bold shadow-sm">
+              Se connecter pour parier
+            </Button>
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-3 mb-6">
+      {/* Bouton Espace Tournoi (Le Hub) */}
+          <button 
+            onClick={() => navigate('/informations')}
+            className="flex items-center justify-between p-4 bg-white rounded-2xl shadow-sm border border-gray-100 hover:border-green-200 transition-all group text-left"
+          >
+            <div className="flex flex-col">
+              <div className="p-2 bg-green-50 rounded-lg mb-2 text-green-600 w-fit">
+                <Trophy className="w-5 h-5" />
+              </div>
+              <span className="font-bold text-[11px] uppercase text-gray-800 leading-none">Espace<br/>Tournoi</span>
+            </div>
+            <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-green-500 transition-colors" />
+          </button>
+
+          {/* Bouton Acheter Ticket  */}
+          <button 
+            onClick={() => navigate('/tickets')}
+            className="flex items-center justify-between p-4 bg-white rounded-2xl shadow-sm border border-gray-100 hover:bg-gray-50 transition-all group text-left"
+          >
+            <div className="flex flex-col">
+              <div className="p-2 bg-amber-50 rounded-lg mb-2 text-amber-600 w-fit">
+                <Ticket className="w-5 h-5" />
+              </div>
+              <span className="font-bold text-[11px] uppercase text-gray-800 leading-none">Acheter<br/>Ticket</span>
+            </div>
+            <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-amber-500 transition-colors" />
+          </button>
+        </div>
+
+        {error && (
+          <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-center mb-4">
+            <p className="text-red-600 mb-2 text-sm">{error}</p>
+            <Button variant="outline" size="sm" onClick={handleRetry}>Réessayer</Button>
+          </div>
+        )}
+
+        {loading && (
+          <div className="flex items-center justify-center py-12">
+            <Loader2 className="h-8 w-8 animate-spin text-green-600" />
+          </div>
+        )}
+
+        {!loading && !error && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between px-2">
+              <div className="flex items-center gap-2">
+                <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
+                <h2 className="font-bold text-gray-800 uppercase text-sm tracking-wide">En Direct</h2>
+              </div>
+            </div>
+
+            {liveMatches.length > 0 ? (
+              liveMatches.map(match => <MatchCard key={match.id} {...match} matchId={match.id} />)
+            ) : (
+              <div className="text-center py-10 bg-white rounded-xl border border-gray-100 shadow-sm">
+                <MonitorPlay className="w-10 h-10 mx-auto mb-2 text-gray-300" />
+                <p className="text-sm text-gray-500">Aucun match en direct pour le moment</p>
+              </div>
+            )}
+
+            <div className="pt-4">
+              <div className="flex items-center gap-2 px-2 mb-3">
+                <Calendar className="w-4 h-4 text-gray-600" />
+                <h2 className="font-bold text-gray-800 uppercase text-sm tracking-wide">À Venir</h2>
+              </div>
+              <div className="space-y-3">
+                {upcomingMatches.length > 0 ? (
+                  upcomingMatches.map(match => <MatchCard key={match.id} {...match} matchId={match.id} />)
+                ) : (
+                  <div className="text-center py-6 text-gray-400 text-sm">Plus aucun match aujourd'hui</div>
+                )}
               </div>
             </div>
           </div>
-
-          {/* Login CTA for non-authenticated users */}
-          {!user && (
-            <div className="px-4 mt-4">
-              <div className="text-center mb-4">
-                <Button onClick={() => navigate('/auth')} className="w-full">
-                  Se connecter pour parier
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {/* Reconnection button - seulement après plusieurs échecs */}
-          {!realtimeConnected && reconnectAttempts >= 10 && (
-            <div className="px-4 mt-4">
-              <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-4 text-center">
-                <p className="text-yellow-600 mb-3">Problème de connexion détecté</p>
-                <Button 
-                  variant="outline" 
-                  size="sm"
-                  onClick={reconnectToRealtime}
-                >
-                  Reconnecter
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {/* Error State */}
-          {error && (
-            <div className="px-4 mt-4">
-              <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-4 text-center">
-                <p className="text-destructive mb-3">{error}</p>
-                <Button variant="outline" onClick={handleRetry}>
-                  Réessayer
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {/* Loading State */}
-          {loading && (
-            <div className="flex items-center justify-center py-12">
-              <Loader2 className="h-8 w-8 animate-spin" />
-              <span className="ml-2">Chargement des matchs...</span>
-            </div>
-          )}
-
-          {/* Match Filters */}
-          {!loading && !error && (
-            <div className="mt-6">
-              <MatchFilters 
-                activeFilter={activeFilter}
-                onFilterChange={setActiveFilter}
-                liveCount={liveCount}
-                upcomingCount={upcomingCount}
-                finishedCount={finishedCount}
-                totalCount={matches.length}
-              />
-            </div>
-          )}
-
-          {/* Matches List */}
-          {!loading && !error && (
-            <div className="px-4 py-4 space-y-4">
-              {filteredMatches.length > 0 ? (
-                filteredMatches.map((match) => (
-                  <MatchCard key={match.id} {...match} matchId={match.id} />
-                ))
-              ) : (
-                <div className="text-center py-8">
-                  <p className="text-muted-foreground">
-                    {activeFilter === "all" 
-                      ? "Aucun match disponible"
-                      : `Aucun match ${activeFilter === "live" ? "en direct" : activeFilter === "upcoming" ? "à venir" : "terminé"}`
-                    }
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Betting History */}
-          {user && !loading && (
-            <div className="px-4 pb-4">
-              <BettingHistory />
-            </div>
-          )}
-
-          {/* Quick Stats */}
-          {!loading && !error && matches.length > 0 && (
-            <div className="px-4 pb-6">
-              <div className="bg-card border border-border rounded-lg p-4">
-                <h3 className="font-semibold text-sm mb-3">Statistiques du jour</h3>
-                <div className="grid grid-cols-3 gap-4 text-center">
-                  <div>
-                    <div className="text-2xl font-bold text-primary">{matches.length}</div>
-                    <div className="text-xs text-muted-foreground">Total matchs</div>
-                  </div>
-                  <div>
-                    <div className="text-2xl font-bold text-warning">{liveCount}</div>
-                    <div className="text-xs text-muted-foreground">En direct</div>
-                  </div>
-                  <div>
-                    <div className="text-2xl font-bold text-accent">{upcomingCount}</div>
-                    <div className="text-xs text-muted-foreground">À venir</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-        <FloatingComboBet />
-        <Toaster />
+        )}
       </div>
-    </WalletProvider>
+      
+      <Toaster />
+    </div>
   );
 };
 
