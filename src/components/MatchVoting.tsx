@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -9,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Trophy, Vote, Users } from 'lucide-react';
 
+// Types
 interface Player {
   id: string;
   first_name: string;
@@ -21,6 +21,13 @@ interface Player {
 interface Team {
   id: string;
   name: string;
+  logo?: string;
+}
+
+interface Vote {
+  user_id: string;
+  match_id: string;
+  player_id: string;
 }
 
 interface VoteResult {
@@ -36,6 +43,32 @@ interface MatchVotingProps {
   matchStatus: string;
 }
 
+// Données constantes pour les équipes
+const MOCK_TEAMS: Team[] = [
+  { id: 't1', name: 'Paris Saint-Germain' },
+  { id: 't2', name: 'Olympique de Marseille' }
+];
+
+// Données constantes pour les joueurs
+const MOCK_PLAYERS: Player[] = [
+  // PSG
+  { id: 'p1', first_name: 'Kylian', last_name: 'Mbappé', position: 'Attaquant', jersey_number: 7, team_id: 't1' },
+  { id: 'p2', first_name: 'Kang-in', last_name: 'Lee', position: 'Milieu', jersey_number: 19, team_id: 't1' },
+  { id: 'p3', first_name: 'Marquinhos', last_name: '', position: 'Défenseur', jersey_number: 5, team_id: 't1' },
+  { id: 'p4', first_name: 'Gianluigi', last_name: 'Donnarumma', position: 'Gardien', jersey_number: 99, team_id: 't1' },
+  { id: 'p5', first_name: 'Ousmane', last_name: 'Dembélé', position: 'Attaquant', jersey_number: 10, team_id: 't1' },
+  
+  // OM
+  { id: 'p6', first_name: 'Pierre-Emerick', last_name: 'Aubameyang', position: 'Attaquant', jersey_number: 10, team_id: 't2' },
+  { id: 'p7', first_name: 'Jordan', last_name: 'Veretout', position: 'Milieu', jersey_number: 27, team_id: 't2' },
+  { id: 'p8', first_name: 'Leonardo', last_name: 'Balerdi', position: 'Défenseur', jersey_number: 5, team_id: 't2' },
+  { id: 'p9', first_name: 'Pau', last_name: 'Lopez', position: 'Gardien', jersey_number: 16, team_id: 't2' },
+  { id: 'p10', first_name: 'Amine', last_name: 'Harit', position: 'Milieu', jersey_number: 11, team_id: 't2' }
+];
+
+// Stockage local des votes (simule une base de données)
+const VOTE_STORAGE_KEY = 'match_votes';
+
 const MatchVoting: React.FC<MatchVotingProps> = ({
   matchId,
   homeTeamId,
@@ -44,13 +77,33 @@ const MatchVoting: React.FC<MatchVotingProps> = ({
 }) => {
   const { user } = useAuth();
   const { toast } = useToast();
-  const [players, setPlayers] = useState<Player[]>([]);
-  const [teams, setTeams] = useState<Team[]>([]);
+  const [players] = useState<Player[]>(MOCK_PLAYERS);
+  const [teams] = useState<Team[]>(MOCK_TEAMS);
   const [selectedPlayer, setSelectedPlayer] = useState<string>('');
   const [userVote, setUserVote] = useState<string | null>(null);
   const [voteResults, setVoteResults] = useState<VoteResult[]>([]);
   const [loading, setLoading] = useState(true);
   const [showResults, setShowResults] = useState(false);
+
+  // Fonction pour récupérer les votes depuis le localStorage
+  const getStoredVotes = (): Vote[] => {
+    try {
+      const stored = localStorage.getItem(VOTE_STORAGE_KEY);
+      return stored ? JSON.parse(stored) : [];
+    } catch (error) {
+      console.error('Error reading votes from localStorage:', error);
+      return [];
+    }
+  };
+
+  // Fonction pour sauvegarder les votes dans le localStorage
+  const saveVotes = (votes: Vote[]) => {
+    try {
+      localStorage.setItem(VOTE_STORAGE_KEY, JSON.stringify(votes));
+    } catch (error) {
+      console.error('Error saving votes to localStorage:', error);
+    }
+  };
 
   useEffect(() => {
     if (matchStatus === 'finished') {
@@ -58,67 +111,43 @@ const MatchVoting: React.FC<MatchVotingProps> = ({
     }
   }, [matchId, matchStatus, user]);
 
-  const loadData = async () => {
+  const loadData = () => {
     try {
-      // Load teams
-      const { data: teamsData } = await supabase
-        .from('teams')
-        .select('id, name')
-        .in('id', [homeTeamId, awayTeamId]);
+      // Récupérer tous les votes
+      const allVotes = getStoredVotes();
       
-      if (teamsData) setTeams(teamsData);
+      // Filtrer les votes pour ce match
+      const matchVotes = allVotes.filter(v => v.match_id === matchId);
 
-      // Load players from both teams
-      const { data: playersData } = await supabase
-        .from('players')
-        .select('id, first_name, last_name, position, jersey_number, team_id')
-        .in('team_id', [homeTeamId, awayTeamId])
-        .order('first_name');
-
-      if (playersData) setPlayers(playersData);
-
-      // Check if user has already voted
+      // Vérifier si l'utilisateur a déjà voté
       if (user) {
-        const { data: existingVote } = await supabase
-          .from('match_votes')
-          .select('player_id')
-          .eq('user_id', user.id)
-          .eq('match_id', matchId)
-          .single();
-
+        const existingVote = matchVotes.find(v => v.user_id === user.id);
         if (existingVote) {
           setUserVote(existingVote.player_id);
           setShowResults(true);
         }
       }
 
-      // Load vote results
-      const { data: votesData } = await supabase
-        .from('match_votes')
-        .select(`
-          player_id,
-          players(id, first_name, last_name, position, jersey_number, team_id)
-        `)
-        .eq('match_id', matchId);
+      // Compter les votes par joueur
+      const voteCount: { [key: string]: number } = {};
+      matchVotes.forEach(vote => {
+        voteCount[vote.player_id] = (voteCount[vote.player_id] || 0) + 1;
+      });
 
-      if (votesData) {
-        // Count votes per player
-        const voteCount: { [key: string]: number } = {};
-        votesData.forEach(vote => {
-          voteCount[vote.player_id] = (voteCount[vote.player_id] || 0) + 1;
-        });
-
-        // Create results array
-        const results = Object.entries(voteCount)
-          .map(([playerId, count]) => ({
+      // Créer les résultats
+      const results = Object.entries(voteCount)
+        .map(([playerId, count]) => {
+          const player = players.find(p => p.id === playerId);
+          return {
             player_id: playerId,
             vote_count: count,
-            players: votesData.find(v => v.player_id === playerId)?.players as Player
-          }))
-          .sort((a, b) => b.vote_count - a.vote_count);
+            players: player as Player
+          };
+        })
+        .filter(result => result.players) // Ignorer les votes pour des joueurs qui n'existent plus
+        .sort((a, b) => b.vote_count - a.vote_count);
 
-        setVoteResults(results);
-      }
+      setVoteResults(results);
     } catch (error) {
       console.error('Error loading voting data:', error);
       toast({
@@ -135,35 +164,42 @@ const MatchVoting: React.FC<MatchVotingProps> = ({
     if (!user || !selectedPlayer) return;
 
     try {
-      const { error } = await supabase
-        .from('match_votes')
-        .insert({
-          user_id: user.id,
-          match_id: matchId,
-          player_id: selectedPlayer
-        });
+      // Récupérer les votes existants
+      const allVotes = getStoredVotes();
 
-      if (error) {
-        if (error.code === '23505') { // Unique constraint violation
-          toast({
-            title: "Vote déjà enregistré",
-            description: "Vous avez déjà voté pour ce match",
-            variant: "destructive"
-          });
-        } else {
-          throw error;
-        }
+      // Vérifier si l'utilisateur a déjà voté pour ce match
+      const hasVoted = allVotes.some(
+        v => v.user_id === user.id && v.match_id === matchId
+      );
+
+      if (hasVoted) {
+        toast({
+          title: "Vote déjà enregistré",
+          description: "Vous avez déjà voté pour ce match",
+          variant: "destructive"
+        });
         return;
       }
 
+      // Ajouter le nouveau vote
+      const newVote: Vote = {
+        user_id: user.id,
+        match_id: matchId,
+        player_id: selectedPlayer
+      };
+
+      const updatedVotes = [...allVotes, newVote];
+      saveVotes(updatedVotes);
+
       setUserVote(selectedPlayer);
       setShowResults(true);
+      
       toast({
         title: "Vote enregistré",
         description: "Votre vote a été enregistré avec succès",
       });
 
-      // Reload results
+      // Recharger les résultats
       loadData();
     } catch (error) {
       console.error('Error voting:', error);
@@ -183,17 +219,40 @@ const MatchVoting: React.FC<MatchVotingProps> = ({
     return players.filter(p => p.team_id === teamId);
   };
 
+  // Ne pas afficher si le match n'est pas terminé
   if (matchStatus !== 'finished') {
     return null;
   }
 
   if (loading) {
-    return <div className="flex justify-center p-4">Chargement...</div>;
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Trophy className="h-5 w-5" />
+            Vote du public
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex justify-center p-4">
+            <div className="animate-pulse text-muted-foreground">
+              Chargement...
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    );
   }
 
   if (!user) {
     return (
       <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Trophy className="h-5 w-5" />
+            Vote du public
+          </CardTitle>
+        </CardHeader>
         <CardContent className="text-center py-6">
           <Trophy className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
           <p className="text-muted-foreground">
@@ -222,7 +281,7 @@ const MatchVoting: React.FC<MatchVotingProps> = ({
                   <strong>
                     {(() => {
                       const player = players.find(p => p.id === userVote);
-                      return player ? `${player.first_name} ${player.last_name}` : 'Joueur inconnu';
+                      return player ? `${player.first_name} ${player.last_name}`.trim() : 'Joueur inconnu';
                     })()}
                   </strong>
                 </p>
@@ -235,7 +294,7 @@ const MatchVoting: React.FC<MatchVotingProps> = ({
                 {voteResults.slice(0, 3).map((result, index) => (
                   <div
                     key={result.player_id}
-                    className="flex items-center justify-between p-3 border rounded-lg"
+                    className="flex items-center justify-between p-3 border rounded-lg hover:bg-gray-50 transition-colors"
                   >
                     <div className="flex items-center gap-3">
                       <Badge variant={index === 0 ? 'default' : 'outline'}>
@@ -261,13 +320,16 @@ const MatchVoting: React.FC<MatchVotingProps> = ({
                     <div className="flex items-center gap-1">
                       <Users className="h-4 w-4 text-muted-foreground" />
                       <span className="font-medium">{result.vote_count}</span>
+                      <span className="text-xs text-muted-foreground">
+                        vote{result.vote_count > 1 ? 's' : ''}
+                      </span>
                     </div>
                   </div>
                 ))}
               </div>
             ) : (
               <p className="text-center text-muted-foreground">
-                Aucun vote pour ce match
+                Aucun vote pour ce match pour le moment. Soyez le premier à voter !
               </p>
             )}
           </div>
@@ -284,7 +346,7 @@ const MatchVoting: React.FC<MatchVotingProps> = ({
 
                 return (
                   <div key={teamId} className="space-y-3">
-                    <h4 className="font-medium text-sm">
+                    <h4 className="font-medium text-sm text-primary">
                       {getTeamName(teamId)}
                     </h4>
                     <div className="grid grid-cols-1 gap-2 ml-4">
@@ -293,7 +355,7 @@ const MatchVoting: React.FC<MatchVotingProps> = ({
                           <RadioGroupItem value={player.id} id={player.id} />
                           <Label 
                             htmlFor={player.id} 
-                            className="flex-1 cursor-pointer"
+                            className="flex-1 cursor-pointer hover:text-primary transition-colors"
                           >
                             <div className="flex items-center justify-between">
                               <span>

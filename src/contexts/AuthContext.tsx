@@ -1,6 +1,24 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { User, Session } from '@supabase/supabase-js';
-import { supabase } from '@/integrations/supabase/client';
+
+// Types
+interface User {
+  id: string;
+  email?: string;
+  phone?: string;
+  user_metadata?: {
+    first_name?: string;
+    last_name?: string;
+    age?: number;
+    address?: string;
+    phone_number?: string;
+    username?: string;
+  };
+}
+
+interface Session {
+  user: User;
+  expires_at?: number;
+}
 
 interface Profile {
   id: string;
@@ -36,6 +54,78 @@ interface AuthContextType {
   signUpWithEmail: (email: string, password: string, userData: any) => Promise<{ error: any }>;
 }
 
+// Base de données mockée des utilisateurs
+interface MockUser {
+  id: string;
+  email?: string;
+  phone: string;
+  password: string;
+  is_admin: boolean;
+  first_name: string;
+  last_name: string;
+  age: number;
+  address: string;
+  created_at: string;
+  updated_at: string;
+}
+
+const mockUsers: MockUser[] = [
+  {
+    id: 'admin-1',
+    email: 'admin@zemoz.app',
+    phone: '+22890123456',
+    password: 'admin123',
+    is_admin: true,
+    first_name: 'Admin',
+    last_name: 'Zemoz',
+    age: 30,
+    address: 'Lomé, Togo',
+    created_at: new Date(Date.now() - 90 * 86400000).toISOString(),
+    updated_at: new Date().toISOString()
+  },
+  {
+    id: 'user-1',
+    email: 'koffi.attiogbe@email.com',
+    phone: '+22891234567',
+    password: 'password123',
+    is_admin: false,
+    first_name: 'Koffi',
+    last_name: 'Attiogbé',
+    age: 25,
+    address: 'Lomé, Togo',
+    created_at: new Date(Date.now() - 60 * 86400000).toISOString(),
+    updated_at: new Date().toISOString()
+  },
+  {
+    id: 'user-2',
+    phone: '+22892345678',
+    password: 'password123',
+    is_admin: false,
+    first_name: 'Komlan',
+    last_name: 'Agbéko',
+    age: 28,
+    address: 'Kara, Togo',
+    created_at: new Date(Date.now() - 30 * 86400000).toISOString(),
+    updated_at: new Date().toISOString()
+  }
+];
+
+// Fonction pour trouver un utilisateur par téléphone ou email
+const findUserByPhone = (phone: string): MockUser | undefined => {
+  const cleanPhone = phone.replace(/\s/g, '').replace(/^\+?228/, '');
+  const fullPhone = phone.startsWith('+228') ? phone : `+228${cleanPhone}`;
+  
+  return mockUsers.find(u => u.phone === fullPhone || u.phone === cleanPhone);
+};
+
+const findUserByEmail = (email: string): MockUser | undefined => {
+  return mockUsers.find(u => u.email === email);
+};
+
+const findUserById = (id: string): MockUser | undefined => {
+  return mockUsers.find(u => u.id === id);
+};
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const useAuth = () => {
@@ -57,207 +147,303 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchProfile = async (userId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('user_id', userId)
-        .maybeSingle();
-      
-      if (data && !error) {
-        setProfile(data);
-      } else if (error) {
-        console.error('Error fetching profile:', error);
-      }
-    } catch (error) {
-      console.error('Error in fetchProfile:', error);
-    }
+  // Simuler le stockage local de la session
+  const saveSession = (userData: User, mockUser: MockUser) => {
+    const sessionData: Session = {
+      user: userData,
+      expires_at: Date.now() + 7 * 24 * 60 * 60 * 1000 // 7 jours
+    };
+    
+    localStorage.setItem('mock_session', JSON.stringify(sessionData));
+    localStorage.setItem('mock_user_id', mockUser.id);
+    
+    setSession(sessionData);
+    setUser(userData);
+    
+    // Créer les profils
+    const newProfile: Profile = {
+      id: `profile-${mockUser.id}`,
+      user_id: mockUser.id,
+      first_name: mockUser.first_name,
+      last_name: mockUser.last_name,
+      age: mockUser.age,
+      address: mockUser.address,
+      phone_number: mockUser.phone,
+      created_at: mockUser.created_at,
+      updated_at: mockUser.updated_at
+    };
+    
+    const newUserProfile: UserProfile = {
+      id: `userprofile-${mockUser.id}`,
+      user_id: mockUser.id,
+      phone: mockUser.phone,
+      is_admin: mockUser.is_admin,
+      created_at: mockUser.created_at,
+      updated_at: mockUser.updated_at
+    };
+    
+    setProfile(newProfile);
+    setUserProfile(newUserProfile);
   };
 
-  const fetchUserProfile = async (userId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from('user_profiles')
-        .select('*')
-        .eq('user_id', userId)
-        .maybeSingle();
-      
-      if (data && !error) {
-        setUserProfile(data);
-      } else if (error) {
-        console.error('Error fetching user profile:', error);
-      }
-    } catch (error) {
-      console.error('Error in fetchUserProfile:', error);
-    }
+  const clearSession = () => {
+    localStorage.removeItem('mock_session');
+    localStorage.removeItem('mock_user_id');
+    setSession(null);
+    setUser(null);
+    setProfile(null);
+    setUserProfile(null);
   };
 
+  // Charger la session au démarrage
   useEffect(() => {
     let mounted = true;
     
-    // Set up auth state listener - MUST be synchronous to prevent token refresh loops
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        if (!mounted) return;
+    const loadSession = async () => {
+      try {
+        // Simuler un délai de chargement
+        await new Promise(resolve => setTimeout(resolve, 500));
         
-        console.log('🔐 Auth event:', event, session ? 'Session exists' : 'No session');
+        const savedSession = localStorage.getItem('mock_session');
+        const savedUserId = localStorage.getItem('mock_user_id');
         
-        setSession(session);
-        setUser(session?.user ?? null);
-        
-        if (event === 'SIGNED_OUT' || !session?.user) {
-          setProfile(null);
-          setUserProfile(null);
-        } else if (event === 'SIGNED_IN') {
-          // Only fetch profiles on initial sign in to prevent loops
-          if (session?.user) {
-            setTimeout(() => {
-              if (mounted) {
-                fetchProfile(session.user.id);
-                fetchUserProfile(session.user.id);
-              }
-            }, 100);
+        if (savedSession && savedUserId && mounted) {
+          const sessionData = JSON.parse(savedSession) as Session;
+          
+          // Vérifier si la session n'a pas expiré
+          if (sessionData.expires_at && sessionData.expires_at > Date.now()) {
+            const mockUser = findUserById(savedUserId);
+            
+            if (mockUser) {
+              console.log('🔐 Session chargée pour:', mockUser.email || mockUser.phone);
+              setSession(sessionData);
+              setUser(sessionData.user);
+              
+              setProfile({
+                id: `profile-${mockUser.id}`,
+                user_id: mockUser.id,
+                first_name: mockUser.first_name,
+                last_name: mockUser.last_name,
+                age: mockUser.age,
+                address: mockUser.address,
+                phone_number: mockUser.phone,
+                created_at: mockUser.created_at,
+                updated_at: mockUser.updated_at
+              });
+              
+              setUserProfile({
+                id: `userprofile-${mockUser.id}`,
+                user_id: mockUser.id,
+                phone: mockUser.phone,
+                is_admin: mockUser.is_admin,
+                created_at: mockUser.created_at,
+                updated_at: mockUser.updated_at
+              });
+            } else {
+              clearSession();
+            }
+          } else {
+            clearSession();
           }
         }
-        
-        setLoading(false);
+      } catch (error) {
+        console.error('Error loading session:', error);
+        clearSession();
+      } finally {
+        if (mounted) {
+          setLoading(false);
+        }
       }
-    );
-
-    // Check for existing session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!mounted) return;
-      
-      console.log('🔐 Initial session check:', session ? 'Session exists' : 'No session');
-      setSession(session);
-      setUser(session?.user ?? null);
-      
-      if (session?.user) {
-        Promise.all([
-          fetchProfile(session.user.id),
-          fetchUserProfile(session.user.id)
-        ]).catch(error => {
-          console.error('Error fetching initial profiles:', error);
-        });
-      }
-      setLoading(false);
-    });
-
+    };
+    
+    loadSession();
+    
     return () => {
       mounted = false;
-      subscription.unsubscribe();
     };
   }, []);
 
-  // Remove redundant profile fetching effect to prevent excessive calls
-
   const signOut = async () => {
-    await supabase.auth.signOut();
+    console.log('🔐 Déconnexion');
+    clearSession();
   };
 
   const signInWithGoogle = async () => {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: `${window.location.origin}/`
+    console.log('🔐 Tentative de connexion Google');
+    
+    // Simulation de connexion Google
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    
+    // 20% de chance d'erreur
+    if (Math.random() < 0.2) {
+      return { error: { message: 'Erreur de connexion Google simulée' } };
+    }
+    
+    // Simuler un utilisateur Google
+    const mockGoogleUser: MockUser = {
+      id: `google-${Date.now()}`,
+      email: 'utilisateur.google@gmail.com',
+      phone: '',
+      password: '',
+      is_admin: false,
+      first_name: 'Utilisateur',
+      last_name: 'Google',
+      age: 30,
+      address: 'Lomé, Togo',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString()
+    };
+    
+    const userData: User = {
+      id: mockGoogleUser.id,
+      email: mockGoogleUser.email,
+      user_metadata: {
+        first_name: mockGoogleUser.first_name,
+        last_name: mockGoogleUser.last_name,
+        age: mockGoogleUser.age,
+        address: mockGoogleUser.address
       }
-    });
-    return { error };
+    };
+    
+    saveSession(userData, mockGoogleUser);
+    
+    return { error: null };
   };
 
   const signInWithEmail = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-    return { error };
+    console.log('🔐 Tentative de connexion avec email:', email);
+    
+    // Simuler un délai réseau
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    
+    const mockUser = findUserByEmail(email);
+    
+    if (!mockUser || mockUser.password !== password) {
+      console.log('❌ Échec de connexion: email ou mot de passe incorrect');
+      return { error: { message: 'Email ou mot de passe incorrect' } };
+    }
+    
+    console.log('✅ Connexion réussie pour:', email);
+    
+    const userData: User = {
+      id: mockUser.id,
+      email: mockUser.email,
+      user_metadata: {
+        first_name: mockUser.first_name,
+        last_name: mockUser.last_name,
+        age: mockUser.age,
+        address: mockUser.address,
+        phone_number: mockUser.phone
+      }
+    };
+    
+    saveSession(userData, mockUser);
+    
+    return { error: null };
   };
 
   const signInWithPhone = async (phone: string, password: string) => {
-    // Clean the phone number - remove spaces and any +228 prefix
+    console.log('🔐 Tentative de connexion avec téléphone:', phone);
+    
+    // Simuler un délai réseau
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    
     const cleanPhone = phone.replace(/\s/g, '').replace(/^\+?228/, '');
+    console.log('Téléphone nettoyé:', cleanPhone);
     
-    console.log('Login attempt with clean phone:', cleanPhone);
-    console.log('Original phone input:', phone);
+    const mockUser = findUserByPhone(phone);
     
-    try {
-      // First, look for existing users with this phone using our RPC function
-      const { data: authUsers, error: usersError } = await supabase.rpc('find_user_for_login', {
-        p_phone_number: phone
-      });
-      
-      if (usersError) {
-        console.error('Error fetching users:', usersError);
-        return { error: usersError };
-      }
-      
-      console.log('RPC function returned:', authUsers);
-      
-      // Find user with matching phone number
-      const userRecord = authUsers?.[0];
-      
-      if (userRecord && userRecord.email) {
-        console.log('Found user, attempting login with email:', userRecord.email);
-        const { error } = await supabase.auth.signInWithPassword({
-          email: userRecord.email,
-          password,
-        });
-        
-        if (error) {
-          console.error('Login failed with error:', error);
-          return { error: { message: 'Numéro de téléphone ou mot de passe incorrect' } };
-        }
-        
-        console.log('Login successful');
-        return { error: null };
-      } else {
-        // Try with direct email format as fallback
-        const directEmail = `${cleanPhone}@zemoz.app`;
-        console.log('No user found via RPC, trying direct email:', directEmail);
-        
-        const { error } = await supabase.auth.signInWithPassword({
-          email: directEmail,
-          password,
-        });
-        
-        if (error) {
-          console.log('Direct email login also failed');
-          return { error: { message: 'Numéro de téléphone ou mot de passe incorrect' } };
-        }
-        
-        return { error: null };
-      }
-      
-    } catch (error) {
-      console.error('Error in signInWithPhone:', error);
-      return { error: { message: 'Une erreur inattendue s\'est produite' } };
+    if (!mockUser || mockUser.password !== password) {
+      console.log('❌ Échec de connexion: téléphone ou mot de passe incorrect');
+      return { error: { message: 'Numéro de téléphone ou mot de passe incorrect' } };
     }
+    
+    console.log('✅ Connexion réussie pour:', mockUser.email || mockUser.phone);
+    
+    const userData: User = {
+      id: mockUser.id,
+      phone: mockUser.phone,
+      email: mockUser.email,
+      user_metadata: {
+        first_name: mockUser.first_name,
+        last_name: mockUser.last_name,
+        age: mockUser.age,
+        address: mockUser.address,
+        phone_number: mockUser.phone
+      }
+    };
+    
+    saveSession(userData, mockUser);
+    
+    return { error: null };
   };
 
   const signUpWithEmail = async (email: string, password: string, userData: any) => {
-    try {
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          emailRedirectTo: `${window.location.origin}/`,
-          data: {
-            first_name: userData.firstName,
-            last_name: userData.lastName,
-            age: userData.age,
-            address: userData.address,
-            phone_number: userData.phoneNumber,
-            username: userData.username
-          }
-        }
-      });
-
-      return { error };
-    } catch (error) {
-      console.error('Error in signUpWithEmail:', error);
-      return { error };
+    console.log('🔐 Tentative d\'inscription avec email:', email);
+    console.log('Données utilisateur:', userData);
+    
+    // Simuler un délai réseau
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    
+    // Vérifier si l'email existe déjà
+    const existingUser = findUserByEmail(email);
+    if (existingUser) {
+      console.log('❌ Échec d\'inscription: email déjà utilisé');
+      return { error: { message: 'Cet email est déjà utilisé' } };
     }
+    
+    // Vérifier si le téléphone existe déjà (si fourni)
+    if (userData.phoneNumber) {
+      const existingPhoneUser = findUserByPhone(userData.phoneNumber);
+      if (existingPhoneUser) {
+        console.log('❌ Échec d\'inscription: téléphone déjà utilisé');
+        return { error: { message: 'Ce numéro de téléphone est déjà utilisé' } };
+      }
+    }
+    
+    // 20% de chance d'erreur aléatoire
+    if (Math.random() < 0.2) {
+      console.log('❌ Échec d\'inscription: erreur aléatoire');
+      return { error: { message: 'Erreur lors de la création du compte' } };
+    }
+    
+    // Créer le nouvel utilisateur
+    const newUser: MockUser = {
+      id: `user-${Date.now()}`,
+      email: email,
+      phone: userData.phoneNumber || '',
+      password: password,
+      is_admin: false,
+      first_name: userData.firstName || userData.first_name || '',
+      last_name: userData.lastName || userData.last_name || '',
+      age: userData.age || 25,
+      address: userData.address || 'Lomé, Togo',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString()
+    };
+    
+    // Ajouter à la base de données mockée
+    mockUsers.push(newUser);
+    
+    console.log('✅ Inscription réussie pour:', email);
+    
+    // Connecter automatiquement l'utilisateur
+    const userForSession: User = {
+      id: newUser.id,
+      email: newUser.email,
+      phone: newUser.phone,
+      user_metadata: {
+        first_name: newUser.first_name,
+        last_name: newUser.last_name,
+        age: newUser.age,
+        address: newUser.address,
+        phone_number: newUser.phone
+      }
+    };
+    
+    saveSession(userForSession, newUser);
+    
+    return { error: null };
   };
 
   const value = {

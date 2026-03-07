@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,7 +8,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Plus, Edit, Trash2, Users } from 'lucide-react';
+// import { addAdminLog } from './AdminLogs';
 
+// Types
 interface Player {
   id: string;
   first_name: string;
@@ -18,6 +19,9 @@ interface Player {
   jersey_number?: number;
   team_id: string;
   created_at: string;
+  teams?: {
+    name: string;
+  };
 }
 
 interface Team {
@@ -28,6 +32,84 @@ interface Team {
 interface AdminPlayersProps {
   teamId?: string;
 }
+
+// Clés pour le stockage local
+const PLAYERS_STORAGE_KEY = 'admin_players';
+const TEAMS_STORAGE_KEY = 'admin_teams';
+
+// Données par défaut pour les équipes
+const DEFAULT_TEAMS: Team[] = [
+  { id: 'team1', name: 'Paris Saint-Germain' },
+  { id: 'team2', name: 'Olympique de Marseille' },
+  { id: 'team3', name: 'Olympique Lyonnais' },
+  { id: 'team4', name: 'AS Monaco' },
+  { id: 'team5', name: 'LOSC Lille' },
+  { id: 'team6', name: 'FC Nantes' }
+];
+
+// Données par défaut pour les joueurs
+const DEFAULT_PLAYERS: Player[] = [
+  {
+    id: 'player1',
+    first_name: 'Kylian',
+    last_name: 'Mbappé',
+    position: 'attaquant',
+    jersey_number: 7,
+    team_id: 'team1',
+    created_at: new Date().toISOString(),
+    teams: { name: 'Paris Saint-Germain' }
+  },
+  {
+    id: 'player2',
+    first_name: 'Kang-in',
+    last_name: 'Lee',
+    position: 'milieu',
+    jersey_number: 19,
+    team_id: 'team1',
+    created_at: new Date().toISOString(),
+    teams: { name: 'Paris Saint-Germain' }
+  },
+  {
+    id: 'player3',
+    first_name: 'Marquinhos',
+    last_name: '',
+    position: 'defenseur',
+    jersey_number: 5,
+    team_id: 'team1',
+    created_at: new Date().toISOString(),
+    teams: { name: 'Paris Saint-Germain' }
+  },
+  {
+    id: 'player4',
+    first_name: 'Pierre-Emerick',
+    last_name: 'Aubameyang',
+    position: 'attaquant',
+    jersey_number: 10,
+    team_id: 'team2',
+    created_at: new Date().toISOString(),
+    teams: { name: 'Olympique de Marseille' }
+  },
+  {
+    id: 'player5',
+    first_name: 'Jordan',
+    last_name: 'Veretout',
+    position: 'milieu',
+    jersey_number: 27,
+    team_id: 'team2',
+    created_at: new Date().toISOString(),
+    teams: { name: 'Olympique de Marseille' }
+  },
+  {
+    id: 'player6',
+    first_name: 'Alexandre',
+    last_name: 'Lacazette',
+    position: 'attaquant',
+    jersey_number: 10,
+    team_id: 'team3',
+    created_at: new Date().toISOString(),
+    teams: { name: 'Olympique Lyonnais' }
+  }
+];
 
 const AdminPlayers: React.FC<AdminPlayersProps> = ({ teamId }) => {
   const [players, setPlayers] = useState<Player[]>([]);
@@ -48,38 +130,79 @@ const AdminPlayers: React.FC<AdminPlayersProps> = ({ teamId }) => {
     loadData();
   }, [teamId]);
 
-  const loadData = async () => {
+  // Fonction pour récupérer les équipes depuis le localStorage
+  const getStoredTeams = (): Team[] => {
     try {
-      // Load teams
-      const { data: teamsData } = await supabase
-        .from('teams')
-        .select('id, name')
-        .order('name');
-      
-      if (teamsData) setTeams(teamsData);
-
-      // Load players
-      let query = supabase
-        .from('players')
-        .select(`
-          id,
-          first_name,
-          last_name,
-          position,
-          jersey_number,
-          team_id,
-          created_at,
-          teams!inner(name)
-        `)
-        .order('first_name');
-
-      if (teamId) {
-        query = query.eq('team_id', teamId);
+      const stored = localStorage.getItem(TEAMS_STORAGE_KEY);
+      if (stored) {
+        return JSON.parse(stored);
       }
+      localStorage.setItem(TEAMS_STORAGE_KEY, JSON.stringify(DEFAULT_TEAMS));
+      return DEFAULT_TEAMS;
+    } catch (error) {
+      console.error('Error reading teams:', error);
+      return DEFAULT_TEAMS;
+    }
+  };
 
-      const { data: playersData } = await query;
+  // Fonction pour récupérer les joueurs depuis le localStorage
+  const getStoredPlayers = (teamsList: Team[]): Player[] => {
+    try {
+      const stored = localStorage.getItem(PLAYERS_STORAGE_KEY);
+      if (stored) {
+        const parsedPlayers = JSON.parse(stored);
+        // Ajouter les relations avec les équipes
+        return parsedPlayers.map((player: Player) => ({
+          ...player,
+          teams: { name: teamsList.find(t => t.id === player.team_id)?.name || 'Équipe inconnue' }
+        }));
+      }
       
-      if (playersData) setPlayers(playersData);
+      // Ajouter les relations aux joueurs par défaut
+      const playersWithRelations = DEFAULT_PLAYERS.map(player => ({
+        ...player,
+        teams: { name: teamsList.find(t => t.id === player.team_id)?.name || 'Équipe inconnue' }
+      }));
+      
+      localStorage.setItem(PLAYERS_STORAGE_KEY, JSON.stringify(playersWithRelations));
+      return playersWithRelations;
+    } catch (error) {
+      console.error('Error reading players:', error);
+      return DEFAULT_PLAYERS;
+    }
+  };
+
+  // Fonction pour sauvegarder les joueurs
+  const savePlayers = (updatedPlayers: Player[]) => {
+    try {
+      localStorage.setItem(PLAYERS_STORAGE_KEY, JSON.stringify(updatedPlayers));
+      setPlayers(updatedPlayers);
+    } catch (error) {
+      console.error('Error saving players:', error);
+      throw error;
+    }
+  };
+
+  const loadData = () => {
+    try {
+      setLoading(true);
+      
+      // Simuler un délai de chargement
+      setTimeout(() => {
+        const loadedTeams = getStoredTeams();
+        setTeams(loadedTeams);
+        
+        const loadedPlayers = getStoredPlayers(loadedTeams);
+        
+        // Filtrer par équipe si teamId est fourni
+        const filteredPlayers = teamId 
+          ? loadedPlayers.filter(p => p.team_id === teamId)
+          : loadedPlayers;
+        
+        setPlayers(filteredPlayers);
+        setLoading(false);
+      }, 500);
+      
     } catch (error) {
       console.error('Error loading data:', error);
       toast({
@@ -87,7 +210,6 @@ const AdminPlayers: React.FC<AdminPlayersProps> = ({ teamId }) => {
         description: "Impossible de charger les données",
         variant: "destructive"
       });
-    } finally {
       setLoading(false);
     }
   };
@@ -96,43 +218,82 @@ const AdminPlayers: React.FC<AdminPlayersProps> = ({ teamId }) => {
     e.preventDefault();
     
     try {
-      const playerData = {
+      if (!formData.team_id && !teamId) {
+        toast({
+          title: "Erreur",
+          description: "Veuillez sélectionner une équipe",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      const teamIdToUse = formData.team_id || teamId || '';
+
+      const playerData: Player = {
+        id: editingPlayer?.id || `player_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
         first_name: formData.first_name,
         last_name: formData.last_name,
-        position: formData.position || null,
-        jersey_number: formData.jersey_number ? parseInt(formData.jersey_number) : null,
-        team_id: formData.team_id
+        position: formData.position || undefined,
+        jersey_number: formData.jersey_number ? parseInt(formData.jersey_number) : undefined,
+        team_id: teamIdToUse,
+        created_at: editingPlayer?.created_at || new Date().toISOString(),
+        teams: { name: teams.find(t => t.id === teamIdToUse)?.name || 'Équipe inconnue' }
       };
 
-      if (editingPlayer) {
-        const { error } = await supabase
-          .from('players')
-          .update(playerData)
-          .eq('id', editingPlayer.id);
+      let updatedPlayers: Player[];
 
-        if (error) throw error;
+      if (editingPlayer) {
+        // Modification
+        updatedPlayers = players.map(p => 
+          p.id === editingPlayer.id ? playerData : p
+        );
         
         toast({
           title: "Joueur modifié",
           description: "Le joueur a été modifié avec succès",
         });
-      } else {
-        const { error } = await supabase
-          .from('players')
-          .insert(playerData);
 
-        if (error) throw error;
+        // Ajouter un log
+        // addAdminLog({
+        //   admin_user_id: 'admin_001',
+        //   action: 'Modification joueur',
+        //   details: { player_id: editingPlayer.id, updates: playerData }
+        // });
+      } else {
+        // Ajout
+        updatedPlayers = [playerData, ...players];
         
         toast({
           title: "Joueur ajouté",
           description: "Le joueur a été ajouté avec succès",
         });
+
+        // Ajouter un log
+        // addAdminLog({
+        //   admin_user_id: 'admin_001',
+        //   action: 'Ajout joueur',
+        //   details: playerData
+        // });
       }
+
+      // Sauvegarder dans le localStorage
+      const allPlayers = getStoredPlayers(teams);
+      const allPlayersUpdated = editingPlayer
+        ? allPlayers.map(p => p.id === editingPlayer.id ? playerData : p)
+        : [playerData, ...allPlayers];
+      
+      localStorage.setItem(PLAYERS_STORAGE_KEY, JSON.stringify(allPlayersUpdated));
+      
+      // Mettre à jour l'état local
+      setPlayers(teamId 
+        ? updatedPlayers.filter(p => p.team_id === teamId)
+        : updatedPlayers
+      );
 
       setDialogOpen(false);
       setEditingPlayer(null);
       setFormData({ first_name: '', last_name: '', position: '', jersey_number: '', team_id: teamId || '' });
-      loadData();
+      
     } catch (error) {
       console.error('Error saving player:', error);
       toast({
@@ -159,19 +320,27 @@ const AdminPlayers: React.FC<AdminPlayersProps> = ({ teamId }) => {
     if (!confirm('Êtes-vous sûr de vouloir supprimer ce joueur ?')) return;
 
     try {
-      const { error } = await supabase
-        .from('players')
-        .delete()
-        .eq('id', playerId);
+      // Mettre à jour le localStorage
+      const allPlayers = getStoredPlayers(teams);
+      const updatedAllPlayers = allPlayers.filter(p => p.id !== playerId);
+      localStorage.setItem(PLAYERS_STORAGE_KEY, JSON.stringify(updatedAllPlayers));
 
-      if (error) throw error;
+      // Mettre à jour l'état local
+      const updatedPlayers = players.filter(p => p.id !== playerId);
+      setPlayers(updatedPlayers);
 
       toast({
         title: "Joueur supprimé",
         description: "Le joueur a été supprimé avec succès",
       });
+
+      // Ajouter un log
+      // addAdminLog({
+      //   admin_user_id: 'admin_001',
+      //   action: 'Suppression joueur',
+      //   details: { player_id: playerId }
+      // });
       
-      loadData();
     } catch (error) {
       console.error('Error deleting player:', error);
       toast({
@@ -182,8 +351,32 @@ const AdminPlayers: React.FC<AdminPlayersProps> = ({ teamId }) => {
     }
   };
 
+  const getPositionLabel = (position: string) => {
+    const positions: { [key: string]: string } = {
+      'gardien': 'Gardien',
+      'defenseur': 'Défenseur',
+      'milieu': 'Milieu',
+      'attaquant': 'Attaquant'
+    };
+    return positions[position] || position;
+  };
+
   if (loading) {
-    return <div className="flex justify-center p-4">Chargement...</div>;
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Users className="h-5 w-5" />
+            Gestion des Joueurs
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex justify-center p-4">
+            <div className="animate-pulse text-muted-foreground">Chargement...</div>
+          </div>
+        </CardContent>
+      </Card>
+    );
   }
 
   return (
@@ -311,19 +504,21 @@ const AdminPlayers: React.FC<AdminPlayersProps> = ({ teamId }) => {
                 <TableHead>Numéro</TableHead>
                 <TableHead>Actions</TableHead>
               </TableRow>
-                </TableHeader>
-                 <TableBody>
-                   {players.map((player) => (
-                     <TableRow key={player.id}>
+            </TableHeader>
+            <TableBody>
+              {players.map((player) => (
+                <TableRow key={player.id}>
                   <TableCell className="font-medium">
                     {player.first_name} {player.last_name}
                   </TableCell>
                   {!teamId && (
                     <TableCell>
-                      {teams.find(t => t.id === player.team_id)?.name}
+                      {teams.find(t => t.id === player.team_id)?.name || 'N/A'}
                     </TableCell>
                   )}
-                  <TableCell>{player.position || '-'}</TableCell>
+                  <TableCell>
+                    {player.position ? getPositionLabel(player.position) : '-'}
+                  </TableCell>
                   <TableCell>{player.jersey_number || '-'}</TableCell>
                   <TableCell>
                     <div className="flex space-x-2">
@@ -348,6 +543,9 @@ const AdminPlayers: React.FC<AdminPlayersProps> = ({ teamId }) => {
             </TableBody>
           </Table>
         )}
+        <div className="mt-4 text-xs text-muted-foreground text-center">
+          <p>Total: {players.length} joueur(s) • Stockage local</p>
+        </div>
       </CardContent>
     </Card>
   );

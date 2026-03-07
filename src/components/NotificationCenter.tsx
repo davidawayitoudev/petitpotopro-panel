@@ -1,16 +1,14 @@
-
 import { useState, useEffect } from "react";
-import { Bell, X, Star } from "lucide-react";
+import { Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatDistanceToNow } from "date-fns";
 import { fr } from "date-fns/locale";
-import { toTogoTime } from "@/lib/dateUtils";
 
+// Types
 interface Notification {
   id: string;
   type: string;
@@ -20,6 +18,66 @@ interface Notification {
   match_id?: string;
 }
 
+// Données constantes pour les notifications
+const MOCK_NOTIFICATIONS: Notification[] = [
+  {
+    id: '1',
+    type: 'goal',
+    message: '⚽ But de Kylian Mbappé (PSG) à la 23e minute',
+    is_read: false,
+    created_at: new Date(Date.now() - 1000 * 60 * 5).toISOString(), // 5 minutes
+    match_id: 'match1'
+  },
+  {
+    id: '2',
+    type: 'match_start',
+    message: '🚨 Le match PSG vs OM a commencé',
+    is_read: false,
+    created_at: new Date(Date.now() - 1000 * 60 * 30).toISOString(), // 30 minutes
+    match_id: 'match1'
+  },
+  {
+    id: '3',
+    type: 'bet_won',
+    message: '🏆 Félicitations ! Votre pari sur la victoire du PSG est gagnant',
+    is_read: false,
+    created_at: new Date(Date.now() - 1000 * 60 * 60).toISOString(), // 1 heure
+  },
+  {
+    id: '4',
+    type: 'wallet_topup',
+    message: '💳 Votre portefeuille a été crédité de 50€',
+    is_read: true,
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(), // 2 heures
+  },
+  {
+    id: '5',
+    type: 'card',
+    message: '🟨 Carton jaune pour Leonardo Balerdi (OM)',
+    is_read: true,
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(), // 1 jour
+    match_id: 'match1'
+  },
+  {
+    id: '6',
+    type: 'bet_placed',
+    message: '🏆 Nouveau pari enregistré : PSG vainqueur',
+    is_read: true,
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 2).toISOString(), // 2 jours
+  },
+  {
+    id: '7',
+    type: 'red_card',
+    message: '🟥 Carton rouge pour Marquinhos (PSG)',
+    is_read: false,
+    created_at: new Date(Date.now() - 1000 * 60 * 15).toISOString(), // 15 minutes
+    match_id: 'match1'
+  }
+];
+
+// Clé pour le stockage local
+const NOTIFICATIONS_STORAGE_KEY = 'user_notifications';
+
 export function NotificationCenter() {
   const { user } = useAuth();
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -27,70 +85,112 @@ export function NotificationCenter() {
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  // Fonction pour récupérer les notifications depuis le localStorage
+  const getStoredNotifications = (): Notification[] => {
+    try {
+      if (!user) return [];
+      
+      const storageKey = `${NOTIFICATIONS_STORAGE_KEY}_${user.id}`;
+      const stored = localStorage.getItem(storageKey);
+      
+      if (stored) {
+        return JSON.parse(stored);
+      }
+      
+      // Si pas de notifications stockées, utiliser les mock notifications
+      // et les associer à l'utilisateur
+      const userNotifications = MOCK_NOTIFICATIONS.map(n => ({
+        ...n,
+        id: `${user.id}_${n.id}`
+      }));
+      
+      localStorage.setItem(storageKey, JSON.stringify(userNotifications));
+      return userNotifications;
+    } catch (error) {
+      console.error('Error reading notifications from localStorage:', error);
+      return [];
+    }
+  };
+
+  // Fonction pour sauvegarder les notifications dans le localStorage
+  const saveNotifications = (updatedNotifications: Notification[]) => {
+    try {
+      if (!user) return;
+      
+      const storageKey = `${NOTIFICATIONS_STORAGE_KEY}_${user.id}`;
+      localStorage.setItem(storageKey, JSON.stringify(updatedNotifications));
+    } catch (error) {
+      console.error('Error saving notifications to localStorage:', error);
+    }
+  };
+
   useEffect(() => {
     if (!user) return;
 
     fetchNotifications();
-    
-    // Set up real-time subscription for new notifications
-    const channel = supabase
-      .channel('user-notifications')
-      .on('postgres_changes', {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'notifications',
-        filter: `user_id=eq.${user.id}`
-      }, (payload) => {
-        const newNotification = payload.new as Notification;
-        setNotifications(prev => [newNotification, ...prev].slice(0, 20));
-        setUnreadCount(prev => prev + 1);
-      })
-      .subscribe();
+
+    // Simuler des notifications en temps réel
+    const interval = setInterval(() => {
+      // Ajouter une nouvelle notification aléatoire toutes les 30 secondes
+      const newNotifications = generateRandomNotification(user.id);
+      
+      setNotifications(prev => {
+        const updated = [newNotifications, ...prev].slice(0, 20);
+        saveNotifications(updated);
+        return updated;
+      });
+      
+      setUnreadCount(prev => prev + 1);
+    }, 30000); // 30 secondes
 
     return () => {
-      supabase.removeChannel(channel);
+      clearInterval(interval);
     };
   }, [user]);
 
-  const fetchNotifications = async () => {
-    if (!user) return;
+  // Générer une notification aléatoire
+  const generateRandomNotification = (userId: string): Notification => {
+    const types = ['goal', 'card', 'bet_won', 'wallet_topup'];
+    const type = types[Math.floor(Math.random() * types.length)];
+    
+    const messages: { [key: string]: string } = {
+      goal: '⚽ Nouveau but dans le match en cours',
+      card: '🟨 Carton jaune pour un joueur',
+      bet_won: '🏆 Votre pari est gagnant !',
+      wallet_topup: '💳 Votre portefeuille a été crédité'
+    };
 
-    try {
-      setLoading(true);
-      const { data, error } = await supabase
-        .from('notifications')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
-        .limit(20);
+    return {
+      id: `${userId}_${Date.now()}`,
+      type,
+      message: messages[type],
+      is_read: false,
+      created_at: new Date().toISOString()
+    };
+  };
 
-      if (error) {
-        console.error('Error fetching notifications:', error);
-        return;
-      }
-
-      setNotifications(data || []);
-      setUnreadCount((data || []).filter(n => !n.is_read).length);
-    } catch (error) {
-      console.error('Error fetching notifications:', error);
-    } finally {
+  const fetchNotifications = () => {
+    setLoading(true);
+    
+    // Simuler un délai de chargement
+    setTimeout(() => {
+      const userNotifications = getStoredNotifications();
+      setNotifications(userNotifications);
+      setUnreadCount(userNotifications.filter(n => !n.is_read).length);
       setLoading(false);
-    }
+    }, 500);
   };
 
   const markAsRead = async (notificationId: string) => {
     try {
-      const { error } = await supabase
-        .from('notifications')
-        .update({ is_read: true })
-        .eq('id', notificationId);
-
-      if (!error) {
-        setNotifications(prev => 
-          prev.map(n => n.id === notificationId ? { ...n, is_read: true } : n)
-        );
-        setUnreadCount(prev => Math.max(0, prev - 1));
-      }
+      const updatedNotifications = notifications.map(n => 
+        n.id === notificationId ? { ...n, is_read: true } : n
+      );
+      
+      setNotifications(updatedNotifications);
+      setUnreadCount(prev => Math.max(0, prev - 1));
+      
+      saveNotifications(updatedNotifications);
     } catch (error) {
       console.error('Error marking notification as read:', error);
     }
@@ -100,23 +200,19 @@ export function NotificationCenter() {
     if (!user) return;
 
     try {
-      const { error } = await supabase
-        .from('notifications')
-        .update({ is_read: true })
-        .eq('user_id', user.id)
-        .eq('is_read', false);
-
-      if (!error) {
-        setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
-        setUnreadCount(0);
-      }
+      const updatedNotifications = notifications.map(n => ({ ...n, is_read: true }));
+      
+      setNotifications(updatedNotifications);
+      setUnreadCount(0);
+      
+      saveNotifications(updatedNotifications);
     } catch (error) {
       console.error('Error marking all notifications as read:', error);
     }
   };
 
   const getNotificationIcon = (type: string) => {
-    const iconMap = {
+    const iconMap: { [key: string]: string } = {
       'goal': '⚽',
       'match_start': '🚨',
       'card': '🟨',
@@ -141,6 +237,17 @@ export function NotificationCenter() {
       return 'Paris';
     }
     return 'Général';
+  };
+
+  const formatNotificationTime = (dateString: string) => {
+    try {
+      return formatDistanceToNow(new Date(dateString), {
+        addSuffix: true,
+        locale: fr
+      });
+    } catch (error) {
+      return 'Date inconnue';
+    }
   };
 
   if (!user) return null;
@@ -174,7 +281,7 @@ export function NotificationCenter() {
               onClick={markAllAsRead}
               className="text-xs"
             >
-              Tout marquer lu
+              Tout marquer comme lu
             </Button>
           )}
         </SheetHeader>
@@ -184,7 +291,7 @@ export function NotificationCenter() {
             <div className="flex items-center justify-center py-8">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
             </div>
-           ) : notifications.length === 0 ? (
+          ) : notifications.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
               <Bell className="h-12 w-12 mb-4 opacity-50" />
               <p className="text-center">Aucune notification</p>
@@ -220,10 +327,7 @@ export function NotificationCenter() {
                         {notification.message}
                       </p>
                       <p className="text-xs text-muted-foreground mt-1">
-                        {formatDistanceToNow(toTogoTime(notification.created_at), {
-                          addSuffix: true,
-                          locale: fr
-                        })}
+                        {formatNotificationTime(notification.created_at)}
                       </p>
                     </div>
                     {!notification.is_read && (

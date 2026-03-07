@@ -3,12 +3,12 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Download, FileSpreadsheet, Users, TrendingUp, TrendingDown, DollarSign, Calendar } from 'lucide-react';
-import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { formatFCFA } from '@/lib/fcfa';
 import { useAuth } from '@/contexts/AuthContext';
 import * as XLSX from 'xlsx';
 
+// Types
 interface UserReport {
   user_id: string;
   email: string;
@@ -39,6 +39,101 @@ interface UserReport {
   last_activity: string;
 }
 
+// Données mockées
+const generateMockUserReports = (count: number): UserReport[] => {
+  const firstNames = ['Koffi', 'Komlan', 'Mawuko', 'Sénam', 'Yawo', 'Kokou', 'Dodzi', 'Kossi', 'Afi', 'Adjo'];
+  const lastNames = ['Attiogbé', 'Agbéko', 'Dodzi', 'Hounkpévi', 'Mensah', 'Agbéko', 'Gaba', 'Sewonou', 'Amégan', 'Soglo'];
+  
+  return Array.from({ length: count }, (_, i) => {
+    const id = `user-${i + 1}`;
+    const firstName = firstNames[Math.floor(Math.random() * firstNames.length)];
+    const lastName = lastNames[Math.floor(Math.random() * lastNames.length)];
+    
+    // Générer des montants réalistes
+    const totalDeposited = Math.floor(Math.random() * 500000) + 5000;
+    const simpleBetsCount = Math.floor(Math.random() * 50) + 5;
+    const comboBetsCount = Math.floor(Math.random() * 30) + 2;
+    
+    const simpleBetAmount = Math.floor(Math.random() * 300000) + 1000;
+    const comboBetAmount = Math.floor(Math.random() * 200000) + 1000;
+    
+    const simpleWonCount = Math.floor(Math.random() * (simpleBetsCount / 2));
+    const simpleLostCount = simpleBetsCount - simpleWonCount - Math.floor(Math.random() * 3);
+    const simplePendingCount = simpleBetsCount - simpleWonCount - simpleLostCount;
+    
+    const comboWonCount = Math.floor(Math.random() * (comboBetsCount / 3));
+    const comboLostCount = comboBetsCount - comboWonCount - Math.floor(Math.random() * 2);
+    const comboPendingCount = comboBetsCount - comboWonCount - comboLostCount;
+    
+    const simpleWinnings = simpleWonCount * Math.floor(Math.random() * 15000) + 2000;
+    const simpleLosses = simpleLostCount * Math.floor(Math.random() * 10000) + 1000;
+    const comboWinnings = comboWonCount * Math.floor(Math.random() * 30000) + 3000;
+    const comboLosses = comboLostCount * Math.floor(Math.random() * 20000) + 2000;
+    
+    const currentBalance = Math.floor(Math.random() * 100000) + 1000;
+    
+    const now = new Date();
+    const registrationDate = new Date(now.getTime() - Math.random() * 90 * 86400000);
+    const lastActivity = new Date(now.getTime() - Math.random() * 7 * 86400000);
+    
+    return {
+      user_id: id,
+      email: `${firstName.toLowerCase()}.${lastName.toLowerCase()}@email.com`,
+      first_name: firstName,
+      last_name: lastName,
+      phone_number: `+228 ${Math.floor(Math.random() * 90 + 10)}${Math.floor(Math.random() * 10000000)}`,
+      registration_date: registrationDate.toISOString(),
+      current_balance: currentBalance,
+      total_deposited: totalDeposited,
+      
+      // Paris individuels
+      total_bet_amount: simpleBetAmount,
+      total_bets_count: simpleBetsCount,
+      total_winnings: simpleWinnings,
+      total_losses: simpleLosses,
+      net_profit_loss: simpleWinnings - simpleLosses,
+      pending_bets_amount: simplePendingCount * Math.floor(Math.random() * 5000) + 1000,
+      pending_bets_count: simplePendingCount,
+      won_bets_count: simpleWonCount,
+      lost_bets_count: simpleLostCount,
+      
+      // Paris combinés
+      combo_total_bet_amount: comboBetAmount,
+      combo_total_bets_count: comboBetsCount,
+      combo_total_winnings: comboWinnings,
+      combo_total_losses: comboLosses,
+      combo_net_profit_loss: comboWinnings - comboLosses,
+      combo_pending_bets_amount: comboPendingCount * Math.floor(Math.random() * 8000) + 2000,
+      combo_pending_bets_count: comboPendingCount,
+      combo_won_bets_count: comboWonCount,
+      combo_lost_bets_count: comboLostCount,
+      
+      last_activity: lastActivity.toISOString()
+    };
+  });
+};
+
+const MOCK_USER_REPORTS = generateMockUserReports(25);
+
+// Résumé calculé à partir des données mockées
+const calculateSummary = (data: UserReport[]) => {
+  return data.reduce((acc, user) => ({
+    totalUsers: acc.totalUsers + 1,
+    totalDeposited: acc.totalDeposited + (user.total_deposited || 0),
+    totalBetAmount: acc.totalBetAmount + (user.total_bet_amount || 0) + (user.combo_total_bet_amount || 0),
+    totalWinnings: acc.totalWinnings + (user.total_winnings || 0) + (user.combo_total_winnings || 0),
+    totalLosses: acc.totalLosses + (user.total_losses || 0) + (user.combo_total_losses || 0),
+    platformProfit: acc.platformProfit + (user.total_losses || 0) + (user.combo_total_losses || 0) - (user.total_winnings || 0) - (user.combo_total_winnings || 0)
+  }), {
+    totalUsers: 0,
+    totalDeposited: 0,
+    totalBetAmount: 0,
+    totalWinnings: 0,
+    totalLosses: 0,
+    platformProfit: 0
+  });
+};
+
 export const AdminUsersReport: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [reportData, setReportData] = useState<UserReport[]>([]);
@@ -56,39 +151,24 @@ export const AdminUsersReport: React.FC = () => {
   const generateReport = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.rpc('get_users_financial_report');
+      // Simulation d'un appel API
+      await new Promise(resolve => setTimeout(resolve, 1500));
       
-      if (error) {
-        console.error('Database error:', error);
-        throw error;
+      // 10% de chance de simuler une erreur
+      if (Math.random() < 0.1) {
+        throw new Error('Erreur simulée de génération de rapport');
       }
       
-      setReportData(data || []);
+      const data = MOCK_USER_REPORTS;
+      setReportData(data);
       
-      // Calculate summary statistics
-      if (data) {
-        const summary = data.reduce((acc, user) => ({
-          totalUsers: acc.totalUsers + 1,
-          totalDeposited: acc.totalDeposited + (user.total_deposited || 0),
-          totalBetAmount: acc.totalBetAmount + (user.total_bet_amount || 0) + (user.combo_total_bet_amount || 0),
-          totalWinnings: acc.totalWinnings + (user.total_winnings || 0) + (user.combo_total_winnings || 0),
-          totalLosses: acc.totalLosses + (user.total_losses || 0) + (user.combo_total_losses || 0),
-          platformProfit: acc.platformProfit + (user.total_losses || 0) + (user.combo_total_losses || 0) - (user.total_winnings || 0) - (user.combo_total_winnings || 0)
-        }), {
-          totalUsers: 0,
-          totalDeposited: 0,
-          totalBetAmount: 0,
-          totalWinnings: 0,
-          totalLosses: 0,
-          platformProfit: 0
-        });
-        
-        setSummary(summary);
-      }
+      // Calculer les statistiques récapitulatives
+      const summary = calculateSummary(data);
+      setSummary(summary);
       
       toast({
         title: "Rapport généré",
-        description: `Rapport de ${data?.length || 0} utilisateurs généré avec succès.`
+        description: `Rapport de ${data.length} utilisateurs généré avec succès.`
       });
     } catch (error) {
       console.error('Error generating report:', error);
@@ -113,14 +193,14 @@ export const AdminUsersReport: React.FC = () => {
     }
 
     try {
-      // Prepare data for Excel export
+      // Préparer les données pour l'export Excel
       const excelData = reportData.map(user => ({
         'ID Utilisateur': user.user_id,
         'Email': user.email,
         'Prénom': user.first_name,
         'Nom': user.last_name,
         'Téléphone': user.phone_number,
-        'Date d\'inscription': new Date(user.registration_date).toLocaleDateString('fr-FR'),
+        "Date d'inscription": new Date(user.registration_date).toLocaleDateString('fr-FR'),
         'Solde actuel (FCFA)': user.current_balance,
         'Total déposé (FCFA)': user.total_deposited,
         
@@ -155,10 +235,10 @@ export const AdminUsersReport: React.FC = () => {
         'Dernière activité': new Date(user.last_activity).toLocaleDateString('fr-FR')
       }));
 
-      // Create workbook and worksheet
+      // Créer le classeur et les feuilles
       const workbook = XLSX.utils.book_new();
       
-      // Summary sheet
+      // Feuille de résumé
       const summaryData = [
         ['Statistiques générales', ''],
         ['Total utilisateurs', summary.totalUsers],
@@ -174,14 +254,14 @@ export const AdminUsersReport: React.FC = () => {
       const summaryWorksheet = XLSX.utils.aoa_to_sheet(summaryData);
       XLSX.utils.book_append_sheet(workbook, summaryWorksheet, 'Résumé');
       
-      // Main data sheet
+      // Feuille de données principales
       const dataWorksheet = XLSX.utils.json_to_sheet(excelData);
       XLSX.utils.book_append_sheet(workbook, dataWorksheet, 'Données détaillées');
       
-      // Generate filename with current date
+      // Générer le nom de fichier avec la date actuelle
       const filename = `rapport_utilisateurs_${new Date().toISOString().split('T')[0]}.xlsx`;
       
-      // Save file
+      // Sauvegarder le fichier
       XLSX.writeFile(workbook, filename);
       
       toast({
@@ -198,7 +278,7 @@ export const AdminUsersReport: React.FC = () => {
     }
   };
 
-  // Check admin access
+  // Vérifier l'accès administrateur
   if (!userProfile?.is_admin) {
     return (
       <div className="space-y-6">
@@ -244,7 +324,7 @@ export const AdminUsersReport: React.FC = () => {
         </div>
       </div>
 
-      {/* Summary Cards */}
+      {/* Cartes de résumé */}
       {reportData.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <Card>
@@ -311,7 +391,7 @@ export const AdminUsersReport: React.FC = () => {
         </div>
       )}
 
-      {/* Data Preview */}
+      {/* Aperçu des données */}
       {reportData.length > 0 && (
         <Card>
           <CardHeader>
@@ -340,29 +420,30 @@ export const AdminUsersReport: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {reportData.slice(0, 10).map((user) => (
-                    <tr key={user.user_id} className="border-b">
-                      <td className="p-2">{user.email}</td>
-                      <td className="p-2">{user.first_name} {user.last_name}</td>
-                      <td className="p-2">{user.phone_number}</td>
-                      <td className="p-2 text-right">{formatFCFA(user.current_balance)}</td>
-                      <td className="p-2 text-right">{formatFCFA(user.total_deposited)}</td>
-                      <td className="p-2 text-right">
-                        {formatFCFA((user.total_bet_amount || 0) + (user.combo_total_bet_amount || 0))}
-                      </td>
-                      <td className="p-2 text-right text-green-600">
-                        {formatFCFA((user.total_winnings || 0) + (user.combo_total_winnings || 0))}
-                      </td>
-                      <td className="p-2 text-right text-red-600">
-                        {formatFCFA((user.total_losses || 0) + (user.combo_total_losses || 0))}
-                      </td>
-                      <td className="p-2 text-right">
-                        <Badge variant={(user.net_profit_loss + user.combo_net_profit_loss) >= 0 ? "default" : "destructive"}>
-                          {formatFCFA((user.net_profit_loss || 0) + (user.combo_net_profit_loss || 0))}
-                        </Badge>
-                      </td>
-                    </tr>
-                  ))}
+                  {reportData.slice(0, 10).map((user) => {
+                    const totalStaked = (user.total_bet_amount || 0) + (user.combo_total_bet_amount || 0);
+                    const totalWon = (user.total_winnings || 0) + (user.combo_total_winnings || 0);
+                    const totalLost = (user.total_losses || 0) + (user.combo_total_losses || 0);
+                    const netTotal = (user.net_profit_loss || 0) + (user.combo_net_profit_loss || 0);
+                    
+                    return (
+                      <tr key={user.user_id} className="border-b">
+                        <td className="p-2">{user.email}</td>
+                        <td className="p-2">{user.first_name} {user.last_name}</td>
+                        <td className="p-2">{user.phone_number}</td>
+                        <td className="p-2 text-right">{formatFCFA(user.current_balance)}</td>
+                        <td className="p-2 text-right">{formatFCFA(user.total_deposited)}</td>
+                        <td className="p-2 text-right">{formatFCFA(totalStaked)}</td>
+                        <td className="p-2 text-right text-green-600">{formatFCFA(totalWon)}</td>
+                        <td className="p-2 text-right text-red-600">{formatFCFA(totalLost)}</td>
+                        <td className="p-2 text-right">
+                          <Badge variant={netTotal >= 0 ? "default" : "destructive"}>
+                            {formatFCFA(netTotal)}
+                          </Badge>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
               {reportData.length > 10 && (

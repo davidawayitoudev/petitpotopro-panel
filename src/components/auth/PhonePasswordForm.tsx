@@ -4,11 +4,18 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Eye, EyeOff, Phone, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { supabase } from '@/integrations/supabase/client';
 
 interface PhonePasswordFormProps {
   onNext: (phoneNumber: string, password: string) => void;
 }
+
+// Base de données mockée des utilisateurs existants
+const mockExistingUsers = [
+  { phone: '+22890123456', username: 'Koffi A.' },
+  { phone: '+22891234567', username: 'Komlan D.' },
+  { phone: '+22892345678', username: 'Mawuko S.' },
+  { phone: '+22893456789', username: 'Sénam H.' },
+];
 
 export const PhonePasswordForm: React.FC<PhonePasswordFormProps> = ({ onNext }) => {
   const { toast } = useToast();
@@ -69,29 +76,21 @@ export const PhonePasswordForm: React.FC<PhonePasswordFormProps> = ({ onNext }) 
     setLoading(true);
 
     try {
-      // Vérifier si le numéro existe déjà en base
+      // Simuler un délai réseau
+      await new Promise(resolve => setTimeout(resolve, 1500));
+
+      // Simuler 10% de chance d'erreur réseau
+      if (Math.random() < 0.1) {
+        throw new Error('Erreur réseau simulée');
+      }
+
       const cleanPhone = phoneNumber.replace(/\s/g, '');
       const fullPhoneNumber = `+228${cleanPhone}`;
       
       console.log('Checking for existing account with phone:', fullPhoneNumber);
       
-      const { data: existingUsers, error: usersError } = await supabase.rpc('find_user_for_login', {
-        p_phone_number: fullPhoneNumber
-      });
-      
-      if (usersError) {
-        console.error('Error checking existing users:', usersError);
-        toast({
-          variant: "destructive",
-          title: "Erreur de vérification",
-          description: "Impossible de vérifier les comptes existants. Veuillez réessayer."
-        });
-        setLoading(false);
-        return;
-      }
-
-      // Chercher un utilisateur avec ce numéro - la fonction trouve déjà l'utilisateur correspondant
-      const existingUser = existingUsers?.[0]; // La fonction retourne l'utilisateur trouvé
+      // Simuler la vérification d'existence
+      const existingUser = mockExistingUsers.find(user => user.phone === fullPhoneNumber);
 
       if (existingUser) {
         console.log('Existing user found:', existingUser);
@@ -106,14 +105,25 @@ export const PhonePasswordForm: React.FC<PhonePasswordFormProps> = ({ onNext }) 
 
       console.log('No existing user found, proceeding with registration');
       
+      // Simuler un délai avant de passer à l'étape suivante
+      await new Promise(resolve => setTimeout(resolve, 500));
+      
       // Si aucun compte existant, continuer vers la vérification SMS
       onNext(fullPhoneNumber, password);
+      
     } catch (error) {
       console.error('Error during phone check:', error);
+      
+      let errorMessage = "Une erreur inattendue s'est produite. Veuillez réessayer.";
+      
+      if (error instanceof Error) {
+        errorMessage = error.message;
+      }
+      
       toast({
         variant: "destructive",
         title: "Erreur",
-        description: "Une erreur inattendue s'est produite. Veuillez réessayer."
+        description: errorMessage
       });
     } finally {
       setLoading(false);
@@ -249,6 +259,7 @@ export const PhonePasswordForm: React.FC<PhonePasswordFormProps> = ({ onNext }) 
           "Continuer vers la vérification SMS"
         )}
       </Button>
+      
       {/* Logo TJ en bas du formulaire */}
       <div className="flex justify-center mt-6 pt-4 border-t border-gray-100">
         <div className="w-16 h-16 rounded-lg overflow-hidden shadow-sm bg-white p-1">
@@ -256,6 +267,10 @@ export const PhonePasswordForm: React.FC<PhonePasswordFormProps> = ({ onNext }) 
             src="/images/tensecur.jpg" 
             alt="Tensecur Logo" 
             className="w-full h-full object-contain"
+            onError={(e) => {
+              // Fallback si l'image n'existe pas
+              e.currentTarget.src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>';
+            }}
           />
         </div>
       </div>

@@ -5,7 +5,6 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { CheckCircle, AlertCircle, Loader2, User, Mail, Calendar, MapPin } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { supabase } from '@/integrations/supabase/client';
 
 interface PersonalInfoFormProps {
   phoneNumber: string;
@@ -26,6 +25,16 @@ interface FormData {
 interface ValidationState {
   [key: string]: boolean | null;
 }
+
+// Simuler un stockage local des utilisateurs
+const mockUserDatabase: Array<{
+  phoneNumber: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+  age: number;
+  email?: string;
+}> = [];
 
 export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({
   phoneNumber,
@@ -108,51 +117,64 @@ export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({
     try {
       console.log('Creating account with phone number:', phoneNumber);
       console.log('User data:', userData);
-      
-      const { data, error } = await supabase.functions.invoke('verify-phone-otp', {
-        body: {
-          phoneNumber,
-          otp: verifiedOtp, // Use the actual verified OTP code
-          userData
-        }
+      console.log('Verified OTP:', verifiedOtp);
+
+      // Simuler un délai d'appel API
+      await new Promise(resolve => setTimeout(resolve, 1500));
+
+      // Simulation de vérification OTP
+      if (!verifiedOtp || verifiedOtp.length < 4) {
+        throw new Error('Code OTP invalide ou manquant');
+      }
+
+      // Simuler 10% de chance d'erreur
+      if (Math.random() < 0.1) {
+        throw new Error('Erreur simulée de création de compte');
+      }
+
+      // Vérifier si le numéro existe déjà (simulation)
+      const existingUser = mockUserDatabase.find(u => u.phoneNumber === phoneNumber);
+      if (existingUser) {
+        throw new Error('Un compte avec ce numéro de téléphone existe déjà');
+      }
+
+      // Ajouter l'utilisateur à la base de données mockée
+      mockUserDatabase.push({
+        phoneNumber,
+        password,
+        firstName: userData.firstName,
+        lastName: userData.lastName,
+        age: userData.age,
+        email: formData.email || undefined
       });
 
-      console.log('Response from verify-phone-otp:', { data, error });
+      console.log('User created successfully:', {
+        phoneNumber,
+        ...userData,
+        otpVerified: true
+      });
 
-      if (error) {
-        console.error('Supabase function error:', error);
-        toast({
-          variant: "destructive",
-          title: "Erreur de création",
-          description: error.message || "Erreur lors de la création du compte"
-        });
-      } else if (data?.error) {
-        console.error('Function returned error:', data.error);
-        toast({
-          variant: "destructive",
-          title: "Erreur de création",
-          description: data.error || "Erreur lors de la création du compte"
-        });
-      } else if (data?.success) {
-        toast({
-          title: "Compte créé avec succès!",
-          description: "Vous pouvez maintenant vous connecter avec votre numéro de téléphone."
-        });
-        onSuccess();
-      } else {
-        console.error('Unexpected response format:', data);
-        toast({
-          variant: "destructive",
-          title: "Erreur de création",
-          description: "Format de réponse inattendu"
-        });
-      }
+      // Simulation de succès
+      toast({
+        title: "Compte créé avec succès!",
+        description: "Vous pouvez maintenant vous connecter avec votre numéro de téléphone."
+      });
+      
+      onSuccess();
+      
     } catch (error) {
       console.error('Account creation error:', error);
+      
+      let errorMessage = "Une erreur inattendue s'est produite. Veuillez réessayer.";
+      
+      if (error instanceof Error) {
+        errorMessage = error.message;
+      }
+      
       toast({
         variant: "destructive",
         title: "Erreur d'inscription",
-        description: "Une erreur inattendue s'est produite. Veuillez réessayer."
+        description: errorMessage
       });
     } finally {
       setLoading(false);
@@ -294,7 +316,10 @@ export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({
             <button
               type="button"
               className="text-primary underline hover:no-underline"
-              onClick={() => window.open('/terms', '_blank')}
+              onClick={() => {
+                // Simulation d'ouverture des conditions
+                alert('Conditions générales d\'utilisation (simulation)');
+              }}
             >
               conditions générales d'utilisation
             </button>
@@ -328,6 +353,7 @@ export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({
           )}
         </Button>
       </div>
+      
       {/* Logo TJ en bas du formulaire */}
       <div className="flex justify-center mt-6 pt-4 border-t border-gray-100">
         <div className="w-16 h-16 rounded-lg overflow-hidden shadow-sm bg-white p-1">
@@ -335,6 +361,10 @@ export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({
             src="/images/tensecur.jpg" 
             alt="Tensecur Logo" 
             className="w-full h-full object-contain"
+            onError={(e) => {
+              // Fallback si l'image n'existe pas
+              e.currentTarget.src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>';
+            }}
           />
         </div>
       </div>

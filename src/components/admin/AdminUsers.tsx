@@ -1,6 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { formatTogoLocalDate } from '@/lib/dateUtils';
-import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -13,38 +11,184 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Search, Shield, User, Lock, Unlock, RotateCcw, Users, UserCheck, UserX, Calendar, Activity, Mail, Trash2, UserPlus, RefreshCw } from 'lucide-react';
+// import { addAdminLog } from './AdminLogs';
 
 interface AdminUsersProps {
   onStatsUpdate: () => void;
 }
 
+// Types
+interface UserProfile {
+  id: string;
+  auth_user_id: string;
+  first_name?: string;
+  last_name?: string;
+  phone?: string;
+  email: string;
+  is_admin: boolean;
+  is_locked: boolean;
+  lock_reason?: string;
+  failed_login_attempts: number;
+  created_at: string;
+  last_login_at?: string;
+  confirmed_at?: string;
+  profile_id?: string;
+}
+
+// Clé pour le stockage local
+const USERS_STORAGE_KEY = 'app_users';
+
+// Données par défaut pour les utilisateurs
+const DEFAULT_USERS: UserProfile[] = [
+  {
+    id: 'profile1',
+    auth_user_id: 'user1',
+    first_name: 'Jean',
+    last_name: 'Dupont',
+    phone: '+228 90 00 00 01',
+    email: 'jean.dupont@email.com',
+    is_admin: true,
+    is_locked: false,
+    failed_login_attempts: 0,
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 30).toISOString(), // 30 jours
+    last_login_at: new Date().toISOString(),
+    confirmed_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 29).toISOString(),
+    profile_id: 'profile1'
+  },
+  {
+    id: 'profile2',
+    auth_user_id: 'user2',
+    first_name: 'Marie',
+    last_name: 'Koné',
+    phone: '+228 90 00 00 02',
+    email: 'marie.kone@email.com',
+    is_admin: false,
+    is_locked: false,
+    failed_login_attempts: 0,
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 15).toISOString(), // 15 jours
+    last_login_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 2).toISOString(),
+    confirmed_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 14).toISOString(),
+    profile_id: 'profile2'
+  },
+  {
+    id: 'profile3',
+    auth_user_id: 'user3',
+    first_name: 'Koffi',
+    last_name: 'Amouzou',
+    phone: '+228 90 00 00 03',
+    email: 'koffi.amouzou@email.com',
+    is_admin: false,
+    is_locked: true,
+    lock_reason: 'Tentatives de connexion suspectes',
+    failed_login_attempts: 5,
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 45).toISOString(), // 45 jours
+    last_login_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 5).toISOString(),
+    confirmed_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 44).toISOString(),
+    profile_id: 'profile3'
+  },
+  {
+    id: 'profile4',
+    auth_user_id: 'user4',
+    first_name: 'Aïcha',
+    last_name: 'Diallo',
+    phone: '+228 90 00 00 04',
+    email: 'aicha.diallo@email.com',
+    is_admin: true,
+    is_locked: false,
+    failed_login_attempts: 0,
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 10).toISOString(), // 10 jours
+    last_login_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 1).toISOString(),
+    confirmed_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 9).toISOString(),
+    profile_id: 'profile4'
+  },
+  {
+    id: 'profile5',
+    auth_user_id: 'user5',
+    first_name: 'Emmanuel',
+    last_name: 'Soglo',
+    email: 'emmanuel.soglo@email.com',
+    is_admin: false,
+    is_locked: false,
+    failed_login_attempts: 2,
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 5).toISOString(), // 5 jours
+    last_login_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 1).toISOString(),
+    // Non confirmé
+    profile_id: 'profile5'
+  }
+];
+
 export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
   const { toast } = useToast();
-  const [users, setUsers] = useState<any[]>([]);
+  const [users, setUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [stats, setStats] = useState<any>({});
+  const [stats, setStats] = useState({
+    total_users: 0,
+    active_users: 0,
+    locked_users: 0,
+    admin_users: 0,
+    unconfirmed_users: 0
+  });
   const [lockReason, setLockReason] = useState('');
-  const [selectedUser, setSelectedUser] = useState<any>(null);
+  const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
   const [resetEmail, setResetEmail] = useState('');
   const [creatingProfile, setCreatingProfile] = useState(false);
   const [fixingAllProfiles, setFixingAllProfiles] = useState(false);
 
   useEffect(() => {
     loadUsers();
-    loadStats();
   }, []);
 
-  const loadUsers = async () => {
+  // Fonction pour récupérer les utilisateurs depuis le localStorage
+  const getStoredUsers = (): UserProfile[] => {
+    try {
+      const stored = localStorage.getItem(USERS_STORAGE_KEY);
+      if (stored) {
+        return JSON.parse(stored);
+      }
+      localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(DEFAULT_USERS));
+      return DEFAULT_USERS;
+    } catch (error) {
+      console.error('Error reading users:', error);
+      return DEFAULT_USERS;
+    }
+  };
+
+  // Fonction pour sauvegarder les utilisateurs
+  const saveUsers = (updatedUsers: UserProfile[]) => {
+    try {
+      localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(updatedUsers));
+      setUsers(updatedUsers);
+      calculateStats(updatedUsers);
+    } catch (error) {
+      console.error('Error saving users:', error);
+      throw error;
+    }
+  };
+
+  const calculateStats = (usersList: UserProfile[]) => {
+    const stats = {
+      total_users: usersList.length,
+      active_users: usersList.filter(u => !u.is_locked).length,
+      locked_users: usersList.filter(u => u.is_locked).length,
+      admin_users: usersList.filter(u => u.is_admin).length,
+      unconfirmed_users: usersList.filter(u => !u.confirmed_at).length
+    };
+    setStats(stats);
+  };
+
+  const loadUsers = () => {
     try {
       setLoading(true);
       
-      // Get all users including those without profiles using the new function
-      const { data: allUsers, error } = await supabase.rpc('get_all_users_with_profiles');
-
-      if (error) throw error;
-
-      setUsers(allUsers || []);
+      // Simuler un délai de chargement
+      setTimeout(() => {
+        const storedUsers = getStoredUsers();
+        setUsers(storedUsers);
+        calculateStats(storedUsers);
+        setLoading(false);
+      }, 500);
+      
     } catch (error) {
       console.error('Error loading users:', error);
       toast({
@@ -52,64 +196,32 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
         description: "Impossible de charger les utilisateurs",
         variant: "destructive"
       });
-    } finally {
       setLoading(false);
-    }
-  };
-
-  const loadStats = async () => {
-    try {
-      const { data, error } = await supabase.rpc('get_user_statistics');
-      if (error) throw error;
-      setStats(data || {});
-    } catch (error) {
-      console.error('Error loading stats:', error);
     }
   };
 
   const toggleUserAdmin = async (userId: string, currentStatus: boolean) => {
     try {
-      // Check if user_profiles record exists
-      const { data: existingProfile } = await supabase
-        .from('user_profiles')
-        .select('id')
-        .eq('user_id', userId)
-        .single();
+      const updatedUsers = users.map(user => 
+        user.auth_user_id === userId 
+          ? { ...user, is_admin: !currentStatus }
+          : user
+      );
 
-      if (existingProfile) {
-        // Update existing profile
-        const { error } = await supabase
-          .from('user_profiles')
-          .update({ is_admin: !currentStatus })
-          .eq('user_id', userId);
-        
-        if (error) throw error;
-      } else {
-        // Create new profile with all required fields
-        const { error } = await supabase
-          .from('user_profiles')
-          .insert({ 
-            user_id: userId, 
-            is_admin: !currentStatus,
-            is_locked: false,
-            failed_login_attempts: 0
-          });
-        
-        if (error) throw error;
-      }
+      saveUsers(updatedUsers);
 
-      await supabase.rpc('log_admin_action', {
-        action_text: !currentStatus ? 'Promu utilisateur admin' : 'Rétrogradé utilisateur admin',
-        details_json: { user_id: userId }
-      });
+      // Ajouter un log
+      // addAdminLog({
+      //   admin_user_id: 'admin_001',
+      //   action: !currentStatus ? 'Promu utilisateur admin' : 'Rétrogradé utilisateur admin',
+      //   details: { user_id: userId }
+      // });
 
       toast({ 
         title: "Succès", 
         description: `Utilisateur ${!currentStatus ? 'promu admin' : 'rétrogradé'}` 
       });
       
-      await loadUsers();
-      await loadStats();
       onStatsUpdate();
     } catch (error) {
       console.error('Error updating user admin status:', error);
@@ -123,13 +235,20 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
 
   const toggleUserLock = async (userId: string, isLocked: boolean, reason: string = '') => {
     try {
-      const { error } = await supabase.rpc('toggle_user_lock', {
-        p_user_id: userId,
-        p_is_locked: isLocked,
-        p_reason: reason
-      });
-      
-      if (error) throw error;
+      const updatedUsers = users.map(user => 
+        user.auth_user_id === userId 
+          ? { ...user, is_locked: isLocked, lock_reason: reason }
+          : user
+      );
+
+      saveUsers(updatedUsers);
+
+      // Ajouter un log
+      // addAdminLog({
+      //   admin_user_id: 'admin_001',
+      //   action: isLocked ? 'Verrouillage compte' : 'Déverrouillage compte',
+      //   details: { user_id: userId, reason }
+      // });
 
       toast({ 
         title: "Succès", 
@@ -138,8 +257,6 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
       
       setLockReason('');
       setSelectedUser(null);
-      await loadUsers();
-      await loadStats();
       onStatsUpdate();
     } catch (error) {
       console.error('Error toggling user lock:', error);
@@ -153,21 +270,19 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
 
   const resetUserPassword = async (email: string) => {
     try {
-      // Send password reset email using Supabase
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/auth`
-      });
+      // Simuler l'envoi d'un email de réinitialisation
+      console.log(`[SIMULATION] Email de réinitialisation envoyé à ${email}`);
       
-      if (error) throw error;
-
-      // Log the action in database
-      await supabase.rpc('admin_reset_user_password', {
-        p_email: email
-      });
+      // Ajouter un log
+      // addAdminLog({
+      //   admin_user_id: 'admin_001',
+      //   action: 'Réinitialisation mot de passe',
+      //   details: { email }
+      // });
 
       toast({ 
         title: "Succès", 
-        description: "Email de réinitialisation envoyé avec succès" 
+        description: "Email de réinitialisation envoyé avec succès (simulation)" 
       });
       
       setResetEmail('');
@@ -183,23 +298,21 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
 
   const deleteUser = async (userId: string, userEmail: string) => {
     try {
-      const { data, error } = await supabase.rpc('admin_delete_user', {
-        p_user_id: userId
-      });
-      
-      if (error) throw error;
-      
-      if (data && typeof data === 'object' && 'error' in data) {
-        throw new Error(data.error as string);
-      }
+      const updatedUsers = users.filter(user => user.auth_user_id !== userId);
+      saveUsers(updatedUsers);
+
+      // Ajouter un log
+      // addAdminLog({
+      //   admin_user_id: 'admin_001',
+      //   action: 'Suppression utilisateur',
+      //   details: { user_id: userId, email: userEmail }
+      // });
 
       toast({ 
         title: "Succès", 
         description: "Utilisateur supprimé définitivement" 
       });
       
-      await loadUsers();
-      await loadStats();
       onStatsUpdate();
     } catch (error) {
       console.error('Error deleting user:', error);
@@ -211,27 +324,33 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
     }
   };
 
-
   const createProfileForUser = async (userId: string, userEmail: string) => {
     try {
       setCreatingProfile(true);
-      const { data, error } = await supabase.rpc('create_profile_for_user', {
-        p_user_id: userId
-      });
-
-      if (error) throw error;
       
-      if (data && typeof data === 'object' && 'error' in data) {
-        throw new Error(data.error as string);
-      }
+      // Simuler un délai
+      await new Promise(resolve => setTimeout(resolve, 500));
+
+      const updatedUsers = users.map(user => 
+        user.auth_user_id === userId 
+          ? { ...user, profile_id: `profile_${Date.now()}` }
+          : user
+      );
+
+      saveUsers(updatedUsers);
 
       toast({
         title: "Succès",
         description: `Profil créé pour ${userEmail}`,
       });
 
-      await loadUsers();
-      await loadStats();
+      // Ajouter un log
+      // addAdminLog({
+      //   admin_user_id: 'admin_001',
+      //   action: 'Création profil',
+      //   details: { user_id: userId, email: userEmail }
+      // });
+
       onStatsUpdate();
     } catch (error) {
       console.error('Error creating profile:', error);
@@ -248,21 +367,30 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
   const createAllMissingProfiles = async () => {
     try {
       setFixingAllProfiles(true);
-      const { data, error } = await supabase.rpc('create_missing_profiles');
-
-      if (error) throw error;
       
-      if (data && typeof data === 'object' && 'error' in data) {
-        throw new Error(data.error as string);
-      }
+      // Simuler un délai
+      await new Promise(resolve => setTimeout(resolve, 800));
+
+      const updatedUsers = users.map(user => 
+        !user.profile_id 
+          ? { ...user, profile_id: `profile_${Date.now()}_${Math.random().toString(36).substr(2, 5)}` }
+          : user
+      );
+
+      saveUsers(updatedUsers);
 
       toast({
         title: "Succès",
-        description: typeof data === 'object' && data && 'message' in data ? String(data.message) : "Profils créés avec succès",
+        description: "Tous les profils manquants ont été créés",
       });
 
-      await loadUsers();
-      await loadStats();
+      // Ajouter un log
+      // addAdminLog({
+      //   admin_user_id: 'admin_001',
+      //   action: 'Création profils manquants',
+      //   details: { count: users.filter(u => !u.profile_id).length }
+      // });
+
       onStatsUpdate();
     } catch (error) {
       console.error('Error creating missing profiles:', error);
@@ -285,6 +413,21 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
       (user.email?.toLowerCase().includes(searchLower))
     );
   });
+
+  const formatLocalDate = (dateString?: string) => {
+    if (!dateString) return 'N/A';
+    try {
+      return new Date(dateString).toLocaleDateString('fr-FR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    } catch {
+      return 'Date invalide';
+    }
+  };
 
   if (loading) {
     return <div className="p-6 text-center">Chargement des utilisateurs...</div>;
@@ -478,15 +621,10 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-col">
-                        <span className="text-sm">{user.phone || user.phone_number || 'N/A'}</span>
+                        <span className="text-sm">{user.phone || 'N/A'}</span>
                         {user.last_login_at && (
                           <span className="text-xs text-muted-foreground">
-                            Dernière connexion: {formatTogoLocalDate(user.last_login_at)}
-                          </span>
-                        )}
-                        {user.last_sign_in_at && (
-                          <span className="text-xs text-muted-foreground">
-                            Dernière auth: {formatTogoLocalDate(user.last_sign_in_at)}
+                            Dernière connexion: {formatLocalDate(user.last_login_at)}
                           </span>
                         )}
                       </div>
@@ -521,7 +659,7 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
                     <TableCell>
                       <div className="flex items-center space-x-1">
                         <Calendar className="h-3 w-3 text-muted-foreground" />
-                        <span className="text-sm">{formatTogoLocalDate(user.created_at)}</span>
+                        <span className="text-sm">{formatLocalDate(user.created_at)}</span>
                       </div>
                       {user.confirmed_at ? (
                         <span className="text-xs text-green-600 dark:text-green-400">✓ Confirmé</span>
@@ -699,6 +837,10 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
               {searchTerm ? 'Aucun utilisateur trouvé' : 'Aucun utilisateur'}
             </div>
           )}
+
+          <div className="mt-4 text-xs text-muted-foreground text-center">
+            <p>Total: {users.length} utilisateur(s) • Stockage local</p>
+          </div>
         </CardContent>
       </Card>
     </div>

@@ -1,15 +1,48 @@
 import { useState, useEffect, useRef } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Trash2, Plus, Edit, Upload, X } from "lucide-react";
-import { Tables } from "@/integrations/supabase/types";
-import { formatTogoLocalDate } from "@/lib/dateUtils";
 
-type Information = Tables<"informations">;
+// Types
+interface Information {
+  id: string;
+  title: string;
+  content: string | null;
+  image_url: string | null;
+  created_at: string;
+  updated_at?: string;
+}
+
+// Clé pour le stockage local
+const INFORMATIONS_STORAGE_KEY = 'app_informations';
+
+// Données par défaut
+const DEFAULT_INFORMATIONS: Information[] = [
+  {
+    id: '1',
+    title: 'Bienvenue sur notre plateforme',
+    content: 'Découvrez toutes nos fonctionnalités pour parier sur vos matchs préférés en toute sécurité.',
+    image_url: 'https://images.unsplash.com/photo-1579952363873-27f3bade9f55?w=400&h=300&fit=crop',
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 2).toISOString() // 2 jours
+  },
+  {
+    id: '2',
+    title: 'Nouveau: Paris combinés',
+    content: 'Vous pouvez maintenant combiner plusieurs matchs pour multiplier vos gains !',
+    image_url: 'https://images.unsplash.com/photo-1599058917212-d750089bc07e?w=400&h=300&fit=crop',
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString() // 1 jour
+  },
+  {
+    id: '3',
+    title: 'Maintenance technique',
+    content: 'Le site sera en maintenance le dimanche de 2h à 4h du matin.',
+    image_url: null,
+    created_at: new Date().toISOString()
+  }
+];
 
 export function AdminInformations() {
   const [informations, setInformations] = useState<Information[]>([]);
@@ -30,15 +63,39 @@ export function AdminInformations() {
     fetchInformations();
   }, []);
 
+  // Fonction pour récupérer les informations depuis le localStorage
+  const getStoredInformations = (): Information[] => {
+    try {
+      const stored = localStorage.getItem(INFORMATIONS_STORAGE_KEY);
+      if (stored) {
+        return JSON.parse(stored);
+      }
+      // Si pas de données stockées, utiliser les valeurs par défaut
+      localStorage.setItem(INFORMATIONS_STORAGE_KEY, JSON.stringify(DEFAULT_INFORMATIONS));
+      return DEFAULT_INFORMATIONS;
+    } catch (error) {
+      console.error('Error reading informations from localStorage:', error);
+      return DEFAULT_INFORMATIONS;
+    }
+  };
+
+  // Fonction pour sauvegarder les informations dans le localStorage
+  const saveInformationsToStorage = (newInformations: Information[]) => {
+    try {
+      localStorage.setItem(INFORMATIONS_STORAGE_KEY, JSON.stringify(newInformations));
+    } catch (error) {
+      console.error('Error saving informations to localStorage:', error);
+      throw error;
+    }
+  };
+
   const fetchInformations = async () => {
     try {
-      const { data, error } = await supabase
-        .from("informations")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (error) throw error;
-      setInformations(data || []);
+      // Simuler un délai de chargement
+      await new Promise(resolve => setTimeout(resolve, 500));
+      
+      const storedInformations = getStoredInformations();
+      setInformations(storedInformations);
     } catch (error) {
       console.error("Error fetching informations:", error);
       toast({
@@ -64,37 +121,59 @@ export function AdminInformations() {
 
     setIsSubmitting(true);
     try {
-      // Use uploaded image URL if available, otherwise use the manually entered URL
+      // Simuler un délai de sauvegarde
+      await new Promise(resolve => setTimeout(resolve, 800));
+
       const finalImageUrl = uploadedImageUrl || formData.image_url;
-      const finalFormData = { ...formData, image_url: finalImageUrl };
+      const finalFormData = { 
+        title: formData.title.trim(),
+        content: formData.content.trim() || null,
+        image_url: finalImageUrl || null
+      };
+
+      let updatedInformations: Information[];
 
       if (editingId) {
-        const { error } = await supabase
-          .from("informations")
-          .update(finalFormData)
-          .eq("id", editingId);
-
-        if (error) throw error;
+        // Mise à jour
+        updatedInformations = informations.map(info => 
+          info.id === editingId 
+            ? { 
+                ...info, 
+                ...finalFormData,
+                updated_at: new Date().toISOString()
+              }
+            : info
+        );
+        
         toast({
           title: "Succès",
           description: "Information mise à jour avec succès",
         });
       } else {
-        const { error } = await supabase
-          .from("informations")
-          .insert([finalFormData]);
-
-        if (error) throw error;
+        // Création
+        const newInfo: Information = {
+          id: `info_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+          ...finalFormData,
+          created_at: new Date().toISOString()
+        };
+        
+        updatedInformations = [newInfo, ...informations];
+        
         toast({
           title: "Succès",
           description: "Information créée avec succès",
         });
       }
 
+      // Sauvegarder dans le localStorage
+      saveInformationsToStorage(updatedInformations);
+      setInformations(updatedInformations);
+
+      // Réinitialiser le formulaire
       setFormData({ title: "", content: "", image_url: "" });
       setUploadedImageUrl("");
       setEditingId(null);
-      fetchInformations();
+
     } catch (error) {
       console.error("Error saving information:", error);
       toast({
@@ -123,18 +202,20 @@ export function AdminInformations() {
     }
 
     try {
-      const { error } = await supabase
-        .from("informations")
-        .delete()
-        .eq("id", id);
+      // Simuler un délai
+      await new Promise(resolve => setTimeout(resolve, 500));
 
-      if (error) throw error;
+      const updatedInformations = informations.filter(info => info.id !== id);
+      
+      // Sauvegarder dans le localStorage
+      saveInformationsToStorage(updatedInformations);
+      setInformations(updatedInformations);
 
       toast({
         title: "Succès",
         description: "Information supprimée avec succès",
       });
-      fetchInformations();
+
     } catch (error) {
       console.error("Error deleting information:", error);
       toast({
@@ -178,27 +259,34 @@ export function AdminInformations() {
     setUploadingImage(true);
 
     try {
-      // Generate unique filename
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${Date.now()}_${Math.random().toString(36).substring(2)}.${fileExt}`;
+      // Simuler un upload d'image (dans une vraie app, on utiliserait une API)
+      await new Promise(resolve => setTimeout(resolve, 1500));
 
-      // Upload to Supabase Storage
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from('information-images')
-        .upload(fileName, file);
-
-      if (uploadError) throw uploadError;
-
-      // Get public URL
-      const { data: urlData } = supabase.storage
-        .from('information-images')
-        .getPublicUrl(fileName);
-
-      setUploadedImageUrl(urlData.publicUrl);
+      // Créer une URL locale pour prévisualisation
+      const localImageUrl = URL.createObjectURL(file);
+      
+      // Dans un environnement réel, on uploaderait l'image vers un service comme Cloudinary
+      // Ici on simule en utilisant une image de placeholder
+      const placeholderImages = [
+        'https://images.unsplash.com/photo-1579952363873-27f3bade9f55?w=400&h=300&fit=crop',
+        'https://images.unsplash.com/photo-1599058917212-d750089bc07e?w=400&h=300&fit=crop',
+        'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?w=400&h=300&fit=crop',
+        'https://images.unsplash.com/photo-1522778119026-d647f0596c20?w=400&h=300&fit=crop',
+      ];
+      
+      // Sélectionner une image aléatoire pour simuler l'upload
+      const randomImage = placeholderImages[Math.floor(Math.random() * placeholderImages.length)];
+      
+      setUploadedImageUrl(randomImage);
+      
       toast({
         title: "Succès",
-        description: "Image uploadée avec succès",
+        description: "Image uploadée avec succès (simulation)",
       });
+
+      // Nettoyer l'URL objet
+      URL.revokeObjectURL(localImageUrl);
+
     } catch (error) {
       console.error('Error uploading image:', error);
       toast({
@@ -212,27 +300,33 @@ export function AdminInformations() {
   };
 
   const removeUploadedImage = async () => {
-    if (uploadedImageUrl) {
-      try {
-        // Extract filename from URL to delete from storage
-        const fileName = uploadedImageUrl.split('/').pop();
-        if (fileName) {
-          await supabase.storage
-            .from('information-images')
-            .remove([fileName]);
-        }
-      } catch (error) {
-        console.error('Error deleting image:', error);
-      }
-    }
     setUploadedImageUrl("");
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
   };
 
+  const formatLocalDate = (dateString: string) => {
+    try {
+      const date = new Date(dateString);
+      return date.toLocaleDateString('fr-FR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    } catch (error) {
+      return 'Date invalide';
+    }
+  };
+
   if (isLoading) {
-    return <div>Chargement...</div>;
+    return (
+      <div className="flex items-center justify-center p-8">
+        <div className="animate-pulse text-muted-foreground">Chargement...</div>
+      </div>
+    );
   }
 
   return (
@@ -374,7 +468,7 @@ export function AdminInformations() {
           ) : (
             <div className="space-y-4">
               {informations.map((info) => (
-                <div key={info.id} className="border rounded-lg p-4">
+                <div key={info.id} className="border rounded-lg p-4 hover:bg-muted/50 transition-colors">
                   <div className="flex justify-between items-start mb-2">
                     <h3 className="font-semibold">{info.title}</h3>
                     <div className="flex gap-2">
@@ -400,7 +494,7 @@ export function AdminInformations() {
                       {info.content.length > 150 ? "..." : ""}
                     </p>
                   )}
-                  {(info.image_url || uploadedImageUrl) && (
+                  {info.image_url && (
                     <div className="mt-2">
                       <img
                         src={info.image_url}
@@ -409,15 +503,23 @@ export function AdminInformations() {
                       />
                     </div>
                   )}
-                  <p className="text-xs text-muted-foreground mt-2">
-                    Créé le: {formatTogoLocalDate(info.created_at)}
-                  </p>
+                  <div className="text-xs text-muted-foreground mt-2 space-y-1">
+                    <p>Créé le: {formatLocalDate(info.created_at)}</p>
+                    {info.updated_at && (
+                      <p>Modifié le: {formatLocalDate(info.updated_at)}</p>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
           )}
         </CardContent>
       </Card>
+
+      <div className="text-xs text-muted-foreground text-center">
+        <p>Les informations sont stockées localement dans votre navigateur</p>
+        <p>Total: {informations.length} information(s)</p>
+      </div>
     </div>
   );
 }

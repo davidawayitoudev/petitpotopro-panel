@@ -3,7 +3,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Save, Phone } from 'lucide-react';
 
@@ -11,7 +10,18 @@ interface ContactSettings {
   id: string;
   whatsapp_number: string;
   updated_at: string;
+  updated_by?: string;
 }
+
+// Clé pour le stockage local
+const CONTACT_SETTINGS_STORAGE_KEY = 'admin_contact_settings';
+
+// Valeur par défaut
+const DEFAULT_CONTACT_SETTINGS: ContactSettings = {
+  id: 'default',
+  whatsapp_number: '+228 70 12 88 88',
+  updated_at: new Date().toISOString()
+};
 
 export const AdminContactSettings: React.FC = () => {
   const { toast } = useToast();
@@ -24,30 +34,47 @@ export const AdminContactSettings: React.FC = () => {
     fetchContactSettings();
   }, []);
 
+  // Fonction pour récupérer les paramètres depuis le localStorage
+  const getStoredSettings = (): ContactSettings => {
+    try {
+      const stored = localStorage.getItem(CONTACT_SETTINGS_STORAGE_KEY);
+      if (stored) {
+        return JSON.parse(stored);
+      }
+      // Si pas de données stockées, utiliser les valeurs par défaut
+      localStorage.setItem(CONTACT_SETTINGS_STORAGE_KEY, JSON.stringify(DEFAULT_CONTACT_SETTINGS));
+      return DEFAULT_CONTACT_SETTINGS;
+    } catch (error) {
+      console.error('Error reading contact settings from localStorage:', error);
+      return DEFAULT_CONTACT_SETTINGS;
+    }
+  };
+
+  // Fonction pour sauvegarder les paramètres dans le localStorage
+  const saveSettingsToStorage = (newSettings: ContactSettings) => {
+    try {
+      localStorage.setItem(CONTACT_SETTINGS_STORAGE_KEY, JSON.stringify(newSettings));
+    } catch (error) {
+      console.error('Error saving contact settings to localStorage:', error);
+      throw error;
+    }
+  };
+
   const fetchContactSettings = async () => {
     try {
-      const { data, error } = await supabase
-        .from('admin_contact_settings')
-        .select('*')
-        .limit(1)
-        .maybeSingle();
+      // Simuler un délai de chargement
+      await new Promise(resolve => setTimeout(resolve, 500));
 
-      if (error) {
-        console.error('Error fetching contact settings:', error);
-        toast({
-          variant: "destructive",
-          title: "Erreur",
-          description: "Impossible de charger les paramètres de contact"
-        });
-        return;
-      }
-
-      if (data) {
-        setSettings(data);
-        setWhatsappNumber(data.whatsapp_number);
-      }
+      const storedSettings = getStoredSettings();
+      setSettings(storedSettings);
+      setWhatsappNumber(storedSettings.whatsapp_number);
     } catch (error) {
       console.error('Error in fetchContactSettings:', error);
+      toast({
+        variant: "destructive",
+        title: "Erreur",
+        description: "Impossible de charger les paramètres de contact"
+      });
     } finally {
       setLoading(false);
     }
@@ -63,62 +90,75 @@ export const AdminContactSettings: React.FC = () => {
       return;
     }
 
+    if (!validatePhoneNumber(whatsappNumber)) {
+      toast({
+        variant: "destructive",
+        title: "Format invalide",
+        description: "Le numéro WhatsApp doit être au format +228 XX XX XX XX"
+      });
+      return;
+    }
+
     setSaving(true);
     try {
-      const updateData = {
+      // Simuler un délai de sauvegarde
+      await new Promise(resolve => setTimeout(resolve, 800));
+
+      const updateData: ContactSettings = {
+        id: settings?.id || `contact_${Date.now()}`,
         whatsapp_number: whatsappNumber.trim(),
-        updated_by: (await supabase.auth.getUser()).data.user?.id
+        updated_at: new Date().toISOString(),
+        updated_by: 'admin' // Dans une vraie app, ce serait l'ID de l'utilisateur connecté
       };
 
-      let error;
-      if (settings) {
-        // Mettre à jour l'enregistrement existant
-        const result = await supabase
-          .from('admin_contact_settings')
-          .update(updateData)
-          .eq('id', settings.id);
-        error = result.error;
-      } else {
-        // Créer un nouvel enregistrement
-        const result = await supabase
-          .from('admin_contact_settings')
-          .insert([updateData]);
-        error = result.error;
-      }
-
-      if (error) {
-        console.error('Error saving contact settings:', error);
-        toast({
-          variant: "destructive",
-          title: "Erreur",
-          description: "Impossible de sauvegarder les paramètres"
-        });
-        return;
-      }
+      // Sauvegarder dans le localStorage
+      saveSettingsToStorage(updateData);
+      
+      setSettings(updateData);
 
       toast({
         title: "Paramètres sauvegardés",
         description: "Les paramètres de contact ont été mis à jour avec succès"
       });
 
-      // Recharger les paramètres
-      await fetchContactSettings();
     } catch (error) {
       console.error('Error in saveContactSettings:', error);
       toast({
         variant: "destructive",
         title: "Erreur",
-        description: "Une erreur inattendue s'est produite"
+        description: "Une erreur inattendue s'est produite lors de la sauvegarde"
       });
     } finally {
       setSaving(false);
     }
   };
 
-  const validatePhoneNumber = (phone: string) => {
-    // Validation basique pour un numéro de téléphone togolais
-    const phoneRegex = /^\+228\s?\d{2}\s?\d{2}\s?\d{2}\s?\d{2}$/;
-    return phoneRegex.test(phone.replace(/\s/g, ' '));
+  const validatePhoneNumber = (phone: string): boolean => {
+    // Validation pour un numéro de téléphone togolais
+    // Format accepté: +228 XX XX XX XX ou +228XXXXXXXX
+    const cleaned = phone.replace(/\s/g, '');
+    const phoneRegex = /^\+228[0-9]{8}$/;
+    return phoneRegex.test(cleaned);
+  };
+
+  const formatPhoneNumber = (value: string): string => {
+    // Formatage automatique du numéro de téléphone
+    const cleaned = value.replace(/\s/g, '');
+    if (cleaned.startsWith('+228')) {
+      const digits = cleaned.slice(4);
+      if (digits.length <= 2) return `+228 ${digits}`;
+      if (digits.length <= 4) return `+228 ${digits.slice(0, 2)} ${digits.slice(2)}`;
+      if (digits.length <= 6) return `+228 ${digits.slice(0, 2)} ${digits.slice(2, 4)} ${digits.slice(4)}`;
+      return `+228 ${digits.slice(0, 2)} ${digits.slice(2, 4)} ${digits.slice(4, 6)} ${digits.slice(6, 8)}`;
+    }
+    return value;
+  };
+
+  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    // Permettre seulement les chiffres, le + et les espaces
+    const cleaned = value.replace(/[^\d+\s]/g, '');
+    setWhatsappNumber(formatPhoneNumber(cleaned));
   };
 
   if (loading) {
@@ -135,7 +175,7 @@ export const AdminContactSettings: React.FC = () => {
         </CardHeader>
         <CardContent>
           <div className="flex items-center justify-center py-8">
-            <Loader2 className="w-6 h-6 animate-spin" />
+            <Loader2 className="w-6 h-6 animate-spin text-primary" />
           </div>
         </CardContent>
       </Card>
@@ -160,22 +200,22 @@ export const AdminContactSettings: React.FC = () => {
             id="whatsapp-number"
             type="tel"
             value={whatsappNumber}
-            onChange={(e) => setWhatsappNumber(e.target.value)}
+            onChange={handlePhoneChange}
             placeholder="+228 70 12 88 88"
             className={!validatePhoneNumber(whatsappNumber) && whatsappNumber ? 'border-destructive' : ''}
           />
           {!validatePhoneNumber(whatsappNumber) && whatsappNumber && (
             <p className="text-sm text-destructive">
-              Format attendu: +228 XX XX XX XX
+              Format attendu: +228 XX XX XX XX (ex: +228 70 12 88 88)
             </p>
           )}
         </div>
 
-        <div className="bg-muted p-3 rounded-lg">
+        <div className="bg-muted/50 p-3 rounded-lg border border-muted">
           <p className="text-sm text-muted-foreground">
-            <strong>Note:</strong> Ce numéro sera affiché dans toute l'application 
+            <strong className="text-foreground">Note importante:</strong> Ce numéro sera affiché dans toute l'application 
             pour les demandes de recharge et de retrait. Assurez-vous qu'il soit 
-            actif et accessible via WhatsApp.
+            actif et accessible via WhatsApp 24h/24.
           </p>
         </div>
 
@@ -198,10 +238,37 @@ export const AdminContactSettings: React.FC = () => {
         </Button>
 
         {settings && (
-          <p className="text-xs text-muted-foreground text-center">
-            Dernière mise à jour: {new Date(settings.updated_at).toLocaleString('fr-FR')}
-          </p>
+          <div className="text-center space-y-1">
+            <p className="text-xs text-muted-foreground">
+              Dernière mise à jour: {new Date(settings.updated_at).toLocaleString('fr-FR', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+              })}
+            </p>
+            {settings.updated_by && (
+              <p className="text-xs text-muted-foreground">
+                Modifié par: {settings.updated_by === 'admin' ? 'Administrateur' : settings.updated_by}
+              </p>
+            )}
+          </div>
         )}
+
+        {/* Aperçu de l'affichage */}
+        <div className="mt-6 p-4 bg-primary/5 rounded-lg border border-primary/20">
+          <h4 className="text-sm font-medium mb-2">Aperçu pour les utilisateurs:</h4>
+          <div className="flex items-center justify-between bg-background p-3 rounded border">
+            <div className="flex items-center gap-2">
+              <Phone className="w-4 h-4 text-primary" />
+              <span className="text-sm">Contact WhatsApp</span>
+            </div>
+            <span className="text-sm font-mono bg-muted px-2 py-1 rounded">
+              {whatsappNumber || DEFAULT_CONTACT_SETTINGS.whatsapp_number}
+            </span>
+          </div>
+        </div>
       </CardContent>
     </Card>
   );

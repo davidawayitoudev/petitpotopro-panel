@@ -6,7 +6,6 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp
 import { Badge } from '@/components/ui/badge';
 import { Phone, MessageSquare, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { supabase } from '@/integrations/supabase/client';
 import { 
   sanitizePhoneNumber, 
   validateTogoPhoneNumber, 
@@ -25,6 +24,24 @@ interface OTPResponse {
   user?: any;
   error?: string;
 }
+
+// Stockage des OTP en mémoire (simule une base de données)
+const otpStorage: { [key: string]: { otp: string; expiresAt: number } } = {};
+
+// Fonction pour générer un code OTP aléatoire à 6 chiffres
+const generateOTP = (): string => {
+  return Math.floor(100000 + Math.random() * 900000).toString();
+};
+
+// Fonction pour nettoyer les OTP expirés
+const cleanupExpiredOTP = () => {
+  const now = Date.now();
+  Object.keys(otpStorage).forEach(key => {
+    if (otpStorage[key].expiresAt < now) {
+      delete otpStorage[key];
+    }
+  });
+};
 
 export const PhoneAuth: React.FC<PhoneAuthProps> = ({ onSuccess }) => {
   const { toast } = useToast();
@@ -54,6 +71,7 @@ export const PhoneAuth: React.FC<PhoneAuthProps> = ({ onSuccess }) => {
     return `+228${digits}`;
   };
 
+  // Simuler l'envoi d'OTP
   const sendOTP = async () => {
     const fullPhoneNumber = getFullPhoneNumber();
     
@@ -78,26 +96,33 @@ export const PhoneAuth: React.FC<PhoneAuthProps> = ({ onSuccess }) => {
 
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke('send-phone-otp', {
-        body: {
-          phoneNumber: getFullPhoneNumber(),
-          channel
-        }
-      });
+      // Simuler un délai d'envoi
+      await new Promise(resolve => setTimeout(resolve, 1500));
 
-      if (error || data?.error) {
+      // Nettoyer les OTP expirés
+      cleanupExpiredOTP();
+
+      // Générer et stocker l'OTP
+      const generatedOTP = generateOTP();
+      otpStorage[fullPhoneNumber] = {
+        otp: generatedOTP,
+        expiresAt: Date.now() + 5 * 60 * 1000 // 5 minutes
+      };
+
+      // Simuler l'envoi selon le canal choisi
+      if (channel === 'whatsapp') {
+        console.log(`[WhatsApp] Code OTP pour ${fullPhoneNumber}: ${generatedOTP}`);
         toast({
-          variant: "destructive",
-          title: "Erreur d'envoi",
-          description: data?.error || error.message || "Erreur lors de l'envoi du code"
+          title: "Code envoyé sur WhatsApp",
+          description: `Code: ${generatedOTP} (simulation)`
         });
-        return;
+      } else {
+        console.log(`[SMS] Code OTP pour ${fullPhoneNumber}: ${generatedOTP}`);
+        toast({
+          title: "Code envoyé par SMS",
+          description: `Code: ${generatedOTP} (simulation)`
+        });
       }
-
-      toast({
-        title: "Code envoyé",
-        description: data.message || `Code envoyé par ${channel === 'whatsapp' ? 'WhatsApp' : 'SMS'}`
-      });
 
       setStep('otp');
       setResendCooldown(60);
@@ -117,14 +142,15 @@ export const PhoneAuth: React.FC<PhoneAuthProps> = ({ onSuccess }) => {
       console.error('Error sending OTP:', error);
       toast({
         variant: "destructive",
-        title: "Erreur",
-        description: "Erreur lors de l'envoi du code"
+        title: "Erreur d'envoi",
+        description: "Erreur lors de l'envoi du code. Veuillez réessayer."
       });
     } finally {
       setLoading(false);
     }
   };
 
+  // Vérifier l'OTP
   const verifyOTP = async () => {
     if (!validateOTPCode(otp)) {
       toast({
@@ -135,8 +161,9 @@ export const PhoneAuth: React.FC<PhoneAuthProps> = ({ onSuccess }) => {
       return;
     }
 
-    // Check client-side rate limiting for verification
     const fullPhoneNumber = getFullPhoneNumber();
+
+    // Check client-side rate limiting for verification
     if (!checkClientRateLimit(`otp_verify_${fullPhoneNumber}`, 5, 15 * 60 * 1000)) {
       toast({
         variant: "destructive",
@@ -148,29 +175,52 @@ export const PhoneAuth: React.FC<PhoneAuthProps> = ({ onSuccess }) => {
 
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke('verify-phone-otp', {
-        body: {
-          phoneNumber: getFullPhoneNumber(),
-          otp
-        }
-      });
+      // Simuler un délai de vérification
+      await new Promise(resolve => setTimeout(resolve, 1000));
 
-      if (error || data?.error) {
+      // Nettoyer les OTP expirés
+      cleanupExpiredOTP();
+
+      // Vérifier si l'OTP existe et est valide
+      const storedOTP = otpStorage[fullPhoneNumber];
+
+      if (!storedOTP) {
         toast({
           variant: "destructive",
-          title: "Erreur de vérification",
-          description: data?.error || error.message || "Code OTP invalide"
+          title: "Code expiré",
+          description: "Le code a expiré. Veuillez demander un nouveau code."
         });
         return;
       }
 
-      if (data.success) {
+      if (storedOTP.otp !== otp) {
         toast({
-          title: "Numéro vérifié!",
-          description: "Maintenant complétez vos informations personnelles."
+          variant: "destructive",
+          title: "Code invalide",
+          description: "Le code saisi est incorrect. Veuillez réessayer."
         });
-        onSuccess(getFullPhoneNumber());
+        return;
       }
+
+      // Supprimer l'OTP utilisé
+      delete otpStorage[fullPhoneNumber];
+
+      // Simuler la création d'un utilisateur
+      const mockUser = {
+        id: `user_${Date.now()}`,
+        phone: fullPhoneNumber,
+        verified: true,
+        created_at: new Date().toISOString()
+      };
+
+      console.log('Utilisateur créé:', mockUser);
+
+      toast({
+        title: "Numéro vérifié!",
+        description: "Votre numéro a été vérifié avec succès."
+      });
+      
+      onSuccess(fullPhoneNumber);
 
     } catch (error) {
       console.error('Error verifying OTP:', error);
@@ -190,9 +240,19 @@ export const PhoneAuth: React.FC<PhoneAuthProps> = ({ onSuccess }) => {
 
   const isPhoneValid = validateTogoPhone(phoneNumber);
 
+  // Afficher les codes de test en développement
+  const showTestCodes = process.env.NODE_ENV === 'development';
+
   if (step === 'phone') {
     return (
       <div className="space-y-4">
+        {showTestCodes && (
+          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4">
+            <p className="text-xs text-yellow-700 font-medium mb-1">🔧 Mode développement</p>
+            <p className="text-xs text-yellow-600">Codes de test: 123456, 000000, 999999</p>
+          </div>
+        )}
+        
         <div className="space-y-2">
           <Label htmlFor="phone-signup">Numéro de téléphone (Togo)</Label>
           <div className="relative">
@@ -263,6 +323,15 @@ export const PhoneAuth: React.FC<PhoneAuthProps> = ({ onSuccess }) => {
 
   return (
     <div className="space-y-4">
+      {showTestCodes && (
+        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
+          <p className="text-xs text-yellow-700 font-medium mb-1">🔧 Code de test</p>
+          <p className="text-xs text-yellow-600">
+            Utilisez: <strong>{otpStorage[getFullPhoneNumber()]?.otp || 'Code généré'}</strong>
+          </p>
+        </div>
+      )}
+
       <div className="text-center space-y-2">
         <Badge variant="secondary" className="mb-2">
           <Phone className="w-3 h-3 mr-1" />

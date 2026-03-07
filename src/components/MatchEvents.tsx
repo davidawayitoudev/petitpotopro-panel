@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Goal, Clock, AlertTriangle } from 'lucide-react';
-import { formatTogoLocalTime } from '@/lib/dateUtils';
+import { Clock } from 'lucide-react';
 
+// Types
 interface Player {
   id: string;
   first_name: string;
@@ -32,61 +31,133 @@ interface MatchEventsProps {
   matchId: string;
 }
 
+// Données constantes pour les événements de match
+const MOCK_EVENTS: MatchEvent[] = [
+  {
+    id: '1',
+    type: 'goal',
+    minute: 23,
+    player_id: 'p1',
+    team_id: 't1',
+    created_at: new Date().toISOString(),
+    players: {
+      id: 'p1',
+      first_name: 'Kang-in',
+      last_name: 'Lee',
+      team_id: 't1'
+    },
+    teams: {
+      id: 't1',
+      name: 'Paris Saint-Germain'
+    }
+  },
+  {
+    id: '2',
+    type: 'card',
+    minute: 45,
+    player_id: 'p2',
+    team_id: 't2',
+    created_at: new Date().toISOString(),
+    players: {
+      id: 'p2',
+      first_name: 'Nicolas',
+      last_name: 'Tagliafico',
+      team_id: 't2'
+    },
+    teams: {
+      id: 't2',
+      name: 'Olympique de Marseille'
+    }
+  },
+  {
+    id: '3',
+    type: 'goal',
+    minute: 67,
+    player_id: 'p3',
+    team_id: 't1',
+    created_at: new Date().toISOString(),
+    players: {
+      id: 'p3',
+      first_name: 'Kylian',
+      last_name: 'Mbappé',
+      team_id: 't1'
+    },
+    teams: {
+      id: 't1',
+      name: 'Paris Saint-Germain'
+    }
+  },
+  {
+    id: '4',
+    type: 'substitution',
+    minute: 72,
+    player_id: 'p4',
+    team_id: 't2',
+    created_at: new Date().toISOString(),
+    players: {
+      id: 'p4',
+      first_name: 'Amine',
+      last_name: 'Harit',
+      team_id: 't2'
+    },
+    teams: {
+      id: 't2',
+      name: 'Olympique de Marseille'
+    }
+  },
+  {
+    id: '5',
+    type: 'own_goal',
+    minute: 89,
+    player_id: 'p5',
+    team_id: 't2',
+    created_at: new Date().toISOString(),
+    players: {
+      id: 'p5',
+      first_name: 'Leonardo',
+      last_name: 'Balerdi',
+      team_id: 't2'
+    },
+    teams: {
+      id: 't2',
+      name: 'Olympique de Marseille'
+    }
+  }
+];
+
 const MatchEvents: React.FC<MatchEventsProps> = ({ matchId }) => {
   const [events, setEvents] = useState<MatchEvent[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    loadEvents();
-  }, [matchId]);
-
-  const loadEvents = async () => {
-    try {
-      const { data: eventsData } = await supabase
-        .from('match_events')
-        .select(`
-          *,
-          players(id, first_name, last_name, team_id),
-          teams(id, name)
-        `)
-        .eq('match_id', matchId)
-        .order('minute', { ascending: true });
-
-      if (eventsData) setEvents(eventsData);
-    } catch (error) {
-      console.error('Error loading events:', error);
-    } finally {
+    // Simuler le chargement des données
+    setLoading(true);
+    
+    // Filtrer les événements pour le match spécifique (simulé)
+    setTimeout(() => {
+      // Pour simuler différents matchs, on peut retourner tous les événements
+      // ou filtrer selon matchId si nécessaire
+      setEvents(MOCK_EVENTS);
       setLoading(false);
-    }
-  };
-
-  // const getEventIcon = (type: string) => {
-  //   switch (type) {
-  //     case 'goal':
-  //       return <Goal className="h-4 w-4 text-green-600" />;
-  //     case 'card':
-  //       return <AlertTriangle className="h-4 w-4 text-yellow-600" />;
-  //     default:
-  //       return <Clock className="h-4 w-4" />;
-  //   }
-  // };
+    }, 500); // Délai pour simuler le chargement
+  }, [matchId]);
 
   const getEventIcon = (eventType: string) => {
     switch (eventType) {
       case 'goal':
         return '⚽';
       case 'own_goal':
-        return '⚽';
+        return '⚽ (csc)';
       case 'card':
         return '🟨';
-      case 'card':
+      case 'red_card':
         return '🟥';
       case 'substitution':
         return '🔄';
       case 'penalty':
-        return '⚽';
+        return '⚽ (pen)';
       default:
-        return '🔄';
+        return '📋';
     }
   };
 
@@ -94,17 +165,47 @@ const MatchEvents: React.FC<MatchEventsProps> = ({ matchId }) => {
     switch (type) {
       case 'goal':
         return 'But';
+      case 'own_goal':
+        return 'But contre son camp';
       case 'card':
-        return 'Carton';
+        return 'Carton jaune';
+      case 'red_card':
+        return 'Carton rouge';
       case 'substitution':
         return 'Remplacement';
+      case 'penalty':
+        return 'Penalty';
       default:
         return type;
     }
   };
 
+  const formatLocalTime = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleTimeString('fr-FR', {
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  };
+
   if (loading) {
-    return <div className="flex justify-center p-4">Chargement...</div>;
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Clock className="h-5 w-5" />
+            Événements du Match
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex justify-center p-4">
+            <div className="animate-pulse text-muted-foreground">
+              Chargement des événements...
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    );
   }
 
   return (
@@ -118,17 +219,19 @@ const MatchEvents: React.FC<MatchEventsProps> = ({ matchId }) => {
       <CardContent>
         {events.length === 0 ? (
           <p className="text-center text-muted-foreground py-4">
-            Aucun événement enregistré
+            Aucun événement enregistré pour ce match
           </p>
         ) : (
-          <div className="space-y-3 max-h-96 overflow-y-auto">
+          <div className="space-y-3 max-h-96 overflow-y-auto pr-2">
             {events.map((event) => (
               <div
                 key={event.id}
-                className="flex items-center justify-between p-3 border rounded-lg"
+                className="flex items-center justify-between p-3 border rounded-lg hover:bg-gray-50 transition-colors"
               >
                 <div className="flex items-center gap-3">
-                  {getEventIcon(event.type)}
+                  <span className="text-xl" role="img" aria-label={event.type}>
+                    {getEventIcon(event.type)}
+                  </span>
                   <div>
                     <div className="font-medium">
                       {getEventLabel(event.type)}
@@ -139,13 +242,16 @@ const MatchEvents: React.FC<MatchEventsProps> = ({ matchId }) => {
                       )}
                     </div>
                     <div className="text-sm text-muted-foreground">
-                      {event.players ? `${event.players.first_name} ${event.players.last_name}` : "Joueur non spécifié"} 
+                      {event.players 
+                        ? `${event.players.first_name} ${event.players.last_name}`
+                        : "Joueur non spécifié"
+                      } 
                       {event.teams?.name && ` (${event.teams.name})`}
                     </div>
                   </div>
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  {formatTogoLocalTime(event.created_at)}
+                  {formatLocalTime(event.created_at)}
                 </div>
               </div>
             ))}

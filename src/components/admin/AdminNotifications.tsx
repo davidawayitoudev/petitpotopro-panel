@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { formatTogoLocalDateTime } from '@/lib/dateUtils';
-import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -13,10 +12,105 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Badge } from '@/components/ui/badge';
 import { Bell, Plus, Send } from 'lucide-react';
 
+// Types
+interface Notification {
+  id: string;
+  user_id: string;
+  message: string;
+  type: 'system' | 'match' | 'wallet';
+  match_id: string | null;
+  created_at: string;
+  is_read: boolean;
+}
+
+interface Match {
+  id: string;
+  home_team: string;
+  away_team: string;
+  start_time: string;
+}
+
+interface Bet {
+  user_id: string;
+  match_id: string;
+}
+
+interface UserProfile {
+  user_id: string;
+}
+
+// Données mockées
+const MOCK_MATCHES: Match[] = [
+  {
+    id: '1',
+    home_team: 'Étoile Filante',
+    away_team: 'ASKO',
+    start_time: new Date().toISOString()
+  },
+  {
+    id: '2',
+    home_team: 'ASC Kara',
+    away_team: 'Dynamic Togolais',
+    start_time: new Date().toISOString()
+  },
+  {
+    id: '3',
+    home_team: 'Gomido',
+    away_team: 'Unisport',
+    start_time: new Date().toISOString()
+  }
+];
+
+const MOCK_USER_PROFILES: UserProfile[] = [
+  { user_id: 'user1' },
+  { user_id: 'user2' },
+  { user_id: 'user3' },
+  { user_id: 'user4' },
+  { user_id: 'user5' }
+];
+
+const MOCK_BETS: Bet[] = [
+  { user_id: 'user1', match_id: '1' },
+  { user_id: 'user2', match_id: '1' },
+  { user_id: 'user3', match_id: '2' },
+  { user_id: 'user4', match_id: '2' },
+  { user_id: 'user5', match_id: '3' }
+];
+
+const MOCK_NOTIFICATIONS: Notification[] = [
+  {
+    id: '1',
+    user_id: 'user1',
+    message: 'Bienvenue sur la plateforme de paris !',
+    type: 'system',
+    match_id: null,
+    created_at: new Date(Date.now() - 3600000).toISOString(),
+    is_read: true
+  },
+  {
+    id: '2',
+    user_id: 'user2',
+    message: 'Votre pari sur le match Étoile Filante vs ASKO a été confirmé',
+    type: 'match',
+    match_id: '1',
+    created_at: new Date(Date.now() - 7200000).toISOString(),
+    is_read: false
+  },
+  {
+    id: '3',
+    user_id: 'user3',
+    message: 'Dépôt de 5000 FCFA effectué avec succès',
+    type: 'wallet',
+    match_id: null,
+    created_at: new Date(Date.now() - 86400000).toISOString(),
+    is_read: false
+  }
+];
+
 export const AdminNotifications: React.FC = () => {
   const { toast } = useToast();
-  const [notifications, setNotifications] = useState<any[]>([]);
-  const [matches, setMatches] = useState<any[]>([]);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [matches, setMatches] = useState<Match[]>([]);
   const [loading, setLoading] = useState(true);
   const [newNotification, setNewNotification] = useState({
     message: '',
@@ -31,16 +125,13 @@ export const AdminNotifications: React.FC = () => {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [notificationsResult, matchesResult] = await Promise.all([
-        supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(50),
-        supabase.from('matches').select('id, home_team, away_team').order('start_time', { ascending: false })
-      ]);
-
-      if (notificationsResult.error) throw notificationsResult.error;
-      if (matchesResult.error) throw matchesResult.error;
-
-      setNotifications(notificationsResult.data || []);
-      setMatches(matchesResult.data || []);
+      
+      // Simulation d'appels API avec setTimeout
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      
+      setNotifications(MOCK_NOTIFICATIONS);
+      setMatches(MOCK_MATCHES);
+      
     } catch (error) {
       console.error('Error loading notifications data:', error);
       toast({
@@ -64,26 +155,21 @@ export const AdminNotifications: React.FC = () => {
         return;
       }
 
-      // Get target users
+      // Simulation de récupération des utilisateurs cibles
       let userIds: string[] = [];
+      
       if (newNotification.match_id) {
-        // Get users who bet on this match
-        const { data: betsData, error: betsError } = await supabase
-          .from('bets')
-          .select('user_id')
-          .eq('match_id', newNotification.match_id);
-        
-        if (betsError) throw betsError;
-        userIds = [...new Set(betsData.map(bet => bet.user_id))];
+        // Filtrer les paris pour le match sélectionné
+        userIds = MOCK_BETS
+          .filter(bet => bet.match_id === newNotification.match_id)
+          .map(bet => bet.user_id);
       } else {
-        // Send to all users
-        const { data: usersData, error: usersError } = await supabase
-          .from('user_profiles')
-          .select('user_id');
-        
-        if (usersError) throw usersError;
-        userIds = usersData.map(user => user.user_id);
+        // Tous les utilisateurs
+        userIds = MOCK_USER_PROFILES.map(user => user.user_id);
       }
+
+      // Supprimer les doublons
+      userIds = [...new Set(userIds)];
 
       if (userIds.length === 0) {
         toast({
@@ -94,18 +180,11 @@ export const AdminNotifications: React.FC = () => {
         return;
       }
 
-      // Create notifications for all target users
-      const notifications = userIds.map(userId => ({
-        user_id: userId,
-        message: newNotification.message.trim(),
-        type: newNotification.type,
-        match_id: newNotification.match_id || null
-      }));
+      // Simulation d'envoi de notifications
+      await new Promise(resolve => setTimeout(resolve, 1500));
 
-      const { error } = await supabase.from('notifications').insert(notifications);
-      if (error) throw error;
-
-      await supabase.rpc('log_admin_action', {
+      // Simulation de log admin
+      console.log('Admin action logged:', {
         action_text: 'Envoyé une notification',
         details_json: { ...newNotification, user_count: userIds.length }
       });
@@ -115,8 +194,20 @@ export const AdminNotifications: React.FC = () => {
         description: `Notification envoyée à ${userIds.length} utilisateur(s)` 
       });
       
+      // Ajouter une notification mockée à la liste
+      const newMockNotification: Notification = {
+        id: (notifications.length + 1).toString(),
+        user_id: 'admin',
+        message: newNotification.message.trim(),
+        type: newNotification.type as 'system' | 'match' | 'wallet',
+        match_id: newNotification.match_id || null,
+        created_at: new Date().toISOString(),
+        is_read: false
+      };
+      
+      setNotifications([newMockNotification, ...notifications]);
       setNewNotification({ message: '', type: 'system', match_id: '' });
-      await loadData();
+      
     } catch (error) {
       console.error('Error sending notification:', error);
       toast({
@@ -145,14 +236,19 @@ export const AdminNotifications: React.FC = () => {
     }
   };
 
-  const getMatchDisplay = (matchId: string) => {
+  const getMatchDisplay = (matchId: string | null) => {
     if (!matchId) return 'N/A';
     const match = matches.find(m => m.id === matchId);
     return match ? `${match.home_team} vs ${match.away_team}` : 'N/A';
   };
 
   if (loading) {
-    return <div className="p-6 text-center">Chargement des notifications...</div>;
+    return (
+      <div className="p-6 text-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto"></div>
+        <p className="mt-2">Chargement des notifications...</p>
+      </div>
+    );
   }
 
   return (

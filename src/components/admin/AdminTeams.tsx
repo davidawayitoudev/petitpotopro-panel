@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { formatTogoLocalDate } from '@/lib/dateUtils';
-import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -13,15 +12,71 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Plus, Upload, Edit, Trash2, Users } from 'lucide-react';
 import AdminPlayers from './AdminPlayers';
 
+// Types
+interface Team {
+  id: string;
+  name: string;
+  logo_url: string | null;
+  created_at: string;
+}
+
+interface Match {
+  id: string;
+  home_team_id: string;
+  away_team_id: string;
+}
+
+// Données mockées
+const MOCK_TEAMS: Team[] = [
+  {
+    id: 'team-1',
+    name: 'Étoile Filante',
+    logo_url: null,
+    created_at: new Date(Date.now() - 30 * 86400000).toISOString()
+  },
+  {
+    id: 'team-2',
+    name: 'ASKO',
+    logo_url: null,
+    created_at: new Date(Date.now() - 25 * 86400000).toISOString()
+  },
+  {
+    id: 'team-3',
+    name: 'ASC Kara',
+    logo_url: null,
+    created_at: new Date(Date.now() - 20 * 86400000).toISOString()
+  },
+  {
+    id: 'team-4',
+    name: 'Dynamic Togolais',
+    logo_url: null,
+    created_at: new Date(Date.now() - 15 * 86400000).toISOString()
+  },
+  {
+    id: 'team-5',
+    name: 'Gomido',
+    logo_url: null,
+    created_at: new Date(Date.now() - 10 * 86400000).toISOString()
+  }
+];
+
+const MOCK_MATCHES: Match[] = [
+  { id: 'match-1', home_team_id: 'team-1', away_team_id: 'team-2' },
+  { id: 'match-2', home_team_id: 'team-3', away_team_id: 'team-4' },
+  { id: 'match-3', home_team_id: 'team-1', away_team_id: 'team-3' }
+];
+
 export const AdminTeams: React.FC = () => {
   const { toast } = useToast();
-  const [teams, setTeams] = useState<any[]>([]);
+  const [teams, setTeams] = useState<Team[]>([]);
+  const [matches, setMatches] = useState<Match[]>([]);
   const [loading, setLoading] = useState(true);
-  const [editingTeam, setEditingTeam] = useState<any>(null);
+  const [editingTeam, setEditingTeam] = useState<Team | null>(null);
   const [newTeam, setNewTeam] = useState({
     name: '',
     logo: null as File | null
   });
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
 
   useEffect(() => {
     loadTeams();
@@ -30,13 +85,13 @@ export const AdminTeams: React.FC = () => {
   const loadTeams = async () => {
     try {
       setLoading(true);
-      const { data, error } = await supabase
-        .from('teams')
-        .select('*')
-        .order('name');
-
-      if (error) throw error;
-      setTeams(data || []);
+      
+      // Simulation de chargement
+      await new Promise(resolve => setTimeout(resolve, 800));
+      
+      setTeams(MOCK_TEAMS);
+      setMatches(MOCK_MATCHES);
+      
     } catch (error) {
       console.error('Error loading teams:', error);
       toast({
@@ -60,73 +115,77 @@ export const AdminTeams: React.FC = () => {
         return;
       }
 
-      let logoUrl = null;
-      
-      if (newTeam.logo) {
-        const fileName = `${Date.now()}-${newTeam.logo.name}`;
-        const { error: uploadError } = await supabase.storage
-          .from('team-logos')
-          .upload(fileName, newTeam.logo);
-        
-        if (uploadError) throw uploadError;
-        
-        const { data: urlData } = supabase.storage
-          .from('team-logos')
-          .getPublicUrl(fileName);
-        
-        logoUrl = urlData.publicUrl;
-      }
+      // Vérifier si le nom existe déjà
+      const nameExists = teams.some(team => 
+        team.name.toLowerCase() === newTeam.name.trim().toLowerCase()
+      );
 
-      const { error } = await supabase.from('teams').insert([{
-        name: newTeam.name.trim(),
-        logo_url: logoUrl
-      }]);
-      
-      if (error) throw error;
-
-      await supabase.rpc('log_admin_action', {
-        action_text: 'Créé une nouvelle équipe',
-        details_json: { name: newTeam.name }
-      });
-
-      toast({ title: "Succès", description: "Équipe créée avec succès" });
-      setNewTeam({ name: '', logo: null });
-      await loadTeams();
-    } catch (error) {
-      console.error('Error creating team:', error);
-      if (error.message?.includes('duplicate')) {
+      if (nameExists) {
         toast({
           title: "Erreur",
           description: "Une équipe avec ce nom existe déjà",
           variant: "destructive"
         });
-      } else {
-        toast({
-          title: "Erreur",
-          description: "Impossible de créer l'équipe",
-          variant: "destructive"
-        });
+        return;
       }
+
+      let logoUrl = null;
+      
+      // Simulation d'upload de logo
+      if (newTeam.logo) {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        // Créer une URL temporaire pour le preview
+        logoUrl = URL.createObjectURL(newTeam.logo);
+      }
+
+      // Création de la nouvelle équipe
+      const newTeamData: Team = {
+        id: `team-${Date.now()}`,
+        name: newTeam.name.trim(),
+        logo_url: logoUrl,
+        created_at: new Date().toISOString()
+      };
+
+      // Simulation de log admin
+      console.log('Admin action logged:', {
+        action_text: 'Créé une nouvelle équipe',
+        details_json: { name: newTeam.name }
+      });
+
+      setTeams(prev => [...prev, newTeamData]);
+      
+      toast({ title: "Succès", description: "Équipe créée avec succès" });
+      setNewTeam({ name: '', logo: null });
+      setLogoPreview(null);
+      
+    } catch (error) {
+      console.error('Error creating team:', error);
+      toast({
+        title: "Erreur",
+        description: "Impossible de créer l'équipe",
+        variant: "destructive"
+      });
     }
   };
 
-  const updateTeam = async (teamId: string, updates: any) => {
+  const updateTeam = async (teamId: string, updates: Partial<Team>) => {
     try {
-      const { error } = await supabase
-        .from('teams')
-        .update(updates)
-        .eq('id', teamId);
-      
-      if (error) throw error;
+      // Simulation de mise à jour
+      await new Promise(resolve => setTimeout(resolve, 500));
 
-      await supabase.rpc('log_admin_action', {
+      setTeams(prev => prev.map(team => 
+        team.id === teamId ? { ...team, ...updates } : team
+      ));
+
+      // Simulation de log admin
+      console.log('Admin action logged:', {
         action_text: 'Mis à jour une équipe',
         details_json: { team_id: teamId, updates }
       });
 
       toast({ title: "Succès", description: "Équipe mise à jour" });
       setEditingTeam(null);
-      await loadTeams();
+      
     } catch (error) {
       console.error('Error updating team:', error);
       toast({
@@ -139,16 +198,12 @@ export const AdminTeams: React.FC = () => {
 
   const deleteTeam = async (teamId: string) => {
     try {
-      // Check if team is used in any matches
-      const { data: matches, error: matchError } = await supabase
-        .from('matches')
-        .select('id')
-        .or(`home_team_id.eq.${teamId},away_team_id.eq.${teamId}`)
-        .limit(1);
+      // Vérifier si l'équipe est utilisée dans des matchs
+      const teamInMatches = matches.some(match => 
+        match.home_team_id === teamId || match.away_team_id === teamId
+      );
 
-      if (matchError) throw matchError;
-
-      if (matches && matches.length > 0) {
+      if (teamInMatches) {
         toast({
           title: "Erreur",
           description: "Impossible de supprimer une équipe utilisée dans des matchs",
@@ -157,20 +212,19 @@ export const AdminTeams: React.FC = () => {
         return;
       }
 
-      const { error } = await supabase
-        .from('teams')
-        .delete()
-        .eq('id', teamId);
-      
-      if (error) throw error;
+      // Simulation de suppression
+      await new Promise(resolve => setTimeout(resolve, 500));
 
-      await supabase.rpc('log_admin_action', {
+      setTeams(prev => prev.filter(team => team.id !== teamId));
+
+      // Simulation de log admin
+      console.log('Admin action logged:', {
         action_text: 'Supprimé une équipe',
         details_json: { team_id: teamId }
       });
 
       toast({ title: "Succès", description: "Équipe supprimée" });
-      await loadTeams();
+      
     } catch (error) {
       console.error('Error deleting team:', error);
       toast({
@@ -205,11 +259,23 @@ export const AdminTeams: React.FC = () => {
       }
       
       setNewTeam(prev => ({ ...prev, logo: file }));
+      
+      // Créer un aperçu
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setLogoPreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
     }
   };
 
   if (loading) {
-    return <div className="p-6 text-center">Chargement des équipes...</div>;
+    return (
+      <div className="p-6 text-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto"></div>
+        <p className="mt-2">Chargement des équipes...</p>
+      </div>
+    );
   }
 
   return (
@@ -260,6 +326,17 @@ export const AdminTeams: React.FC = () => {
                           Format: PNG, JPG, JPEG. Taille max: 5MB
                         </p>
                       </div>
+                      {logoPreview && (
+                        <div className="flex items-center space-x-2">
+                          <Avatar className="h-12 w-12">
+                            <AvatarImage src={logoPreview} alt={newTeam.name} />
+                            <AvatarFallback>{newTeam.name.slice(0, 2).toUpperCase()}</AvatarFallback>
+                          </Avatar>
+                          <p className="text-sm text-muted-foreground">
+                            Aperçu du logo
+                          </p>
+                        </div>
+                      )}
                       {newTeam.logo && (
                         <div>
                           <p className="text-sm text-muted-foreground">
@@ -290,7 +367,7 @@ export const AdminTeams: React.FC = () => {
                     <TableRow key={team.id}>
                       <TableCell>
                         <Avatar>
-                          <AvatarImage src={team.logo_url} alt={team.name} />
+                          <AvatarImage src={team.logo_url || undefined} alt={team.name} />
                           <AvatarFallback>
                             {team.name.slice(0, 2).toUpperCase()}
                           </AvatarFallback>
@@ -349,7 +426,9 @@ export const AdminTeams: React.FC = () => {
                 <Label>Nom de l'équipe</Label>
                 <Input
                   value={editingTeam.name}
-                  onChange={(e) => setEditingTeam(prev => ({ ...prev, name: e.target.value }))}
+                  onChange={(e) => setEditingTeam(prev => 
+                    prev ? { ...prev, name: e.target.value } : null
+                  )}
                 />
               </div>
               <Button 
