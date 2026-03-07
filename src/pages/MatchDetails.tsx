@@ -91,12 +91,12 @@ const MatchDetails = () => {
     const marketId = `${match.id}_${market}`; 
     const displayPrediction = `${market}: ${label}`; 
     
-    // On cherche si un pari existe déjà pour CE marché sur CE match
+  
     const existingSelection = selections.find(s => s.id === marketId);
 
     if (existingSelection) {
       if (existingSelection.prediction === displayPrediction) {
-        // Le joueur a cliqué sur le même bouton -> on annule le pari
+        
         removeSelectionById(marketId);
       } else {
         

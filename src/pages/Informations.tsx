@@ -6,32 +6,35 @@ import { Loader2, Calendar, Trophy, Users, Star, LayoutGrid, Network, ShieldChec
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { TeamAvatar } from "@/components/TeamAvatar";
+import MatchVoting from "@/components/MatchVoting"; 
 
 const TournamentHub = () => {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("news");
 
-  // Nos super States pour stocker les vraies données de l'API
   const [informations, setInformations] = useState<any[]>([]);
   const [teams, setTeams] = useState<any[]>([]);
   const [poules, setPoules] = useState<any[]>([]);
   const [arbitres, setArbitres] = useState<any[]>([]);
   const [players, setPlayers] = useState<any[]>([]);
+  
+  // Nouveau State pour stocker le dernier match terminé (pour le vote)
+  const [latestFinishedMatch, setLatestFinishedMatch] = useState<any>(null);
 
   useEffect(() => {
     const fetchAllData = async () => {
       setLoading(true);
       try {
-        // On lance toutes les requêtes en parallèle !
-        const [resInfos, resTeams, resPoules, resArbitres, resPlayers] = await Promise.allSettled([
+        // On rajoute la requête pour récupérer les matchs afin de trouver le dernier match terminé
+        const [resInfos, resTeams, resPoules, resArbitres, resPlayers, resMatchs] = await Promise.allSettled([
           api.get('/infos'),
           api.get('/teams'),
           api.get('/poules'),
-          api.get('/arbitres/search').catch(() => api.get('/arbitres')), // Fallback au cas où le /search bug
-          api.get('/players')
+          api.get('/arbitres/search').catch(() => api.get('/arbitres')),
+          api.get('/players'),
+          api.get('/matchs') // Fetch des matchs
         ]);
 
-        // 1. Infos
         if (resInfos.status === 'fulfilled' && resInfos.value.data) {
           const mappedInfos = resInfos.value.data.map((info: any) => ({
             id: info.id,
@@ -43,24 +46,32 @@ const TournamentHub = () => {
           setInformations(mappedInfos);
         }
 
-        // 2. Teams (Pour le classement)
         if (resTeams.status === 'fulfilled' && resTeams.value.data) {
           setTeams(resTeams.value.data);
         }
 
-        // 3. Poules
         if (resPoules.status === 'fulfilled' && resPoules.value.data) {
           setPoules(resPoules.value.data);
         }
 
-        // 4. Arbitres
         if (resArbitres.status === 'fulfilled' && resArbitres.value.data) {
           setArbitres(resArbitres.value.data);
         }
 
-        // 5. Joueurs
         if (resPlayers.status === 'fulfilled' && resPlayers.value.data) {
           setPlayers(resPlayers.value.data);
+        }
+
+        // Logique pour isoler le dernier match terminé
+        if (resMatchs.status === 'fulfilled' && resMatchs.value.data) {
+          const matches = resMatchs.value.data;
+          const finishedMatches = matches.filter((m: any) => m.etat === 'TERMINE');
+          // On trie du plus récent au plus ancien
+          finishedMatches.sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime());
+          
+          if (finishedMatches.length > 0) {
+            setLatestFinishedMatch(finishedMatches[0]);
+          }
         }
 
       } catch (error) {
@@ -73,9 +84,9 @@ const TournamentHub = () => {
     fetchAllData();
   }, []);
 
-  // --- LOGIQUE DE CLASSEMENT ---
-  // On trie toutes les équipes par points (du plus grand au plus petit)
   const sortedTeams = [...teams].sort((a, b) => (b.points || 0) - (a.points || 0));
+  // On trie les joueurs par nombre de buts pour les stats globales
+  const topScorers = [...players].sort((a, b) => (b.buts || 0) - (a.buts || 0));
 
   return (
     <WalletProvider>
@@ -84,7 +95,6 @@ const TournamentHub = () => {
         
         <div className="container mx-auto max-w-2xl px-4 py-6">
           
-          {/* EN-TÊTE DU TOURNOI */}
           <div className="bg-gradient-to-br from-green-700 to-green-900 rounded-3xl p-6 text-white mb-6 shadow-xl relative overflow-hidden">
             <Trophy className="absolute -right-6 -bottom-6 w-32 h-32 text-white opacity-10" />
             <div className="relative z-10">
@@ -100,7 +110,7 @@ const TournamentHub = () => {
                 { id: 'news', label: 'Actualités', icon: LayoutGrid },
                 { id: 'poules', label: 'Classement', icon: LayoutGrid },
                 { id: 'teams', label: 'Équipes & Arbitres', icon: Users },
-                { id: 'votes', label: 'Joueurs & Votes', icon: Star },
+                { id: 'votes', label: 'Votes & Joueurs', icon: Star },
                 { id: 'knockout', label: 'Phases Finales', icon: Network },
               ].map((tab) => (
                 <TabsTrigger 
@@ -141,7 +151,7 @@ const TournamentHub = () => {
               )}
             </TabsContent>
 
-            {/* ONGLET 2 : POULES / CLASSEMENT (Connecté API /teams) */}
+            {/* ONGLET 2 : POULES / CLASSEMENT */}
             <TabsContent value="poules" className="animate-in fade-in duration-300">
               {loading ? (
                 <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-green-600" /></div>
@@ -157,7 +167,6 @@ const TournamentHub = () => {
                   </div>
                   <CardContent className="p-0">
                     {sortedTeams.map((team, idx) => {
-                      // Calcul de la différence de buts
                       const diffButs = (team.butMarques || 0) - (team.butConcedes || 0);
                       const diffStr = diffButs > 0 ? `+${diffButs}` : diffButs;
 
@@ -192,7 +201,6 @@ const TournamentHub = () => {
                 <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-green-600" /></div>
               ) : (
                 <>
-                  {/* Section Arbitres */}
                   <div>
                     <h3 className="font-black uppercase italic text-gray-800 mb-3 flex items-center gap-2">
                       <ShieldCheck className="w-5 h-5 text-green-600" /> Les Officiels
@@ -210,7 +218,6 @@ const TournamentHub = () => {
                     </div>
                   </div>
 
-                  {/* Section Équipes */}
                   <div>
                     <h3 className="font-black uppercase italic text-gray-800 mb-3 flex items-center gap-2">
                       <Users className="w-5 h-5 text-green-600" /> Les Clubs Engagés
@@ -233,22 +240,49 @@ const TournamentHub = () => {
               )}
             </TabsContent>
 
-            {/* ONGLET 4 : JOUEURS ET VOTES */}
+            {/* ONGLET 4 : VOTES ET STATS DES JOUEURS */}
             <TabsContent value="votes" className="animate-in fade-in duration-300">
               <div className="bg-orange-500 text-white rounded-3xl p-6 shadow-lg mb-6 text-center">
                 <Star className="w-10 h-10 mx-auto mb-2 fill-white opacity-90" />
                 <h3 className="font-black text-xl uppercase italic">Homme du Match</h3>
-                <p className="text-xs mt-1 text-orange-100">Soutenez votre joueur favori pour cette journée !</p>
+                <p className="text-xs mt-1 text-orange-100">Votez pour le meilleur joueur de la dernière rencontre !</p>
               </div>
 
+              {/* MODULE DE VOTE INTÉGRÉ ICI (Pour le dernier match terminé) */}
+              {latestFinishedMatch ? (
+                <div className="mb-8">
+                  <div className="flex items-center gap-2 mb-3 px-2">
+                    <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
+                    <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Dernier Match : {latestFinishedMatch.home?.name} vs {latestFinishedMatch.away?.name}</span>
+                  </div>
+                  <MatchVoting 
+                    matchId={latestFinishedMatch.id} 
+                    homeTeamId={latestFinishedMatch.home?.id || latestFinishedMatch.home} 
+                    awayTeamId={latestFinishedMatch.away?.id || latestFinishedMatch.away} 
+                    matchStatus="finished" 
+                  />
+                </div>
+              ) : (
+                <div className="text-center py-8 bg-gray-50 rounded-3xl border border-dashed border-gray-200 mb-8">
+                  <p className="text-gray-500 text-sm font-medium">Aucun vote ouvert pour le moment.</p>
+                  <p className="text-xs text-gray-400 mt-1">Les votes s'activeront à la fin du prochain match.</p>
+                </div>
+              )}
+
+              {/* CLASSEMENT DES JOUEURS (Top Buteurs/Passeurs) */}
+              <h3 className="font-black uppercase italic text-gray-800 mb-4 flex items-center gap-2 mt-8">
+                <Trophy className="w-5 h-5 text-green-600" /> Stats Globales
+              </h3>
+              
               {loading ? (
-                <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-green-600" /></div>
+                <div className="flex justify-center py-10"><Loader2 className="w-8 h-8 animate-spin text-green-600" /></div>
               ) : (
                 <div className="space-y-3">
-                  {players.length > 0 ? players.map((player, idx) => (
+                  {topScorers.length > 0 ? topScorers.map((player, idx) => (
                     <div key={player.id || idx} className="bg-white p-3 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between">
                       <div className="flex items-center gap-3">
-                        <TeamAvatar logoUrl={player.avatar} name={player.lastname || 'Joueur'} size="w-12 h-12" />
+                        <span className={`font-black w-4 text-center text-sm ${idx < 3 ? 'text-orange-500' : 'text-gray-400'}`}>{idx + 1}</span>
+                        <TeamAvatar logoUrl={player.avatar} name={player.lastname || 'Joueur'} size="w-10 h-10" />
                         <div>
                           <h4 className="font-bold text-sm text-gray-900">{player.firstname} <span className="uppercase">{player.lastname}</span></h4>
                           <p className="text-[10px] text-gray-500 font-bold">
@@ -256,9 +290,6 @@ const TournamentHub = () => {
                           </p>
                         </div>
                       </div>
-                      <button className="bg-green-50 hover:bg-green-600 text-green-700 hover:text-white transition-colors text-xs font-black uppercase px-4 py-2 rounded-xl">
-                        Voter
-                      </button>
                     </div>
                   )) : (
                     <div className="text-center py-10 bg-gray-50 rounded-3xl border border-dashed text-gray-400 text-sm">Aucun joueur trouvé.</div>
@@ -267,7 +298,7 @@ const TournamentHub = () => {
               )}
             </TabsContent>
 
-            {/* ONGLET 5 : PHASES FINALES (Mock temporaire) */}
+            {/* ONGLET 5 : PHASES FINALES */}
             <TabsContent value="knockout" className="animate-in fade-in duration-300">
                <div className="text-center py-20 bg-gray-50 rounded-3xl border-2 border-dashed">
                   <Network className="w-10 h-10 mx-auto mb-3 text-gray-300" />
