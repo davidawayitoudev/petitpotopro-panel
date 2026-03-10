@@ -152,8 +152,7 @@ export function ComboBetProvider({ children }: { children: React.ReactNode }) {
         const tournoiCouponBets = selections.map(s => {
           const predictionType = mapPredictionToType(s.prediction);
           return {
-            // 👈 Si on a le betId on l'envoie, sinon on fallback sur le matchId pour ne pas crasher le front
-            bet: s.betId || s.matchId, 
+            bet: { id: s.matchId }, // 👈 Intégration de la relation Backend
             selectedOptions: {
               [predictionType]: Number(s.odds)
             },

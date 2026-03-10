@@ -6,7 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
 import { api } from '@/lib/api';
-import { Loader2, Trophy, MonitorPlay, Gamepad2, Dribbble, Circle, Info, Ticket, ChevronRight, Calendar } from "lucide-react";
+import { Loader2, Trophy, MonitorPlay, Ticket, ChevronRight, Calendar, Network } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Toaster } from "@/components/ui/toaster";
 
@@ -14,29 +14,10 @@ const Index = () => {
   const [initialMatches, setInitialMatches] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
   const { user } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [activeSport, setActiveSport] = useState("football");
-
-  const sports = [
-    { id: 'football', label: 'Football', icon: Trophy },
-    { id: 'basket', label: 'Basket', icon: Dribbble },
-    { id: 'tennis', label: 'Tennis', icon: Circle },
-    { id: 'esports', label: 'Esports', icon: Gamepad2 },
-    { id: 'volley', label: 'Volley', icon: Circle },
-  ];
-
-  const handleSportClick = (sportId: string) => {
-    if (['football', 'basket'].includes(sportId)) {
-      setActiveSport(sportId);
-    } else {
-      toast({
-        title: "En travaux",
-        description: "Cette section sera bientôt disponible.",
-      });
-    }
-  };
 
   const transformMatch = (match: any): any => {
     const matchDate = new Date(match.date);
@@ -124,11 +105,19 @@ const Index = () => {
     fetchMatches();
   }, []);
 
-  const matches = initialMatches.map(transformMatch);
-  const filteredMatches = matches.filter(match => match.sport === activeSport);
+  const matches = initialMatches.map(transformMatch).filter(match => {
+    if (!searchQuery) return true;
+    const query = searchQuery.toLowerCase();
+    return (
+      match.homeTeam.toLowerCase().includes(query) ||
+      match.awayTeam.toLowerCase().includes(query) ||
+      match.leagueName.toLowerCase().includes(query)
+    );
+  });
   
-  const liveMatches = filteredMatches.filter(m => m.status === 'live');
-  const upcomingMatches = filteredMatches.filter(m => m.status === 'upcoming');
+  // On n'a plus besoin de filtrer par sport
+  const liveMatches = matches.filter(m => m.status === 'live');
+  const upcomingMatches = matches.filter(m => m.status === 'upcoming');
 
   const handleRetry = () => {
     setError(null);
@@ -137,64 +126,41 @@ const Index = () => {
 
   return (
     <div className="min-h-screen bg-[#f0f2f5] pb-24 font-sans animate-in fade-in duration-500">
-      <Header />
+      <Header onSearch={setSearchQuery} />
 
-      <div className="mb-2 overflow-x-auto no-scrollbar px-4 py-3 bg-white shadow-sm">
-        <div className="flex gap-6">
-          {sports.map((sport) => {
-            const isActive = activeSport === sport.id;
-            return (
-              <div 
-                key={sport.id} 
-                className={`flex flex-col items-center gap-1 cursor-pointer transition-all ${!isActive ? 'opacity-50 grayscale hover:grayscale-0' : ''}`}
-                onClick={() => handleSportClick(sport.id)}
-              >
-                <div className={`w-12 h-12 rounded-full flex items-center justify-center border-2 ${isActive ? 'bg-green-600 shadow-md border-green-100' : 'bg-gray-100 border-gray-200'}`}>
-                  <sport.icon className={`w-5 h-5 ${isActive ? 'text-white animate-bounce' : 'text-gray-400'}`} />
-                </div>
-                <span className={`text-[10px] font-bold uppercase ${isActive ? 'text-green-700' : 'text-gray-500 font-medium'}`}>{sport.label}</span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="container mx-auto max-w-md px-2">
+      <div className="container mx-auto max-w-md px-3 mt-4">
         {!user && (
-          <div className="mb-4 mt-2">
-            <Button onClick={() => navigate('/auth')} className="w-full bg-green-600 hover:bg-green-700 text-white font-bold shadow-sm">
+          <div className="mb-4">
+            <Button onClick={() => navigate('/auth')} className="w-full bg-[#1e9647] hover:bg-[#18803a] text-white font-bold shadow-sm h-12 rounded-xl">
               Se connecter pour parier
             </Button>
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-3 mb-6">
-      {/* Bouton Espace Tournoi (Le Hub) */}
-          <button 
-            onClick={() => navigate('/informations')}
-            className="flex items-center justify-between p-4 bg-white rounded-2xl shadow-sm border border-gray-100 hover:border-green-200 transition-all group text-left"
-          >
-            <div className="flex flex-col">
-              <div className="p-2 bg-green-50 rounded-lg mb-2 text-green-600 w-fit">
-                <Trophy className="w-5 h-5" />
-              </div>
-              <span className="font-bold text-[11px] uppercase text-gray-800 leading-none">Espace<br/>Tournoi</span>
+        {/* NOUVELLE GRILLE 3 BOUTONS */}
+        <div className="grid grid-cols-3 gap-2 mb-6">
+          {/* Bouton Espace Tournoi */}
+          <button onClick={() => navigate('/informations')} className="flex flex-col items-center justify-center p-3 bg-white rounded-2xl shadow-sm border border-gray-100 hover:border-green-200 transition-all group text-center">
+            <div className="p-2.5 bg-green-50 rounded-xl mb-2 text-green-600 group-hover:scale-110 transition-transform">
+              <Trophy className="w-6 h-6" />
             </div>
-            <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-green-500 transition-colors" />
+            <span className="font-bold text-[10px] uppercase text-gray-800 leading-tight">Le Hub<br/>Tournoi</span>
+          </button>
+
+          {/* Bouton Arbre du Tournoi (NOUVEAU) */}
+          <button onClick={() => navigate('/bracket')} className="flex flex-col items-center justify-center p-3 bg-white rounded-2xl shadow-sm border border-gray-100 hover:border-blue-200 transition-all group text-center relative overflow-hidden">
+            <div className="p-2.5 bg-blue-50 rounded-xl mb-2 text-blue-600 group-hover:scale-110 transition-transform">
+              <Network className="w-6 h-6" />
+            </div>
+            <span className="font-bold text-[10px] uppercase text-gray-800 leading-tight">Arbre<br/>Phases</span>
           </button>
 
           {/* Bouton Acheter Ticket  */}
-          <button 
-            onClick={() => navigate('/tickets')}
-            className="flex items-center justify-between p-4 bg-white rounded-2xl shadow-sm border border-gray-100 hover:bg-gray-50 transition-all group text-left"
-          >
-            <div className="flex flex-col">
-              <div className="p-2 bg-amber-50 rounded-lg mb-2 text-amber-600 w-fit">
-                <Ticket className="w-5 h-5" />
-              </div>
-              <span className="font-bold text-[11px] uppercase text-gray-800 leading-none">Acheter<br/>Ticket</span>
+          <button onClick={() => navigate('/tickets')} className="flex flex-col items-center justify-center p-3 bg-white rounded-2xl shadow-sm border border-gray-100 hover:border-amber-200 transition-all group text-center">
+            <div className="p-2.5 bg-amber-50 rounded-xl mb-2 text-amber-600 group-hover:scale-110 transition-transform">
+              <Ticket className="w-6 h-6" />
             </div>
-            <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-amber-500 transition-colors" />
+            <span className="font-bold text-[10px] uppercase text-gray-800 leading-tight">Acheter<br/>Ticket</span>
           </button>
         </div>
 
@@ -212,33 +178,35 @@ const Index = () => {
         )}
 
         {!loading && !error && (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between px-2">
+          <div className="space-y-4">
+            {/* Ligne Direct */}
+            <div className="flex items-center justify-between px-1">
               <div className="flex items-center gap-2">
-                <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
-                <h2 className="font-bold text-gray-800 uppercase text-sm tracking-wide">En Direct</h2>
+                <div className="w-2.5 h-2.5 bg-red-500 rounded-full animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.6)]" />
+                <h2 className="font-black text-gray-900 uppercase text-sm tracking-widest">En Direct</h2>
               </div>
             </div>
 
             {liveMatches.length > 0 ? (
               liveMatches.map(match => <MatchCard key={match.id} {...match} matchId={match.id} />)
             ) : (
-              <div className="text-center py-10 bg-white rounded-xl border border-gray-100 shadow-sm">
+              <div className="text-center py-8 bg-white rounded-2xl border border-gray-100 shadow-sm">
                 <MonitorPlay className="w-10 h-10 mx-auto mb-2 text-gray-300" />
-                <p className="text-sm text-gray-500">Aucun match en direct pour le moment</p>
+                <p className="text-sm font-bold text-gray-400">Aucun match en direct</p>
               </div>
             )}
 
+            {/* Ligne A venir */}
             <div className="pt-4">
-              <div className="flex items-center gap-2 px-2 mb-3">
-                <Calendar className="w-4 h-4 text-gray-600" />
-                <h2 className="font-bold text-gray-800 uppercase text-sm tracking-wide">À Venir</h2>
+              <div className="flex items-center gap-2 px-1 mb-3">
+                <Calendar className="w-4 h-4 text-[#1a2c38]" />
+                <h2 className="font-black text-gray-900 uppercase text-sm tracking-widest">À Venir</h2>
               </div>
               <div className="space-y-3">
                 {upcomingMatches.length > 0 ? (
                   upcomingMatches.map(match => <MatchCard key={match.id} {...match} matchId={match.id} />)
                 ) : (
-                  <div className="text-center py-6 text-gray-400 text-sm">Plus aucun match aujourd'hui</div>
+                  <div className="text-center py-6 text-gray-400 text-sm font-bold">Plus aucun match programmé</div>
                 )}
               </div>
             </div>

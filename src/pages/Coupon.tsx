@@ -34,18 +34,40 @@ const Coupon = () => {
   // ÉTAT DU TIROIR
   const [isExpanded, setIsExpanded] = useState(false);
 
-  // LOGIQUE DE GLISSEMENT (SWIPE)
+  // LOGIQUE DE GLISSEMENT (SWIPE) - Ajustée pour plus de fluidité
   const [touchStartY, setTouchStartY] = useState(0);
   const [touchEndY, setTouchEndY] = useState(0);
+  const [swipeOffset, setSwipeOffset] = useState(0);
 
-  const handleTouchStart = (e: React.TouchEvent) => setTouchStartY(e.targetTouches[0].clientY);
-  const handleTouchMove = (e: React.TouchEvent) => setTouchEndY(e.targetTouches[0].clientY);
+  const handleTouchStart = (e: React.TouchEvent) => {
+    setTouchStartY(e.targetTouches[0].clientY);
+  };
+  
+  const handleTouchMove = (e: React.TouchEvent) => {
+    const currentY = e.targetTouches[0].clientY;
+    setTouchEndY(currentY);
+    
+    // Si on tire vers le bas alors qu'il est ouvert, ou vers le haut alors qu'il est fermé
+    if (touchStartY) {
+      const distance = currentY - touchStartY;
+      if ((isExpanded && distance > 0) || (!isExpanded && distance < 0)) {
+         setSwipeOffset(distance);
+      }
+    }
+  };
+  
   const handleTouchEnd = () => {
     if (!touchStartY || !touchEndY) return;
-    const distance = touchStartY - touchEndY;
-    if (distance > 40 && !isExpanded) setIsExpanded(true); // Swipe Up
-    if (distance < -40 && isExpanded) setIsExpanded(false); // Swipe Down
-    setTouchStartY(0); setTouchEndY(0);
+    const distance = touchEndY - touchStartY;
+    
+    // Si on a assez glissé (plus de 50px), on change l'état
+    if (distance < -50 && !isExpanded) setIsExpanded(true); // Swipe Up
+    if (distance > 50 && isExpanded) setIsExpanded(false);  // Swipe Down
+    
+    // On remet tout à zéro
+    setTouchStartY(0); 
+    setTouchEndY(0);
+    setSwipeOffset(0);
   };
 
   const totalOdds = getTotalOdds();
@@ -121,8 +143,11 @@ const Coupon = () => {
     }
   };
 
+  // Calcul du décalage visuel dynamique pendant le swipe
+  const dynamicTransform = swipeOffset !== 0 ? `translateY(${swipeOffset}px)` : '';
+
   return (
-    <div className="min-h-screen bg-[#F4F7FE] pb-[380px] font-sans animate-in fade-in duration-500">
+    <div className="min-h-screen bg-[#F4F7FE] pb-[400px] font-sans animate-in fade-in duration-500">
       <Header showBack title="Coupon" subtitle="Validation du ticket" />
       
       <div className="container mx-auto px-4 py-4 max-w-md">
@@ -218,18 +243,21 @@ const Coupon = () => {
         )}
       </div>
 
-      {/* OVERLAY SOMBRE */}
+      {/* OVERLAY SOMBRE FLUIDE */}
       {isExpanded && selections.length > 0 && (
         <div 
-          className="fixed inset-0 bg-black/60 z-40 backdrop-blur-sm transition-opacity"
+          className="fixed inset-0 bg-black/60 z-40 backdrop-blur-sm transition-opacity duration-300 ease-in-out"
           onClick={() => setIsExpanded(false)}
         />
       )}
 
-      {/* TIROIR AVEC GESTION DU SWIPE */}
+      {/* TIROIR AVEC GESTION DU SWIPE AMÉLIORÉE */}
       {selections.length > 0 && (
         <div 
-          className={`fixed left-0 right-0 z-50 bg-white rounded-t-3xl shadow-[0_-15px_40px_rgba(0,0,0,0.15)] transition-all duration-300 ease-out max-w-md mx-auto ${isExpanded ? 'bottom-0 pb-8' : 'bottom-[85px] pb-2'}`}
+          className={`fixed left-0 right-0 z-50 bg-white rounded-t-3xl shadow-[0_-15px_40px_rgba(0,0,0,0.15)] max-w-md mx-auto
+            ${swipeOffset === 0 ? 'transition-all duration-300 ease-out' : ''} 
+            ${isExpanded ? 'bottom-[65px] pb-6' : 'bottom-[85px] pb-2'}`}
+          style={{ transform: dynamicTransform }}
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
@@ -265,7 +293,7 @@ const Coupon = () => {
 
               {!isExpanded && (
                 <Button 
-                  className="bg-[#24a852] hover:bg-[#1d8b43] text-white font-bold px-8 h-12 rounded-xl shadow-lg"
+                  className="bg-[#24a852] hover:bg-[#1d8b43] text-white font-bold px-8 h-12 rounded-xl shadow-lg transition-transform active:scale-95"
                   onClick={(e) => { e.stopPropagation(); setIsExpanded(true); }}
                 >
                   Parier
@@ -274,11 +302,11 @@ const Coupon = () => {
             </div>
           </div>
 
-          {/* CONTENU DÉTAILLÉ */}
+          {/* CONTENU DÉTAILLÉ - Ajusté pour ne pas être caché par la Navbar */}
           {isExpanded && (
-            <div className="px-5 pb-2 animate-in slide-in-from-bottom-6 duration-300">
+            <div className="px-5 pb-4 animate-in fade-in slide-in-from-bottom-4 duration-300 max-h-[60vh] overflow-y-auto no-scrollbar">
               
-              <div className="flex gap-2 mt-2 mb-2">
+              <div className="flex gap-2 mt-2 mb-3">
                 <div className="flex-1 flex items-center bg-gray-100 rounded-xl px-1 h-[60px] border border-transparent focus-within:border-[#24a852] focus-within:bg-white transition-all">
                   <Input
                     type="text"
@@ -288,12 +316,12 @@ const Coupon = () => {
                     className="border-none bg-transparent h-full font-bold text-lg focus-visible:ring-0 px-3 w-full"
                   />
                   <div className="flex items-center gap-1 pl-2 border-l border-gray-200 py-2">
-                    <button className="w-9 h-9 bg-white rounded-lg shadow-sm text-blue-500 font-medium text-xl flex items-center justify-center hover:bg-gray-50" onClick={() => adjustAmount(-500)}>-</button>
-                    <button className="w-9 h-9 bg-white rounded-lg shadow-sm text-blue-500 font-medium text-xl flex items-center justify-center hover:bg-gray-50" onClick={() => adjustAmount(500)}>+</button>
+                    <button className="w-9 h-9 bg-white rounded-lg shadow-sm text-blue-500 font-medium text-xl flex items-center justify-center hover:bg-gray-50 active:scale-95 transition-transform" onClick={() => adjustAmount(-500)}>-</button>
+                    <button className="w-9 h-9 bg-white rounded-lg shadow-sm text-blue-500 font-medium text-xl flex items-center justify-center hover:bg-gray-50 active:scale-95 transition-transform" onClick={() => adjustAmount(500)}>+</button>
                   </div>
                 </div>
                 <Button 
-                  className="bg-[#24a852] hover:bg-[#1d8b43] text-white font-bold h-[60px] px-8 rounded-xl shrink-0 text-lg shadow-lg"
+                  className="bg-[#24a852] hover:bg-[#1d8b43] text-white font-bold h-[60px] px-8 rounded-xl shrink-0 text-lg shadow-lg transition-transform active:scale-95"
                   disabled={numericAmount < 90 || isPlacing}
                   onClick={handlePlaceBet}
                 >
@@ -316,16 +344,16 @@ const Coupon = () => {
                     <div className="font-bold text-sm text-gray-900">{balance.toLocaleString()} F</div>
                   </div>
                 </div>
-                <button onClick={() => navigate('/wallet')} className="text-blue-600 text-xs font-bold flex items-center gap-1 hover:underline">
+                <button onClick={() => navigate('/wallet')} className="text-blue-600 text-xs font-bold flex items-center gap-1 hover:underline active:opacity-70 transition-opacity">
                   Recharger le compte <ChevronRight className="w-3 h-3"/>
                 </button>
               </div>
 
-              <div className="pt-4 border-t border-gray-100">
+              <div className="pt-4 border-t border-gray-100 mb-2">
                 <p className="font-bold text-sm text-gray-900 mb-3">Paris rapides</p>
                 <div className="grid grid-cols-3 gap-3">
                   {[90, 1000, 2500].map((val) => (
-                    <Button key={val} variant="outline" className="bg-[#ebf3fa] border-none text-[#2b7bce] hover:bg-[#dbe9f6] h-[50px] font-bold rounded-xl text-sm" onClick={() => setQuickAmount(val)}>
+                    <Button key={val} variant="outline" className="bg-[#ebf3fa] border-none text-[#2b7bce] hover:bg-[#dbe9f6] h-[50px] font-bold rounded-xl text-sm transition-transform active:scale-95" onClick={() => setQuickAmount(val)}>
                       {val.toLocaleString()} F
                     </Button>
                   ))}
@@ -337,6 +365,14 @@ const Coupon = () => {
         </div>
       )}
 
+      {/* DIALOGS POUR SAUVER/CHARGER LE COUPON */}
+      <Dialog open={isSaveDialogOpen} onOpenChange={setIsSaveDialogOpen}>
+        {/* ... (Garde tes Dialogs comme ils étaient) */}
+      </Dialog>
+      
+      <Dialog open={isLoadDialogOpen} onOpenChange={setIsLoadDialogOpen}>
+        {/* ... (Garde tes Dialogs comme ils étaient) */}
+      </Dialog>
       
     </div>
   );
