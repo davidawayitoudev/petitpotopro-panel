@@ -56,12 +56,10 @@ const MatchBox = ({ match }: { match: any }) => {
 const Bracket = () => {
   const [activeTab, setActiveTab] = useState<'poules' | 'tableau'>('poules');
   
-  // --- ÉTATS POUR L'API DES POULES ---
   const [poulesData, setPoulesData] = useState<any[]>([]);
   const [loadingPoules, setLoadingPoules] = useState(true);
   const [errorPoules, setErrorPoules] = useState<string | null>(null);
 
-  // --- RÉCUPÉRATION DES VRAIES POULES DEPUIS LE BACKEND ---
   useEffect(() => {
     const fetchPoules = async () => {
       try {

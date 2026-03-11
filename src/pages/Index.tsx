@@ -6,7 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
 import { api } from '@/lib/api';
-import { Loader2, Trophy, MonitorPlay, Ticket, ChevronRight, Calendar, Network } from "lucide-react";
+import { Loader2, Trophy, MonitorPlay, Ticket, ChevronRight, Calendar, Network, History } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Toaster } from "@/components/ui/toaster";
 
@@ -26,7 +26,7 @@ const Index = () => {
     const statusMap: Record<string, string> = {
       'A_VENIR': 'upcoming',
       'EN_COURS': 'live',
-      'TERMINE': 'finished'
+      'TERMINER': 'finished'
     };
     const status = statusMap[match.etat] || 'upcoming';
 
@@ -54,18 +54,27 @@ const Index = () => {
       return 0;
     };
 
+    const mainBet = match.bets?.find((b: any) => b.category === 'MATCH_RESULT');
+
     let oddsObject = { home: 1.0, draw: 1.0, away: 1.0 };
-    if (match.odds) {
+    
+    if (mainBet && mainBet.odds) {
       oddsObject = {
-        home: Number(match.odds.V1) || 0,
-        draw: Number(match.odds.X) || 0,
-        away: Number(match.odds.V2) || 0,
+        home: Number(mainBet.odds.V1) || 1.0,
+        draw: Number(mainBet.odds.X) || 1.0,
+        away: Number(mainBet.odds.V2) || 1.0,
+      };
+    } else if (match.odds) {
+      oddsObject = {
+        home: Number(match.odds.V1) || Number(match.odds.home) || 1.0,
+        draw: Number(match.odds.X) || Number(match.odds.draw) || 1.0,
+        away: Number(match.odds.V2) || Number(match.odds.away) || 1.0,
       };
     } else if (match.odds_home != null) {
       oddsObject = {
-        home: Number(match.odds_home) || 0,
-        draw: Number(match.odds_draw) || 0,
-        away: Number(match.odds_away) || 0,
+        home: Number(match.odds_home) || 1.0,
+        draw: Number(match.odds_draw) || 1.0,
+        away: Number(match.odds_away) || 1.0,
       };
     }
 
@@ -85,7 +94,8 @@ const Index = () => {
       originalStartTime: match.date,
       sport: 'football',
       stats: match.stats,
-      events: match.events
+      events: match.events,
+      bets: match.bets || [] 
     };
   };
 
@@ -115,9 +125,17 @@ const Index = () => {
     );
   });
   
-  // On n'a plus besoin de filtrer par sport
   const liveMatches = matches.filter(m => m.status === 'live');
   const upcomingMatches = matches.filter(m => m.status === 'upcoming');
+
+  const twentyFourHoursAgo = new Date().getTime() - (24 * 60 * 60 * 1000);
+  const recentFinishedMatches = matches
+    .filter(m => 
+      m.status === 'finished' && 
+      m.originalStartTime && 
+      new Date(m.originalStartTime).getTime() > twentyFourHoursAgo
+    )
+    .sort((a, b) => new Date(b.originalStartTime).getTime() - new Date(a.originalStartTime).getTime());
 
   const handleRetry = () => {
     setError(null);
@@ -137,9 +155,7 @@ const Index = () => {
           </div>
         )}
 
-        {/* NOUVELLE GRILLE 3 BOUTONS */}
         <div className="grid grid-cols-3 gap-2 mb-6">
-          {/* Bouton Espace Tournoi */}
           <button onClick={() => navigate('/informations')} className="flex flex-col items-center justify-center p-3 bg-white rounded-2xl shadow-sm border border-gray-100 hover:border-green-200 transition-all group text-center">
             <div className="p-2.5 bg-green-50 rounded-xl mb-2 text-green-600 group-hover:scale-110 transition-transform">
               <Trophy className="w-6 h-6" />
@@ -147,7 +163,6 @@ const Index = () => {
             <span className="font-bold text-[10px] uppercase text-gray-800 leading-tight">Le Hub<br/>Tournoi</span>
           </button>
 
-          {/* Bouton Arbre du Tournoi (NOUVEAU) */}
           <button onClick={() => navigate('/bracket')} className="flex flex-col items-center justify-center p-3 bg-white rounded-2xl shadow-sm border border-gray-100 hover:border-blue-200 transition-all group text-center relative overflow-hidden">
             <div className="p-2.5 bg-blue-50 rounded-xl mb-2 text-blue-600 group-hover:scale-110 transition-transform">
               <Network className="w-6 h-6" />
@@ -155,7 +170,6 @@ const Index = () => {
             <span className="font-bold text-[10px] uppercase text-gray-800 leading-tight">Arbre<br/>Phases</span>
           </button>
 
-          {/* Bouton Acheter Ticket  */}
           <button onClick={() => navigate('/tickets')} className="flex flex-col items-center justify-center p-3 bg-white rounded-2xl shadow-sm border border-gray-100 hover:border-amber-200 transition-all group text-center">
             <div className="p-2.5 bg-amber-50 rounded-xl mb-2 text-amber-600 group-hover:scale-110 transition-transform">
               <Ticket className="w-6 h-6" />
@@ -179,7 +193,6 @@ const Index = () => {
 
         {!loading && !error && (
           <div className="space-y-4">
-            {/* Ligne Direct */}
             <div className="flex items-center justify-between px-1">
               <div className="flex items-center gap-2">
                 <div className="w-2.5 h-2.5 bg-red-500 rounded-full animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.6)]" />
@@ -188,7 +201,7 @@ const Index = () => {
             </div>
 
             {liveMatches.length > 0 ? (
-              liveMatches.map(match => <MatchCard key={match.id} {...match} matchId={match.id} />)
+              liveMatches.map(match => <MatchCard key={match.id} {...match} matchId={match.id} bets={match.bets} />)
             ) : (
               <div className="text-center py-8 bg-white rounded-2xl border border-gray-100 shadow-sm">
                 <MonitorPlay className="w-10 h-10 mx-auto mb-2 text-gray-300" />
@@ -196,7 +209,6 @@ const Index = () => {
               </div>
             )}
 
-            {/* Ligne A venir */}
             <div className="pt-4">
               <div className="flex items-center gap-2 px-1 mb-3">
                 <Calendar className="w-4 h-4 text-[#1a2c38]" />
@@ -204,12 +216,31 @@ const Index = () => {
               </div>
               <div className="space-y-3">
                 {upcomingMatches.length > 0 ? (
-                  upcomingMatches.map(match => <MatchCard key={match.id} {...match} matchId={match.id} />)
+                  upcomingMatches.map(match => <MatchCard key={match.id} {...match} matchId={match.id} bets={match.bets} />)
                 ) : (
                   <div className="text-center py-6 text-gray-400 text-sm font-bold">Plus aucun match programmé</div>
                 )}
               </div>
             </div>
+
+            {/* NOUVEAU : Section des matchs terminés */}
+            <div className="pt-4">
+              <div className="flex items-center gap-2 px-1 mb-3">
+                <History className="w-4 h-4 text-[#1a2c38]" />
+                <h2 className="font-black text-gray-900 uppercase text-sm tracking-widest">Terminés Récemment</h2>
+              </div>
+              <div className="space-y-3">
+                {recentFinishedMatches.length > 0 ? (
+                  recentFinishedMatches.map(match => <MatchCard key={match.id} {...match} matchId={match.id} bets={match.bets} />)
+                ) : (
+                  <div className="text-center py-8 bg-white rounded-2xl border border-gray-100 shadow-sm">
+                    <Trophy className="w-10 h-10 mx-auto mb-2 text-gray-300" />
+                    <p className="text-sm font-bold text-gray-400">Aucun match terminé récemment</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
           </div>
         )}
       </div>

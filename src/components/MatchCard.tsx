@@ -52,6 +52,7 @@ interface MatchCardProps {
   originalStartTime?: string;
   stats?: MatchStats;
   events?: MatchEvent[];
+  bets?: any[]; // 👈 AJOUT CRUCIAL : On accepte la liste des paris (marchés) du match
 }
 
 const MatchCard = ({
@@ -70,7 +71,8 @@ const MatchCard = ({
   matchId,
   originalStartTime,
   stats,
-  events
+  events,
+  bets // 👈 AJOUT ICI
 }: MatchCardProps) => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -78,23 +80,25 @@ const MatchCard = ({
   const { addSelection, selections, removeSelectionById } = useComboBet();
   const { toast } = useToast();
 
-  // Nouvel état pour gérer la popup de conflit
   const [conflictDialog, setConflictDialog] = useState<any>({ isOpen: false, selection: null, existingSelection: null });
 
-  // LOGIQUE UNIFIÉE AVEC MATCHDETAILS
   const handleSelection = (e: React.MouseEvent, prediction: '1' | 'X' | '2', oddsValue: number) => {
-    e.stopPropagation(); // Empêche le clic d'ouvrir la page des détails du match
+    e.stopPropagation(); 
 
-    const marketId = `${matchId}_1X2`; // Format strict et identique à MatchDetails
+    const marketId = `${matchId}_1X2`; 
     const displayPrediction = `1X2: ${prediction}`; 
     const existingSelection = selections.find(s => s.id === marketId);
+    
+    // 🕵🏾‍♂️ RECHERCHE DU VRAI ID DU PARI (BET) DANS LE TABLEAU
+    const mainBet = bets?.find((b: any) => b.category === 'MATCH_RESULT');
     
     const newSelect = {
       id: marketId,
       matchId,
+      betId: mainBet?.id, // 👈 LA MAGIE EST ICI : On envoie l'ID de l'article !
       homeTeam,
       awayTeam,
-      prediction: displayPrediction, // On utilise displayPrediction pour matcher MatchDetails
+      prediction: displayPrediction, 
       odds: oddsValue,
       startTime: originalStartTime || startTime,
       homeTeamLogo,
@@ -107,16 +111,13 @@ const MatchCard = ({
 
     if (existingSelection) {
       if (existingSelection.prediction === displayPrediction) {
-        // Le joueur a cliqué sur le même bouton -> on désélectionne
         removeSelectionById(marketId);
       } else {
-        // Conflit : Il a cliqué sur 2 alors qu'il avait 1
         setConflictDialog({ isOpen: true, selection: newSelect, existingSelection: existingSelection });
       }
       return;
     }
     
-    // Aucun pari existant sur ce match, on ajoute !
     addSelection(newSelect);
     
     toast({
@@ -175,7 +176,6 @@ const MatchCard = ({
   const canBet = status === "upcoming" || status === "live";
   const canViewEvents = status === "live" || status === "finished" || status === "upcoming";
 
-  // VÉRIFICATION STRICTE 
   const isPredictionSelected = (prediction: string) => {
     const marketId = `${matchId}_1X2`;
     const displayPrediction = `1X2: ${prediction}`;
@@ -309,7 +309,7 @@ const MatchCard = ({
         </CardContent>
       </Card>
 
-      {/* MODAL DE CONFLIT (Exactement comme dans MatchDetails) */}
+      {/* MODAL DE CONFLIT */}
       <Dialog open={conflictDialog.isOpen} onOpenChange={(o) => !o && setConflictDialog({ ...conflictDialog, isOpen: false })}>
         <DialogContent className="rounded-3xl w-[90%] max-w-sm" onClick={(e) => e.stopPropagation()}>
           <DialogHeader><DialogTitle>Modifier votre pari ?</DialogTitle></DialogHeader>

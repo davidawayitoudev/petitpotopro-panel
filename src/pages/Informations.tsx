@@ -63,7 +63,7 @@ const TournamentHub = () => {
 
         if (resMatchs.status === 'fulfilled' && resMatchs.value.data) {
           const matches = resMatchs.value.data;
-          const finishedMatches = matches.filter((m: any) => m.etat === 'TERMINE');
+          const finishedMatches = matches.filter((m: any) => m.etat === 'TERMINER');
           finishedMatches.sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime());
           
           if (finishedMatches.length > 0) {
