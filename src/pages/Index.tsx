@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import Header from "@/components/Header";
 import MatchCard from "@/components/MatchCard";
-import { type Match } from "@/data/mockMatches";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
