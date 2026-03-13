@@ -1,0 +1,850 @@
+// AdminGroups.tsx
+import { useState, useEffect } from "react";
+import {
+  Plus, Edit2, Trash2, Users, Shield,
+  ChevronRight, AlertTriangle, Search, Trophy,
+  TrendingUp, TrendingDown, Minus, Loader
+} from "lucide-react";
+import pouleService from "@/api/services/pouleService";
+import { PouleDisplay, ClassementEntry } from "@/data/models/Poule";
+import { Match, MatchState } from "@/data/models/Match";
+import { Team } from "@/data/models/Team";
+import DeletePouleModal from "./components/poules/DeletePouleModal";
+import PouleForm from "./components/poules/PouleForm";
+
+/* ══════════════════════════════════════════
+   PALETTE
+══════════════════════════════════════════ */
+const PALETTE = ["#7367F0", "#28C76F", "#FF9F43", "#EA5455", "#00CFE8", "#1E9FF2"];
+
+/* ══════════════════════════════════════════
+   CLASSEMENT DEPUIS LES STATS API
+   Utilise : butMarques, butConcedes, matchJoues, points
+   directement sur chaque objet Team retourné par l'API
+══════════════════════════════════════════ */
+const calculateClassement = (equipes: Team[]): ClassementEntry[] => {
+  const entries: ClassementEntry[] = equipes.map(equipe => {
+    const bp = (equipe as any).butMarques ?? 0;
+    const bc = (equipe as any).butConcedes ?? 0;
+    const mj = (equipe as any).matchJoues ?? 0;
+    const pts = (equipe as any).points ?? 0;
+
+    return {
+      equipeId: equipe.id,
+      equipeNom: equipe.name,
+      points: pts,
+      matchsJoues: mj,
+      victoires: 0,   // non fourni par l'API
+      nuls: 0,        // non fourni par l'API
+      defaites: 0,    // non fourni par l'API
+      butsPour: bp,
+      butsContre: bc,
+      difference: bp - bc,
+    };
+  });
+
+  // Tri : Points → Différence de buts → Buts marqués
+  return entries.sort((a, b) => {
+    if (b.points !== a.points) return b.points - a.points;
+    if (b.difference !== a.difference) return b.difference - a.difference;
+    return b.butsPour - a.butsPour;
+  });
+};
+
+/* ══════════════════════════════════════════
+   STANDINGS TABLE
+══════════════════════════════════════════ */
+// Colonnes : on retire G/N/P car l'API ne les fournit pas
+const COLS = ["#", "Équipe", "MJ", "BP", "BC", "Diff", "Pts"];
+const COL_WIDTHS = "32px 1fr 48px 48px 48px 56px 56px";
+
+const StandingsTable = ({
+  poule,
+  classement,
+  color,
+}: {
+  poule: PouleDisplay;
+  classement: ClassementEntry[];
+  color: string;
+}) => {
+  const leader = classement.length > 0 ? classement[0].points : 0;
+  const equipes = poule.equipes as Team[];
+
+  return (
+    <div style={{ overflowX: "auto" }}>
+      {/* Header */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: COL_WIDTHS,
+          padding: "9px 18px",
+          background: "#FAFAFA",
+          borderBottom: "1px solid #F1F1F4",
+          minWidth: 480,
+        }}
+      >
+        {COLS.map(h => (
+          <span
+            key={h}
+            style={{
+              fontSize: 10,
+              fontWeight: 800,
+              color: "#BCBCCC",
+              textTransform: "uppercase" as const,
+              letterSpacing: "0.07em",
+              textAlign: h === "Équipe" ? "left" : ("center" as const),
+            }}
+          >
+            {h}
+          </span>
+        ))}
+      </div>
+
+      {/* Rows */}
+      {classement.map((entry, i) => {
+        const equipe = equipes.find(e => e.id === entry.equipeId);
+        const isLeader = i === 0 && entry.matchsJoues > 0;
+        const qualified = i < 2 && entry.matchsJoues > 0;
+
+        return (
+          <div
+            key={entry.equipeId}
+            className="team-row"
+            style={{
+              display: "grid",
+              gridTemplateColumns: COL_WIDTHS,
+              padding: "10px 18px",
+              alignItems: "center",
+              borderBottom: i < classement.length - 1 ? "1px solid #F7F7F9" : "none",
+              background: isLeader ? `${color}08` : "transparent",
+              minWidth: 480,
+            }}
+          >
+            {/* Rank */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
+              {i === 0 && entry.matchsJoues > 0 ? (
+                <span style={{ fontSize: 14 }}>🥇</span>
+              ) : i === 1 && entry.matchsJoues > 0 ? (
+                <span style={{ fontSize: 14 }}>🥈</span>
+              ) : i === 2 && entry.matchsJoues > 0 ? (
+                <span style={{ fontSize: 14 }}>🥉</span>
+              ) : (
+                <span style={{ fontSize: 12, fontWeight: 700, color: "#BCBCCC" }}>{i + 1}</span>
+              )}
+            </div>
+
+            {/* Team */}
+            <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+              {equipe?.logo ? (
+                <img
+                  src={equipe.logo}
+                  alt={entry.equipeNom}
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: 7,
+                    objectFit: "contain",
+                    background: `${color}18`,
+                  }}
+                />
+              ) : (
+                <div
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: 7,
+                    background: `${color}18`,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: 10,
+                    fontWeight: 800,
+                    color,
+                    flexShrink: 0,
+                  }}
+                >
+                  {entry.equipeNom.slice(0, 2).toUpperCase()}
+                </div>
+              )}
+              <span
+                style={{
+                  fontSize: 13,
+                  fontWeight: qualified ? 700 : 600,
+                  color: "#3E3E4A",
+                  whiteSpace: "nowrap" as const,
+                }}
+              >
+                {entry.equipeNom}
+              </span>
+              {qualified && (
+                <span
+                  style={{
+                    fontSize: 9,
+                    fontWeight: 700,
+                    padding: "1px 6px",
+                    borderRadius: 99,
+                    background: `${color}18`,
+                    color,
+                  }}
+                >
+                  Q
+                </span>
+              )}
+            </div>
+
+            {/* MJ */}
+            <span
+              style={{
+                fontSize: 13,
+                fontWeight: 600,
+                color: "#6E6B7B",
+                textAlign: "center" as const,
+                display: "block",
+              }}
+            >
+              {entry.matchsJoues}
+            </span>
+
+            {/* BP */}
+            <span
+              style={{
+                fontSize: 13,
+                fontWeight: 600,
+                color: "#28C76F",
+                textAlign: "center" as const,
+                display: "block",
+              }}
+            >
+              {entry.butsPour}
+            </span>
+
+            {/* BC */}
+            <span
+              style={{
+                fontSize: 13,
+                fontWeight: 600,
+                color: "#EA5455",
+                textAlign: "center" as const,
+                display: "block",
+              }}
+            >
+              {entry.butsContre}
+            </span>
+
+            {/* Diff */}
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 3,
+              }}
+            >
+              {entry.difference > 0 ? (
+                <TrendingUp size={11} color="#28C76F" />
+              ) : entry.difference < 0 ? (
+                <TrendingDown size={11} color="#EA5455" />
+              ) : (
+                <Minus size={11} color="#BCBCCC" />
+              )}
+              <span
+                style={{
+                  fontSize: 12,
+                  fontWeight: 700,
+                  color:
+                    entry.difference > 0
+                      ? "#28C76F"
+                      : entry.difference < 0
+                      ? "#EA5455"
+                      : "#BCBCCC",
+                }}
+              >
+                {entry.difference > 0 ? `+${entry.difference}` : entry.difference}
+              </span>
+            </div>
+
+            {/* Points */}
+            <div style={{ display: "flex", justifyContent: "center" }}>
+              <span
+                style={{
+                  fontSize: 13,
+                  fontWeight: 800,
+                  padding: "3px 10px",
+                  borderRadius: 8,
+                  background:
+                    entry.points === leader && entry.matchsJoues > 0 ? color : "#F1F1F4",
+                  color:
+                    entry.points === leader && entry.matchsJoues > 0 ? "#fff" : "#3E3E4A",
+                  minWidth: 32,
+                  textAlign: "center" as const,
+                  display: "inline-block",
+                }}
+              >
+                {entry.points}
+              </span>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+/* ══════════════════════════════════════════
+   SHARED UI
+══════════════════════════════════════════ */
+const ProgressBar = ({ value, color }: { value: number; color: string }) => (
+  <div
+    style={{
+      height: 6,
+      background: "#F1F1F4",
+      borderRadius: 99,
+      overflow: "hidden",
+      flex: 1,
+    }}
+  >
+    <div
+      style={{
+        height: "100%",
+        width: `${value}%`,
+        background: color,
+        borderRadius: 99,
+        transition: "width 0.6s ease",
+      }}
+    />
+  </div>
+);
+
+const StatusBadge = ({ pct }: { pct: number }) => {
+  const cfg =
+    pct === 100
+      ? { label: "Terminé", bg: "#EAFAF1", color: "#28C76F" }
+      : pct > 0
+      ? { label: "En cours", bg: "#FFF4E5", color: "#FF9F43" }
+      : { label: "À jouer", bg: "#EEF2FF", color: "#7367F0" };
+  return (
+    <span
+      style={{
+        fontSize: 11,
+        fontWeight: 700,
+        padding: "3px 10px",
+        borderRadius: 99,
+        background: cfg.bg,
+        color: cfg.color,
+        letterSpacing: "0.04em",
+        textTransform: "uppercase" as const,
+      }}
+    >
+      {cfg.label}
+    </span>
+  );
+};
+
+/* ══════════════════════════════════════════
+   MAIN PAGE
+══════════════════════════════════════════ */
+const AdminGroups = () => {
+  const [poules, setPoules] = useState<PouleDisplay[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [classements, setClassements] = useState<Map<string, ClassementEntry[]>>(new Map());
+  const [couleurs, setCouleurs] = useState<Map<string, string>>(new Map());
+
+  const [showCreate, setShowCreate] = useState(false);
+  const [editPoule, setEditPoule] = useState<PouleDisplay | null>(null);
+  const [deletePoule, setDeletePoule] = useState<PouleDisplay | null>(null);
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  // ✅ Recalcul classement depuis les stats API (butMarques, butConcedes, matchJoues, points)
+  useEffect(() => {
+    const newClassements = new Map<string, ClassementEntry[]>();
+    const newCouleurs = new Map<string, string>();
+
+    poules.forEach(poule => {
+      const equipes = poule.equipes as Team[];
+      // On passe uniquement les équipes — les stats viennent de l'API
+      const classement = calculateClassement(equipes);
+      newClassements.set(poule.id, classement);
+
+      // Conserver la couleur existante ou en attribuer une nouvelle
+      newCouleurs.set(
+        poule.id,
+        couleurs.get(poule.id) ?? PALETTE[Math.floor(Math.random() * PALETTE.length)]
+      );
+    });
+
+    setClassements(newClassements);
+    setCouleurs(newCouleurs);
+  }, [poules]);
+
+  const loadData = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await pouleService.getAllPoules();
+      setPoules(data);
+    } catch (err) {
+      setError("Erreur lors du chargement des données");
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreate = async (data: any) => {
+    try {
+      await pouleService.createPoule(data);
+      await loadData();
+      setShowCreate(false);
+    } catch (error) {
+      console.error("Erreur création:", error);
+    }
+  };
+
+  const handleUpdate = async (data: any) => {
+    if (!editPoule) return;
+    try {
+      await pouleService.updatePoule(data);
+      await loadData();
+      setEditPoule(null);
+      setShowCreate(false);
+    } catch (error) {
+      console.error("Erreur modification:", error);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deletePoule) return;
+    try {
+      await pouleService.deletePoule(deletePoule.id);
+      await loadData();
+      setDeletePoule(null);
+    } catch (error) {
+      console.error("Erreur suppression:", error);
+    }
+  };
+
+  const filtered = poules.filter(
+    p =>
+      p.name.toLowerCase().includes(search.toLowerCase()) ||
+      (p.equipeNames || []).some(name => name.toLowerCase().includes(search.toLowerCase()))
+  );
+
+  // Statistiques globales
+  const totalTeams = poules.reduce((a, p) => a + (p.equipesCount || 0), 0);
+  const totalMatchesPlayed = poules.reduce((a, p) => {
+    const equipes = p.equipes as Team[];
+    return (
+      a + equipes.reduce((s, e) => s + ((e as any).matchJoues ?? 0), 0)
+    );
+  }, 0) / 2; // chaque match est compté 2 fois (home + away)
+
+  const totalMatchesPossible = poules.reduce((a, p) => {
+    const n = p.equipesCount || 0;
+    return a + n * (n - 1);
+  }, 0);
+
+  const totalRemaining = Math.max(0, totalMatchesPossible - Math.round(totalMatchesPlayed));
+
+  if (loading) {
+    return (
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          minHeight: "100vh",
+          background: "#F8F7FA",
+        }}
+      >
+        <div style={{ textAlign: "center" }}>
+          <Loader size={40} className="animate-spin" color="#7367F0" />
+          <p style={{ marginTop: 16, color: "#9A9AAF" }}>Chargement des poules...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          minHeight: "100vh",
+          background: "#F8F7FA",
+        }}
+      >
+        <div style={{ textAlign: "center" }}>
+          <AlertTriangle size={40} color="#EA5455" />
+          <p style={{ marginTop: 16, color: "#EA5455", fontWeight: 600 }}>{error}</p>
+          <button
+            onClick={loadData}
+            style={{
+              marginTop: 16,
+              padding: "8px 16px",
+              background: "#7367F0",
+              color: "#fff",
+              border: "none",
+              borderRadius: 8,
+              cursor: "pointer",
+            }}
+          >
+            Réessayer
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      style={{
+        fontFamily: "'Plus Jakarta Sans', 'Segoe UI', sans-serif",
+        background: "#F8F7FA",
+        minHeight: "100vh",
+        padding: "28px 24px",
+      }}
+    >
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+        @keyframes slideRow { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+        .group-card { animation: slideRow 0.35s ease both; }
+        .team-row:hover { background: #FAFBFF !important; }
+        .team-row { transition: background 0.15s; }
+        .search-input:focus { border-color: #7367F0 !important; box-shadow: 0 0 0 3px rgba(115,103,240,0.12); }
+        .btn-primary { transition: all 0.2s; }
+        .btn-primary:hover { opacity:0.88; transform:translateY(-1px); box-shadow: 0 6px 20px rgba(115,103,240,0.36) !important; }
+        .animate-spin { animation: spin 1s linear infinite; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+      `}</style>
+
+      {/* En-tête */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "flex-start",
+          justifyContent: "space-between",
+          marginBottom: 28,
+          flexWrap: "wrap",
+          gap: 16,
+        }}
+      >
+        <div>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              fontSize: 12,
+              color: "#9A9AAF",
+              marginBottom: 6,
+            }}
+          >
+            <span>Admin</span>
+            <ChevronRight size={12} />
+            <span style={{ color: "#7367F0", fontWeight: 600 }}>Gestion des Poules</span>
+          </div>
+          <h1 style={{ fontSize: 22, fontWeight: 800, color: "#3E3E4A", margin: 0 }}>
+            Gestion des Poules
+          </h1>
+          <p style={{ color: "#9A9AAF", fontSize: 13, margin: "4px 0 0", fontWeight: 500 }}>
+            {poules.length} poules · {totalTeams} équipes enregistrées
+          </p>
+        </div>
+        <button
+          onClick={() => setShowCreate(true)}
+          className="btn-primary"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            padding: "10px 20px",
+            borderRadius: 10,
+            background: "linear-gradient(135deg,#7367F0,#9E95F5)",
+            color: "#fff",
+            border: "none",
+            cursor: "pointer",
+            fontWeight: 700,
+            fontSize: 14,
+            boxShadow: "0 4px 14px rgba(115,103,240,0.35)",
+          }}
+        >
+          <Plus size={16} /> Nouvelle poule
+        </button>
+      </div>
+
+      {/* Stats */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))",
+          gap: 16,
+          marginBottom: 28,
+        }}
+      >
+        {[
+          { label: "Total poules", value: poules.length, icon: <Shield size={18} />, color: "#7367F0", bg: "rgba(115,103,240,0.1)" },
+          { label: "Total équipes", value: totalTeams, icon: <Users size={18} />, color: "#28C76F", bg: "rgba(40,199,111,0.1)" },
+          { label: "Matchs joués", value: Math.round(totalMatchesPlayed), icon: <Trophy size={18} />, color: "#FF9F43", bg: "rgba(255,159,67,0.1)" },
+          { label: "Matchs restants", value: totalRemaining, icon: <Trophy size={18} />, color: "#EA5455", bg: "rgba(234,84,85,0.1)" },
+        ].map(s => (
+          <div
+            key={s.label}
+            style={{
+              background: "#fff",
+              borderRadius: 12,
+              padding: "16px 18px",
+              border: "1px solid #EBEBF0",
+              display: "flex",
+              alignItems: "center",
+              gap: 14,
+            }}
+          >
+            <div
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 12,
+                background: s.bg,
+                color: s.color,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {s.icon}
+            </div>
+            <div>
+              <div style={{ fontSize: 22, fontWeight: 800, color: "#3E3E4A", lineHeight: 1 }}>
+                {s.value}
+              </div>
+              <div style={{ fontSize: 12, color: "#9A9AAF", marginTop: 3, fontWeight: 500 }}>
+                {s.label}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Recherche */}
+      <div
+        style={{
+          background: "#fff",
+          borderRadius: 14,
+          border: "1px solid #EBEBF0",
+          padding: "14px 18px",
+          marginBottom: 20,
+          display: "flex",
+          alignItems: "center",
+          gap: 12,
+        }}
+      >
+        <div style={{ position: "relative", flex: 1, maxWidth: 300 }}>
+          <Search
+            size={15}
+            style={{
+              position: "absolute",
+              left: 11,
+              top: "50%",
+              transform: "translateY(-50%)",
+              color: "#BCBCCC",
+            }}
+          />
+          <input
+            className="search-input"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Rechercher une poule ou équipe..."
+            style={{
+              width: "100%",
+              paddingLeft: 34,
+              paddingRight: 12,
+              paddingTop: 9,
+              paddingBottom: 9,
+              borderRadius: 9,
+              border: "1.5px solid #E8E8ED",
+              background: "#FAFAFA",
+              fontSize: 13,
+              color: "#3E3E4A",
+              outline: "none",
+            }}
+          />
+        </div>
+        <span style={{ fontSize: 12, color: "#BCBCCC", fontWeight: 500, marginLeft: "auto" }}>
+          {filtered.length} résultat{filtered.length !== 1 ? "s" : ""}
+        </span>
+      </div>
+
+      {/* Liste des poules */}
+      <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+        {filtered.length === 0 && (
+          <div style={{ textAlign: "center", padding: "48px 0", color: "#BCBCCC" }}>
+            <Shield size={40} style={{ marginBottom: 12, opacity: 0.4 }} />
+            <p style={{ fontSize: 14, fontWeight: 600 }}>Aucune poule trouvée</p>
+          </div>
+        )}
+
+        {filtered.map((poule, idx) => {
+          const classement = classements.get(poule.id) || [];
+          const color = couleurs.get(poule.id) || PALETTE[0];
+
+          // ✅ Progression : somme des matchs joués / 2 (chaque match = 2 entrées) / total possible
+          const equipes = poule.equipes as Team[];
+          const totalMatchsPossible = (poule.equipesCount || 0) * ((poule.equipesCount || 0) - 1);
+          const matchsJouesRaw = equipes.reduce((s, e) => s + ((e as any).matchJoues ?? 0), 0);
+          const done = Math.round(matchsJouesRaw / 2);
+          const pct = totalMatchsPossible > 0 ? Math.round((done / totalMatchsPossible) * 100) : 0;
+
+          return (
+            <div
+              key={poule.id}
+              className="group-card"
+              style={{
+                background: "#fff",
+                borderRadius: 16,
+                border: "1px solid #EBEBF0",
+                overflow: "hidden",
+                animationDelay: `${idx * 60}ms`,
+              }}
+            >
+              {/* En-tête carte */}
+              <div
+                style={{
+                  padding: "14px 18px",
+                  borderBottom: "1px solid #F1F1F4",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 14,
+                }}
+              >
+                <div
+                  style={{
+                    width: 42,
+                    height: 42,
+                    borderRadius: 11,
+                    background: `${color}18`,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <span style={{ fontSize: 15, fontWeight: 800, color }}>P{poule.name}</span>
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 10,
+                      marginBottom: 6,
+                    }}
+                  >
+                    <span style={{ fontWeight: 800, fontSize: 15, color: "#3E3E4A" }}>
+                      Poule {poule.name}
+                    </span>
+                    <StatusBadge pct={pct} />
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <ProgressBar value={pct} color={color} />
+                    <span style={{ fontSize: 12, fontWeight: 600, color: "#9A9AAF" }}>
+                      {done}/{totalMatchsPossible} matchs
+                    </span>
+                  </div>
+                </div>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <button
+                    onClick={() => { setEditPoule(poule); setShowCreate(true); }}
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 9,
+                      border: "none",
+                      background: "#F5F3FF",
+                      color: "#7367F0",
+                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Edit2 size={15} />
+                  </button>
+                  <button
+                    onClick={() => setDeletePoule(poule)}
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 9,
+                      border: "none",
+                      background: "#FFF0F0",
+                      color: "#EA5455",
+                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Tableau classement */}
+              <StandingsTable poule={poule} classement={classement} color={color} />
+
+              {/* Légende */}
+              <div
+                style={{
+                  padding: "8px 18px 10px",
+                  background: "#FAFAFA",
+                  borderTop: "1px solid #F1F1F4",
+                  display: "flex",
+                  gap: 16,
+                }}
+              >
+                <span style={{ fontSize: 10, color: "#BCBCCC", fontWeight: 600 }}>
+                  <span style={{ color, fontWeight: 800 }}>Q</span> = Qualifié ·{" "}
+                  <span style={{ color: "#28C76F", fontWeight: 700 }}>BP</span> = Buts pour ·{" "}
+                  <span style={{ color: "#EA5455", fontWeight: 700 }}>BC</span> = Buts contre ·{" "}
+                  Tri : Pts → Diff → BP
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Modals */}
+      <PouleForm
+        isOpen={showCreate}
+        onClose={() => { setShowCreate(false); setEditPoule(null); }}
+        onSubmit={editPoule ? handleUpdate : handleCreate}
+        initialData={
+          editPoule
+            ? {
+                id: editPoule.id,
+                name: editPoule.name,
+                equipes: (editPoule.equipes as Team[]).map(e => e.id),
+              }
+            : null
+        }
+        title={editPoule ? `Modifier Poule ${editPoule.name}` : "Créer une poule"}
+      />
+
+      <DeletePouleModal
+        isOpen={!!deletePoule}
+        onClose={() => setDeletePoule(null)}
+        onConfirm={handleDelete}
+        pouleName={deletePoule?.name || ""}
+      />
+    </div>
+  );
+};
+
+export default AdminGroups;

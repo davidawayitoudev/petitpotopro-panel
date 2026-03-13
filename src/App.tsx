@@ -1,12 +1,25 @@
+// App.tsx (fusionné)
 import { Toaster } from "@/components/ui/toaster";
-import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { BottomNav } from "@/components/BottomNav";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, useLocation, Navigate } from "react-router-dom";
-import { AuthProvider, useAuth } from "./contexts/AuthContext";
+import { Loader2 } from "lucide-react";
+
+// Contextes
+import { AuthProvider, useAuth } from "./contexts/AuthContext"; // Contexte client
+import { AdminAuthProvider, useAdminAuth } from "./contexts/AdminAuthContext"; // Contexte admin
 import { WalletProvider } from "./contexts/WalletContext";
 import { ComboBetProvider } from "./contexts/ComboBetContext";
+import { WebSocketProvider } from "./contexts/WebSocketContext";
+
+// Layouts
+import AdminLayout from "./components/AdminLayout";
+import { BottomNav } from "@/components/BottomNav";
+
+// Composants de protection
+import ProtectedAdminRoute from "./components/admin/ProtectedRoute";
+
+// Pages Client
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import Terms from "./pages/Terms";
@@ -14,18 +27,35 @@ import Wallet from "./pages/Wallet";
 import Bets from "./pages/Bets";
 import Informations from "./pages/Informations";
 import Profile from "./pages/Profile";
-import Admin from "./pages/Admin";
-import AdminAuth from "./pages/AdminAuth";
-import NotFound from "./pages/NotFound";
 import Coupon from "./pages/Coupon";
 import MatchDetails from "./pages/MatchDetails";
 import Tickets from './pages/Tickets';
 import Bracket from "./pages/Bracket";
-import { Loader2 } from "lucide-react";
+
+// Pages Admin
+import LoginAdmin from "./pages/admin/Login";
+import AdminDashboard from "./pages/admin/Dashboard";
+import AdminMatches from "./pages/admin/MatchesAdmin";
+import AdminTeams from "./pages/admin/Teams";
+import AdminGroups from "./pages/admin/GroupsAdmin";
+import AdminPlayers from "./pages/admin/Players";
+import AdminReferees from "./pages/admin/Referees";
+import AdminTournaments from "./pages/admin/Tournaments";
+import AdminUsers from "./pages/admin/Users";
+import AdminAdmins from "./pages/admin/Admins";
+import AdminTickets from "./pages/admin/Tickets";
+import AdminTransactions from "./pages/admin/Transactions";
+import AdminCoupons from "./pages/admin/Coupons";
+import AdminTournoiCoupons from "./pages/admin/TournoiCoupon";
+
+// 404
+import NotFound from "./pages/NotFound";
+import { BettingHistory } from "./components/BettingHistory";
+import Login from "./pages/admin/Login";
 
 const queryClient = new QueryClient();
 
-// Composant pour protéger les routes qui nécessitent une authentification
+
 const ProtectedRoute = ({ children }: { children: JSX.Element }) => {
   const { user, loading } = useAuth();
   const location = useLocation();
@@ -49,24 +79,27 @@ const ProtectedRoute = ({ children }: { children: JSX.Element }) => {
   return children;
 };
 
-
-const AppContent = () => {
+// Composant pour gérer l'affichage conditionnel de la BottomNav
+const NavigationHandler = () => {
   const location = useLocation();
-  const hideNavRoutes = ["/auth", "/terms", "/admin", "/admin-auth"];
+  const hideNavRoutes = ["/auth", "/terms", "/admin", "/admin/login", "/admin-auth"];
   const showNav = !hideNavRoutes.some(route => location.pathname.startsWith(route));
+  
+  return showNav ? <BottomNav /> : null;
+};
 
+// Composant principal avec routing
+const AppRoutes = () => {
   return (
-    <>
-      <Routes>
-        {/* --- Routes Publiques --- */}
-        <Route path="/" element={<Index />} />
-        <Route path="/auth" element={<Auth />} />
-        <Route path="/admin-auth" element={<AdminAuth />} />
-        <Route path="/terms" element={<Terms />} />
-        <Route path="/admin" element={<Admin />} /> {/* Note: La protection de /admin est gérée dans le composant Admin lui-même */}
-        
-        {/* --- Routes Protégées --- */}
-        <Route path="/wallet" element={<ProtectedRoute><Wallet /></ProtectedRoute>} />
+    <Routes>
+      {/* ===== ROUTES CLIENT (PUBLIQUES) ===== */}
+      {/* --- Routes Publiques --- */}
+      <Route path="/" element={<Index />} />
+      <Route path="/auth" element={<Auth />} />9
+      <Route path="/terms" element={<Terms />} />
+      
+      {/* ===== ROUTES CLIENT (PROTÉGÉES) ===== */}
+      <Route path="/wallet" element={<ProtectedRoute><Wallet /></ProtectedRoute>} />
         <Route path="/paris" element={<ProtectedRoute><Bets /></ProtectedRoute>} />
         <Route path="/informations" element={<ProtectedRoute><Informations /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
@@ -75,30 +108,118 @@ const AppContent = () => {
         <Route path="/tickets" element={<ProtectedRoute><Tickets /></ProtectedRoute>} />
         <Route path="/bracket" element={<ProtectedRoute><Bracket /></ProtectedRoute>} />
 
-        {/* --- Route 404 --- */}
-        <Route path="*" element={<NotFound />} />
-      </Routes>
-      {showNav && <BottomNav />}
-    </>
+      {/* ===== ROUTES ADMIN (PUBLIQUES) ===== */}
+      <Route path="/admin/login" element={<LoginAdmin />} />
+
+      {/* ===== ROUTES ADMIN (PROTÉGÉES) ===== */}
+      <Route path="/admin" element={
+        <ProtectedAdminRoute>
+          <AdminLayout><AdminDashboard /></AdminLayout>
+        </ProtectedAdminRoute>
+      } />
+      <Route path="/admin/matches" element={
+        <ProtectedAdminRoute>
+          <AdminLayout><AdminMatches /></AdminLayout>
+        </ProtectedAdminRoute>
+      } />
+      <Route path="/admin/teams" element={
+        <ProtectedAdminRoute>
+          <AdminLayout><AdminTeams /></AdminLayout>
+        </ProtectedAdminRoute>
+      } />
+      <Route path="/admin/groups" element={
+        <ProtectedAdminRoute>
+          <AdminLayout><AdminGroups /></AdminLayout>
+        </ProtectedAdminRoute>
+      } />
+      <Route path="/admin/players" element={
+        <ProtectedAdminRoute>
+          <AdminLayout><AdminPlayers /></AdminLayout>
+        </ProtectedAdminRoute>
+      } />
+      <Route path="/admin/referees" element={
+        <ProtectedAdminRoute>
+          <AdminLayout><AdminReferees /></AdminLayout>
+        </ProtectedAdminRoute>
+      } />
+      <Route path="/admin/tournaments" element={
+        <ProtectedAdminRoute>
+          <AdminLayout><AdminTournaments /></AdminLayout>
+        </ProtectedAdminRoute>
+      } />
+      <Route path="/admin/users" element={
+        <ProtectedAdminRoute>
+          <AdminLayout><AdminUsers /></AdminLayout>
+        </ProtectedAdminRoute>
+      } />
+      <Route path="/admin/admins" element={
+        <ProtectedAdminRoute>
+          <AdminLayout><AdminAdmins /></AdminLayout>
+        </ProtectedAdminRoute>
+      } />
+      <Route path="/admin/tickets" element={
+        <ProtectedAdminRoute>
+          <AdminLayout><AdminTickets /></AdminLayout>
+        </ProtectedAdminRoute>
+      } />
+      <Route path="/admin/transactions" element={
+        <ProtectedAdminRoute>
+          <AdminLayout><AdminTransactions /></AdminLayout>
+        </ProtectedAdminRoute>
+      } />
+      <Route path="/admin/coupons" element={
+        <ProtectedAdminRoute>
+          <AdminLayout><AdminCoupons /></AdminLayout>
+        </ProtectedAdminRoute>
+      } />
+      <Route path="/admin/tournoi-coupons" element={
+        <ProtectedAdminRoute>
+          <AdminLayout><AdminTournoiCoupons /></AdminLayout>
+        </ProtectedAdminRoute>
+      } />
+
+      {/* ===== 404 ===== */}
+      <Route path="*" element={<NotFound />} />
+    </Routes>
   );
 };
 
-const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <AuthProvider>
-      <WalletProvider>
-        <ComboBetProvider>
-          <TooltipProvider>
-            <Toaster />
-            <Sonner />
-            <BrowserRouter>
-              <AppContent />
-            </BrowserRouter>
-          </TooltipProvider>
-        </ComboBetProvider>
-      </WalletProvider>
-    </AuthProvider>
-  </QueryClientProvider>
-);
+// Composant principal
+const App = () => {
+  return (
+    <QueryClientProvider client={queryClient}>
+      {/* Provider client */}
+      <AuthProvider>
+        {/* Provider admin (séparé) */}
+        <AdminAuthProvider>
+          <WalletProvider>
+            <ComboBetProvider>
+              <WebSocketProvider>
+                <TooltipProvider>
+                  {/* Toasters fusionnés */}
+                  {/* <Toaster 
+                    position="top-right"
+                    toastOptions={{
+                      duration: 4000,
+                      style: { background: '#363636', color: '#fff' },
+                      success: { duration: 3000, style: { background: '#006B3F' } },
+                      error: { duration: 4000, style: { background: '#DC2626' } },
+                    }}
+                  />
+                  <Sonner /> */}
+                  
+                  <BrowserRouter>
+                    <AppRoutes />
+                    <NavigationHandler />
+                  </BrowserRouter>
+                </TooltipProvider>
+              </WebSocketProvider>
+            </ComboBetProvider>
+          </WalletProvider>
+        </AdminAuthProvider>
+      </AuthProvider>
+    </QueryClientProvider>
+  );
+};
 
 export default App;
