@@ -74,7 +74,6 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     }
 
     if (user.id === 'dev') {
-      console.log('DEV token détecté, on saute l\'appel API');
       setBalance(25000);
       setBets([]);
       setComboBets([]);
@@ -82,15 +81,18 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     
+    // 1. Récupérer le solde utilisateur (On sécurise cet appel)
     try {
-      // 1. Récupérer le solde utilisateur
       const userRes = await api.get(`/users/${user.id}`);
       if (userRes.data) {
-        console.log("Données Utilisateur récupérées :", userRes.data); 
-        setBalance(Number(userRes.data.solde) || 0); // On force en Number pour la sécurité
+        setBalance(Number(userRes.data.solde) || 0); 
       }
+    } catch (error) {
+      // Échec silencieux
+    }
       
-      // 2. Récupérer les paris simples
+    // 2. Récupérer les paris simples (Ancienne route - Échec silencieux)
+    try {
       const betsRes = await api.get(`/paris/user/${user.id}`);
       const betsData = betsRes.data || [];
 
@@ -110,10 +112,13 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         awayScore: bet.match?.scores?.away,
         startTime: bet.match?.date,
       }));
-
       setBets(formattedBets);
+    } catch (error) {
+      setBets([]);
+    }
 
-      // 3. Récupérer les paris combinés
+    // 3. Récupérer les paris combinés (Ancienne route - Échec silencieux)
+    try {
       const comboRes = await api.get(`/tournoi-coupons/user/${user.id}`);
       const comboData = comboRes.data || [];
 
@@ -136,14 +141,12 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         status: combo.etat === 'Pending' ? 'pending' : (combo.etat === 'GAGNER' ? 'won' : 'lost'),
         placedAt: new Date(combo.created_at),
       }));
-
       setComboBets(formattedComboBets);
-
     } catch (error) {
-      console.error('Error refreshing wallet:', error);
-    } finally {
-      setLoading(false);
+      setComboBets([]);
     }
+
+    setLoading(false);
   };
 
   const placeBet = async (matchId: string, homeTeam: string, awayTeam: string, betType: '1' | 'X' | '2', amount: number, odds: number): Promise<boolean> => {
@@ -175,7 +178,6 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       await refreshWallet();
       return true;
     } catch (error: any) {
-      console.error('Error placing bet:', error.response?.data || error.message);
       toast({ title: "Erreur", description: error.response?.data?.message || "Impossible de placer le pari", variant: "destructive" });
       return false;
     }

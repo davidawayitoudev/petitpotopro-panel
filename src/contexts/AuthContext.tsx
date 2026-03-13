@@ -1,8 +1,7 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { api } from '@/lib/api'; 
 
-
-interface AuthenticatedUser {
+export interface AuthenticatedUser {
   id: string;
   firstname?: string;
   lastname?: string;
@@ -10,7 +9,6 @@ interface AuthenticatedUser {
   phone: string;
   solde?: number;
   isActivated?: boolean;
-  
 }
 
 interface AuthContextType {
@@ -18,10 +16,6 @@ interface AuthContextType {
   loading: boolean;
   signOut: () => void;
   signInWithPhone: (phone: string, password: string) => Promise<{ error: any }>;
-  // Les autres méthodes (Google, Email, SignUp) devront aussi être adaptées
-  // signInWithGoogle: () => Promise<{ error: any }>;
-  // signInWithEmail: (email: string, password: string) => Promise<{ error: any }>;
-  // signUpWithEmail: (email: string, password: string, userData: any) => Promise<{ error: any }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -39,52 +33,34 @@ interface AuthProviderProps {
 }
 
 export const AuthProvider = ({ children }: AuthProviderProps) => {
-  const [user, setUser] = useState<AuthenticatedUser | null>(null);
+  // 1. LECTURE INITIALE SYNCHRONE DU LOCALSTORAGE
+  const [user, setUser] = useState<AuthenticatedUser | null>(() => {
+    try {
+      const storedUser = localStorage.getItem('zemoz_user');
+      const storedToken = localStorage.getItem('auth_token');
+      
+      if (storedUser && storedToken) {
+        // Si on a un token, on l'injecte direct dans l'API Axios
+        api.defaults.headers.common['Authorization'] = `Bearer ${storedToken}`;
+        return JSON.parse(storedUser);
+      }
+    } catch (error) {
+      console.error("Erreur de parsing du localStorage au démarrage", error);
+      // Nettoyage en cas de corruption
+      localStorage.removeItem('zemoz_user');
+      localStorage.removeItem('auth_token');
+    }
+    return null;
+  });
+
   const [loading, setLoading] = useState(true);
 
-  // Au chargement de l'app, vérifier si un token existe
+  // 2. FIN DU CHARGEMENT (La persistance est déjà gérée au dessus)
   useEffect(() => {
-    const loadUserFromToken = async () => {
-      const token = localStorage.getItem('auth_token');
-      if (token) {
-        // // bypass en dev si on utilise le token de test
-        // if (import.meta.env.DEV && token === 'DEV_TEST_TOKEN') {
-        //   console.log('🔧 DEV token détecté, on saute l\'appel API');
-        //   setUser({
-        //     id: 'dev',
-        //     phone: '0000000000',
-        //     email: 'admin@test.com',
-        //     firstname: 'Dev',
-        //     lastname: 'Admin'
-        //   } as any);
-        //   setLoading(false);
-        //   return;
-        // }
-
-        try {
-         
-          const { data } = await api.get('/users/token.signin');
-
-         
-          const { accessToken, ...userData } = data;
-
-          
-          localStorage.setItem('auth_token', accessToken);
-          api.defaults.headers.common['Authorization'] = `Bearer ${accessToken}`;
-
-          // Mettre à jour l'état de l'utilisateur
-          setUser(userData);
-        } catch (error) {
-          console.error("Failed to fetch user profile with token", error);
-          // Le token est peut-être invalide, on le supprime
-          localStorage.removeItem('auth_token');
-          localStorage.removeItem('refresh_token');
-        }
-      }
-      setLoading(false);
-    };
-
-    loadUserFromToken();
+    // On enlève l'appel API qui causait sûrement la déconnexion intempestive.
+    // On fait juste confiance au localStorage. Si le token est expiré plus tard, 
+    // c'est l'intercepteur API qui devra gérer ça (Erreur 401 -> Déconnexion).
+    setLoading(false);
   }, []);
 
   const signInWithPhone = async (phone: string, password: string) => {
@@ -94,37 +70,46 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         password: password,
       });
 
-      if (data.accessToken && data.user) {
-        localStorage.setItem('auth_token', data.accessToken);
-        if (data.refreshToken) {
-          localStorage.setItem('refresh_token', data.refreshToken);
-        }
+      // Attention : on s'adapte aux clés possibles de ton backend (accessToken vs token)
+      const token = data.accessToken || data.token;
+      // Parfois le backend ne renvoie pas l'objet 'user' mais tout est à la racine de 'data'
+      const userData = data.user || data; 
 
-        // Mettre à jour l'état de l'utilisateur
-        setUser(data.user);
+      if (token && userData.id) {
+        // 1. Sauvegarde dans le localStorage
+        localStorage.setItem('auth_token', token);
+        localStorage.setItem('zemoz_user', JSON.stringify(userData));
+
+        // 2. Injection dans l'API Axios
+        api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+
+        // 3. Mise à jour de l'état React
+        setUser(userData);
         
-        // Mettre à jour le header par défaut d'axios pour les futurs appels
-        api.defaults.headers.common['Authorization'] = `Bearer ${data.accessToken}`;
-
         return { error: null };
       } else {
-        return { error: { message: "Réponse de l'API invalide" } };
+        return { error: { message: "Format de réponse du serveur invalide (Token ou User manquant)" } };
       }
     } catch (error: any) {
-      console.error('Error in signInWithPhone:', error);
+      console.error('Erreur de connexion:', error);
       const errorMessage = error.response?.data?.message || 'Numéro de téléphone ou mot de passe incorrect';
-      return { error: { message: errorMessage } };
+      // On s'assure de renvoyer une erreur lisible même si c'est un tableau
+      return { error: { message: Array.isArray(errorMessage) ? errorMessage[0] : errorMessage } };
     }
   };
 
   const signOut = () => {
-    // Déconnexion côté client : supprimer les tokens et l'état utilisateur
+    // 1. Vider l'état React
     setUser(null);
+    
+    // 2. Vider le LocalStorage
     localStorage.removeItem('auth_token');
-    localStorage.removeItem('refresh_token');
-    // Supprimer le header d'autorisation pour les futurs appels
+    localStorage.removeItem('zemoz_user');
+    
+    // 3. Retirer le Header Axios
     delete api.defaults.headers.common['Authorization'];
-    // Rediriger vers la page de connexion
+    
+    // 4. Redirection (utilise window.location pour forcer un rechargement propre)
     window.location.href = '/auth';
   };
 

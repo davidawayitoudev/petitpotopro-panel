@@ -27,10 +27,9 @@ export function useFavorites() {
         .eq('user_id', user.id);
 
       if (error) throw error;
-
       setFavorites((data || []).map(item => item.match_id));
     } catch (error) {
-      console.error('Error fetching favorites:', error);
+      // 🥷 Échec silencieux
     }
   };
 
@@ -62,7 +61,6 @@ export function useFavorites() {
       });
       return true;
     } catch (error: any) {
-      console.error('Error adding to favorites:', error);
       toast({
         title: "Erreur",
         description: "Impossible d'ajouter aux favoris",
@@ -94,7 +92,6 @@ export function useFavorites() {
       });
       return true;
     } catch (error) {
-      console.error('Error removing from favorites:', error);
       toast({
         title: "Erreur",
         description: "Impossible de retirer des favoris",

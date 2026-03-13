@@ -4,51 +4,65 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { 
-  Filter, 
-  ChevronRight, 
-  Clock, 
-  ArrowDownLeft, 
-  Ticket, 
-  Receipt, 
-  History, 
-  Info, 
-  CheckCircle2, 
-  XCircle,
-  Layers
+  Filter, ChevronRight, Clock, ArrowDownLeft, Ticket, 
+  Receipt, History, Info, CheckCircle2, XCircle, Layers
 } from 'lucide-react';
-import { useWallet } from '@/contexts/WalletContext';
 import MatchEvents from '@/components/MatchEvents';
 
-export function BettingHistory() {
-  const { bets, combo_bets, loading } = useWallet();
+// 👈 NOUVEAU : On reçoit les coupons depuis Bets.tsx
+export function BettingHistory({ coupons = [], loading = false }: { coupons?: any[], loading?: boolean }) {
   const [filter, setFilter] = useState<'all' | 'won' | 'lost' | 'pending'>('all');
   const [showFilters, setShowFilters] = useState(false);
   const [selectedBet, setSelectedBet] = useState<any | null>(null);
   const [viewMatchEvents, setViewMatchEvents] = useState<string | null>(null);
 
-  // Normalisation des données pour l'affichage
-  const allBets = [
-    ...bets.map(bet => ({
-      ...bet,
-      type: 'simple',
-      totalOdds: bet.odds,
-      selections: [{
-        matchId: bet.matchId,
-        homeTeam: bet.homeTeam,
-        awayTeam: bet.awayTeam,
-        betType: bet.betType,
-        odds: bet.odds,
-        matchStatus: bet.matchStatus,
-        homeScore: bet.homeScore,
-        awayScore: bet.awayScore,
-        startTime: bet.startTime
-      }]
-    })),
-    ...combo_bets.map(combo => ({
-      ...combo,
-      type: 'combo'
-    }))
-  ].sort((a, b) => new Date(b.placedAt).getTime() - new Date(a.placedAt).getTime());
+  // Normalisation des données pour l'affichage avec la structure de David
+  const allBets = coupons.map((coupon: any) => {
+    const isCombo = coupon.couponBets?.length > 1;
+    
+    const backendEtat = coupon.etat?.toUpperCase() || 'PENDING';
+    let status = 'pending';
+    if (backendEtat === 'GAGNER' || backendEtat === 'WON') status = 'won';
+    if (backendEtat === 'PERDU' || backendEtat === 'LOST') status = 'lost';
+
+    return {
+      id: coupon.id,
+      type: isCombo ? 'combo' : 'simple',
+      amount: Number(coupon.amount) || 0,
+      totalOdds: Number(coupon.totalOdds) || 1,
+      potentialWin: Number(coupon.gains) || 0,
+      status: status,
+      placedAt: coupon.createdAt || new Date().toISOString(),
+      selections: (coupon.couponBets || []).map((cb: any) => {
+        
+        // Trouver la prédiction (ex: "V1", "X")
+        const options = cb.selectedOptions || {};
+        const predictionKey = Object.keys(options)[0] || 'N/A';
+        const oddsValue = options[predictionKey] || 1;
+
+        // Extraction des infos du match
+        const matchData = cb.bet?.match || cb.match || {};
+        const homeTeam = matchData.home?.name || 'Équipe 1';
+        const awayTeam = matchData.away?.name || 'Équipe 2';
+        
+        let matchStatus = 'pending';
+        if (matchData.etat === 'TERMINE' || matchData.etat === 'FINISHED') matchStatus = 'finished';
+        else if (matchData.etat === 'EN_COURS' || matchData.etat === 'LIVE') matchStatus = 'live';
+
+        return {
+          matchId: matchData.id || cb.id,
+          homeTeam: homeTeam,
+          awayTeam: awayTeam,
+          betType: predictionKey,
+          odds: oddsValue,
+          matchStatus: matchStatus,
+          homeScore: matchData.scores?.home,
+          awayScore: matchData.scores?.away,
+          startTime: matchData.date || coupon.createdAt
+        };
+      })
+    };
+  }).sort((a, b) => new Date(b.placedAt).getTime() - new Date(a.placedAt).getTime());
 
   const filteredBets = allBets.filter(bet => {
     if (filter === 'all') return true;
@@ -73,7 +87,7 @@ export function BettingHistory() {
     }
   };
 
-const getPredictionLabel = (prediction: string) => {
+  const getPredictionLabel = (prediction: string) => {
     switch (prediction) {
       case '1':
       case 'V1': return 'Victoire Domicile (1)';

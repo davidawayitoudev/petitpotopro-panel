@@ -1,16 +1,42 @@
+import React, { useState, useEffect } from "react";
+import { api } from "@/lib/api";
 import { TrendingUp, Target, Activity, ShieldCheck } from "lucide-react";
 import Header from "@/components/Header";
 import { useWallet } from "@/contexts/WalletContext";
 import { BettingHistory } from "@/components/BettingHistory";
 import { Badge } from "@/components/ui/badge"; 
+
 export default function Bets() {
-  const { combo_bets: comboBets, bets, balance } = useWallet();
-  
-  // Combiner tous les paris pour les stats
-  const allBets = [
-    ...bets.map(b => ({ ...b, amount: b.amount, status: b.status, potentialWin: b.potentialWin })),
-    ...comboBets.map(b => ({ ...b, amount: b.amount, status: b.status, potentialWin: b.potentialWin }))
-  ];
+  const { balance } = useWallet();
+  const [coupons, setCoupons] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchCoupons = async () => {
+      try {
+        const response = await api.get('/coupons');
+        setCoupons(response.data || []);
+      } catch (error) {
+        console.error("Erreur récupération historique:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchCoupons();
+  }, []);
+
+  const allBets = coupons.map(c => {
+    const etat = c.etat?.toUpperCase() || 'PENDING';
+    let status = 'pending';
+    if (etat === 'GAGNER' || etat === 'WON') status = 'won';
+    if (etat === 'PERDU' || etat === 'LOST') status = 'lost';
+
+    return {
+      amount: Number(c.amount) || 0,
+      potentialWin: Number(c.gains) || 0,
+      status: status
+    };
+  });
 
   const wonBets = allBets.filter(bet => bet.status === 'won');
   const lostBets = allBets.filter(bet => bet.status === 'lost');
@@ -81,9 +107,9 @@ export default function Bets() {
             </div>
           </div>
 
-          {/* LISTE DES TICKETS */}
+          {/* LISTE DES TICKETS (On passe les données en props !) */}
           <div>
-            <BettingHistory />
+            <BettingHistory coupons={coupons} loading={loading} />
           </div>
           
         </main>

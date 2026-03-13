@@ -124,59 +124,42 @@ export function ComboBetProvider({ children }: { children: React.ReactNode }) {
         return rawVal;
       };
 
-      if (selections.length === 1) {
-        // --- PARI SIMPLE ---
-        const selection = selections[0];
-        const predictionType = mapPredictionToType(selection.prediction);
+      // 1. Calculs globaux du Coupon (la facture)
+      const totalOdds = Number(getTotalOdds().toFixed(2));
+      const potentialWin = getPotentialWin(amount);
 
-        const simplePayload = {
-          match: selection.matchId, 
-          odd: Number(selection.odds),
-          type: predictionType,
-          state: "Pending",
-          amount: amount,
-          potentialGain: Math.round(amount * selection.odds),
-          isWon: false,
-          isPaid: false,
-          user: user.id
+      // 2. Création de la liste des CouponBets (les articles de la facture)
+      const couponBets = selections.map(s => {
+        const predictionType = mapPredictionToType(s.prediction);
+        return {
+          bet: s.betId || s.matchId,
+          selectedOptions: {
+            [predictionType]: Number(s.odds)
+          }
         };
+      });
 
-        await api.post('/paris', simplePayload);
-        toast({ title: "Pari placé !", description: `Pari simple validé avec succès.`, className: "bg-white border-green-500" });
+      // 3. Assemblage du payload final exactement comme le JSON de David
+      const couponPayload = {
+        user: user.id, 
+        amount: amount,
+        couponBets: couponBets, 
+        totalOdds: totalOdds,
+        gains: potentialWin,
+        etat: "PENDING"
+      };
 
-      } else {
-        // --- PARI COMBINÉ ---
-        const totalOdds = Number(getTotalOdds().toFixed(2));
-        const potentialWin = getPotentialWin(amount);
+      // 4. Envoi à l'API unique !
+      await api.post('/coupons', couponPayload);
+      
+      const isSimple = selections.length === 1;
+      toast({ 
+        title: isSimple ? "Pari placé !" : "Pari combiné placé !", 
+        description: `Votre ticket a été validé avec succès.`, 
+        className: "bg-white border-green-500" 
+      });
 
-        const tournoiCouponBets = selections.map(s => {
-          const predictionType = mapPredictionToType(s.prediction);
-          return {
-            // 👈 Si on a le betId on l'envoie, sinon on fallback sur le matchId pour ne pas crasher le front
-            bet: s.betId || s.matchId, 
-            selectedOptions: {
-              [predictionType]: Number(s.odds)
-            },
-            etat: "PENDING"
-          };
-        });
-
-        const comboPayload = {
-          user: user.id,
-          tournoiCouponBets: tournoiCouponBets,
-          totalOdds: totalOdds,
-          amount: amount,
-          gains: potentialWin,
-          etat: "PENDING",
-          isDeleted: false,
-          isPaid: false
-        };
-
-        await api.post('/tournoi-coupons', comboPayload);
-        toast({ title: "Pari combiné placé !", description: `Ticket validé avec succès.`, className: "bg-white border-green-500" });
-      }
-
-      // Action commune en cas de succès
+      // 5. Action commune en cas de succès
       clearSelections();
       await refreshWallet();
       return true;

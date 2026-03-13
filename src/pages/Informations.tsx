@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { api } from "@/lib/api";
 import Header from "@/components/Header";
 import { WalletProvider } from "@/contexts/WalletContext";
-import { Loader2, Calendar, Trophy, Users, Star, LayoutGrid, Network, ShieldCheck } from "lucide-react";
+import { Loader2, Calendar, Trophy, Users, Star, LayoutGrid, ShieldCheck, ListOrdered } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { TeamAvatar } from "@/components/TeamAvatar";
@@ -25,14 +25,13 @@ const TournamentHub = () => {
     const fetchAllData = async () => {
       setLoading(true);
       try {
-        // On rajoute la requête pour récupérer les matchs afin de trouver le dernier match terminé
         const [resInfos, resTeams, resPoules, resArbitres, resPlayers, resMatchs] = await Promise.allSettled([
           api.get('/infos'),
           api.get('/teams'),
           api.get('/poules'),
           api.get('/arbitres/search').catch(() => api.get('/arbitres')),
           api.get('/players'),
-          api.get('/matchs') // Fetch des matchs
+          api.get('/matchs') 
         ]);
 
         if (resInfos.status === 'fulfilled' && resInfos.value.data) {
@@ -62,11 +61,9 @@ const TournamentHub = () => {
           setPlayers(resPlayers.value.data);
         }
 
-        // Logique pour isoler le dernier match terminé
         if (resMatchs.status === 'fulfilled' && resMatchs.value.data) {
           const matches = resMatchs.value.data;
-          const finishedMatches = matches.filter((m: any) => m.etat === 'TERMINE');
-          // On trie du plus récent au plus ancien
+          const finishedMatches = matches.filter((m: any) => m.etat === 'TERMINER');
           finishedMatches.sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime());
           
           if (finishedMatches.length > 0) {
@@ -85,7 +82,6 @@ const TournamentHub = () => {
   }, []);
 
   const sortedTeams = [...teams].sort((a, b) => (b.points || 0) - (a.points || 0));
-  // On trie les joueurs par nombre de buts pour les stats globales
   const topScorers = [...players].sort((a, b) => (b.buts || 0) - (a.buts || 0));
 
   return (
@@ -105,13 +101,14 @@ const TournamentHub = () => {
           </div>
 
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="w-full flex justify-start overflow-x-auto no-scrollbar bg-transparent gap-2 h-auto mb-6 p-0">
+            {/* AJOUT DES CLASSES POUR CACHER LA SCROLLBAR : [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] */}
+            <TabsList className="w-full flex justify-start overflow-x-auto bg-transparent gap-2 h-auto mb-6 p-0 pb-1 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
               {[
                 { id: 'news', label: 'Actualités', icon: LayoutGrid },
-                { id: 'poules', label: 'Classement', icon: LayoutGrid },
+                { id: 'poules', label: 'Classement', icon: ListOrdered }, // J'ai mis l'icône ListOrdered pour le classement
                 { id: 'teams', label: 'Équipes & Arbitres', icon: Users },
-                { id: 'votes', label: 'Votes & Joueurs', icon: Star },
-                { id: 'knockout', label: 'Phases Finales', icon: Network },
+                { id: 'votes', label: 'Votes & Stats', icon: Star },
+                // L'onglet "Phases Finales" a été retiré !
               ].map((tab) => (
                 <TabsTrigger 
                   key={tab.id} 
@@ -248,7 +245,7 @@ const TournamentHub = () => {
                 <p className="text-xs mt-1 text-orange-100">Votez pour le meilleur joueur de la dernière rencontre !</p>
               </div>
 
-              {/* MODULE DE VOTE INTÉGRÉ ICI (Pour le dernier match terminé) */}
+              {/* MODULE DE VOTE INTÉGRÉ ICI */}
               {latestFinishedMatch ? (
                 <div className="mb-8">
                   <div className="flex items-center gap-2 mb-3 px-2">
@@ -296,14 +293,6 @@ const TournamentHub = () => {
                   )}
                 </div>
               )}
-            </TabsContent>
-
-            {/* ONGLET 5 : PHASES FINALES */}
-            <TabsContent value="knockout" className="animate-in fade-in duration-300">
-               <div className="text-center py-20 bg-gray-50 rounded-3xl border-2 border-dashed">
-                  <Network className="w-10 h-10 mx-auto mb-3 text-gray-300" />
-                  <p className="text-gray-400 font-medium text-sm">Arbre de la phase finale bientôt disponible.</p>
-               </div>
             </TabsContent>
 
           </Tabs>

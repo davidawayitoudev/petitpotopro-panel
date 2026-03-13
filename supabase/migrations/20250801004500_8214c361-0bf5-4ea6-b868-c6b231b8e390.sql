@@ -172,6 +172,7 @@ CREATE OR REPLACE FUNCTION public.trigger_combo_validation()
 AS $function$
 BEGIN
   IF NEW.status = 'finished' AND OLD.status != 'finished' THEN
+  IF NEW.etat = 'TERMINER' AND OLD.etat != 'TERMINER' THEN
     PERFORM public.validate_combo_bet_results();
   END IF;
   RETURN NEW;

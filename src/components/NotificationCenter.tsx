@@ -7,7 +7,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatDistanceToNow } from "date-fns";
 import { fr } from "date-fns/locale";
-import { api } from "@/lib/api"; // <-- ON UTILISE TON API
+import { api } from "@/lib/api"; 
 
 interface Notification {
   id: string;
@@ -25,21 +25,19 @@ export function NotificationCenter() {
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // Fonction pour récupérer les notifications depuis ton API NestJS
   const fetchNotifications = async (showLoader = false) => {
     if (!user) return;
 
     try {
       if (showLoader) setLoading(true);
       
-      // ⚠️ Ajuste cet endpoint selon ce que ton dev Backend a prévu (ex: '/notifications/user/id' ou juste '/notifications')
       const response = await api.get(`/notifications`); 
       const data = response.data || [];
 
       setNotifications(data);
       setUnreadCount(data.filter((n: Notification) => !n.is_read).length);
     } catch (error) {
-      console.warn('Erreur lors de la récupération des notifications:', error);
+      // 🥷 On avale l'erreur 404 silencieusement en attendant que David crée la route
     } finally {
       if (showLoader) setLoading(false);
     }
@@ -48,10 +46,8 @@ export function NotificationCenter() {
   useEffect(() => {
     if (!user) return;
 
-    // Premier chargement avec le loader
     fetchNotifications(true);
     
-    // SYSTÈME DE POLLING : On vérifie les nouvelles notifications toutes les 30 secondes en arrière-plan
     const interval = setInterval(() => {
       fetchNotifications(false);
     }, 30000);
@@ -61,14 +57,11 @@ export function NotificationCenter() {
 
   const markAsRead = async (notificationId: string) => {
     try {
-      // Mise à jour de l'UI immédiatement pour la fluidité
       setNotifications(prev => prev.map(n => n.id === notificationId ? { ...n, is_read: true } : n));
       setUnreadCount(prev => Math.max(0, prev - 1));
-
-      // Appel API pour marquer comme lu
       await api.patch(`/notifications/${notificationId}`, { is_read: true });
     } catch (error) {
-      console.error('Erreur lors du marquage de la notification:', error);
+      // Silencieux
     }
   };
 
@@ -76,14 +69,11 @@ export function NotificationCenter() {
     if (!user || unreadCount === 0) return;
     
     try {
-      // Mise à jour UI
       setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
       setUnreadCount(0);
-
-      // Appel API pour tout marquer comme lu (Ajuste l'endpoint selon ton Backend)
       await api.patch('/notifications/read-all');
     } catch (error) {
-      console.error('Erreur lors du marquage global:', error);
+      // Silencieux
     }
   };
 

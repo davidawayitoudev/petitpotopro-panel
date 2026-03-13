@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '@/lib/api';
-import { Loader2, MoreVertical, Ticket, Zap, ArrowLeft } from 'lucide-react';
+import { Loader2, MoreVertical, Zap, ArrowLeft, Target, Users, ShieldAlert, Goal, Clock, Replace } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent } from '@/components/ui/card';
@@ -11,10 +11,10 @@ import { useComboBet } from '@/contexts/ComboBetContext';
 import { useToast } from '@/hooks/use-toast';
 
 import { TeamAvatar } from '@/components/TeamAvatar';
-import Countdown from '@/components/Countdown';
+import Countdown from '@/components/Countdown'; 
 import Header from '@/components/Header';
+import MatchEvents from '@/components/MatchEvents'; 
 import { MatchTimeline } from '@/components/MatchTimeline';
-import MatchEvents from '@/components/MatchEvents';
 
 const MatchDetails = () => {
   const { matchId } = useParams<{ matchId: string }>();
@@ -23,228 +23,274 @@ const MatchDetails = () => {
   const { addSelection, selections, removeSelectionById } = useComboBet();
   
   const [match, setMatch] = useState<any | null>(null);
+  const [allPlayers, setAllPlayers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeMarket, setActiveMarket] = useState('temps-reglementaire');
-  const [liveMinute, setLiveMinute] = useState<number>(0);
   const [conflictDialog, setConflictDialog] = useState<any>({ isOpen: false, selection: null, existingSelection: null });
 
   useEffect(() => {
-    const fetchMatch = async () => {
+    const fetchData = async () => {
       if (!matchId) return;
       try {
         setLoading(true);
-        const response = await api.get(`/matchs/${matchId}`);
-        const data = response.data;
+        const [matchRes, playersRes] = await Promise.all([
+          api.get(`/matchs/${matchId}`),
+          api.get('/players')
+        ]);
+        setAllPlayers(playersRes.data || []);
+        const data = matchRes.data;
+        
+        let status = 'upcoming';
+        if (data.etat === 'EN_COURS') status = 'live';
+        if (data.etat === 'TERMINER') status = 'finished';
 
-        let rawOdds = data.odds;
+        const mainBet = data.bets?.find((b: any) => b.category === 'MATCH_RESULT');
+        let rawOdds = mainBet?.odds || data.odds || {}; 
         if (typeof rawOdds === 'string') {
           try { rawOdds = JSON.parse(rawOdds); } catch (e) { rawOdds = {}; }
         }
 
-        const transformed = {
+        setMatch({
           id: data.id,
           homeTeam: data.home?.name || 'Équipe 1',
           awayTeam: data.away?.name || 'Équipe 2',
+          homeTeamId: data.home?.id,
+          awayTeamId: data.away?.id,
           homeTeamLogo: data.home?.logo,
           awayTeamLogo: data.away?.logo,
           homeScore: data.scores?.home ?? 0,
           awayScore: data.scores?.away ?? 0,
-          status: data.etat === 'EN_COURS' ? 'live' : data.etat === 'TERMINE' ? 'finished' : 'upcoming',
+          status: status,
           startTime: data.date,
           leagueName: data.type || "Championnat",
           odds: {
-            home: Number(rawOdds?.V1 || rawOdds?.home || 1.0),
-            draw: Number(rawOdds?.X || rawOdds?.draw || 1.0),
-            away: Number(rawOdds?.V2 || rawOdds?.away || 1.0)
+            home: Number(rawOdds?.V1 || 1.0),
+            draw: Number(rawOdds?.X || 1.0),
+            away: Number(rawOdds?.V2 || 1.0)
           },
-          stats: data.stats || {
-            homeCorners: 0, awayCorners: 0, homeFouls: 0, awayFouls: 0,
-            homeYellowCards: 0, awayYellowCards: 0, homeRedCards: 0, awayRedCards: 0
-          },
+          stats: data.stats || {},
+          bets: data.bets || [],
           events: data.events || []
-        };
-
-        setMatch(transformed);
+        });
       } catch (error) {
-        toast({ title: "Erreur", description: "Match introuvable", variant: "destructive" });
+        toast({ title: "Erreur", description: "Données indisponibles", variant: "destructive" });
       } finally {
         setLoading(false);
       }
     };
-    fetchMatch();
-  }, [matchId, toast]);
+    fetchData();
+  }, [matchId]);
 
-  useEffect(() => {
-    if (!match || match.status !== 'live') return;
-    const interval = setInterval(() => {
-      const start = new Date(match.startTime).getTime();
-      const now = Date.now();
-      setLiveMinute(Math.floor((now - start) / 60000));
-    }, 10000);
-    return () => clearInterval(interval);
-  }, [match]);
-
-  
-  const handleSelection = (market: string, label: string, odds: number) => {
-    if (!match) return;
-    
-    const marketId = `${match.id}_${market}`; 
-    const displayPrediction = `${market}: ${label}`; 
-    
-  
-    const existingSelection = selections.find(s => s.id === marketId);
-
-    if (existingSelection) {
-      if (existingSelection.prediction === displayPrediction) {
-        
-        removeSelectionById(marketId);
-      } else {
-        
-        const newSelect = {
-          id: marketId, 
-          matchId: match.id, 
-          homeTeam: match.homeTeam, 
-          awayTeam: match.awayTeam,
-          homeTeamLogo: match.homeTeamLogo, 
-          awayTeamLogo: match.awayTeamLogo, 
-          homeScore: match.homeScore,       
-          awayScore: match.awayScore,       
-          leagueName: match.leagueName,     
-          prediction: displayPrediction, 
-          odds: odds, 
-          startTime: match.startTime, 
-          status: match.status
-        };
-        setConflictDialog({ isOpen: true, selection: newSelect, existingSelection: existingSelection });
-      }
-      return;
-    }
-
-    
-    const newSelect = {
-      id: marketId, 
-      matchId: match.id, 
-      homeTeam: match.homeTeam, 
-      awayTeam: match.awayTeam,
-      homeTeamLogo: match.homeTeamLogo, 
-      awayTeamLogo: match.awayTeamLogo, 
-      homeScore: match.homeScore,       
-      awayScore: match.awayScore,       
-      leagueName: match.leagueName,    
-      prediction: displayPrediction, 
-      odds: odds, 
-      startTime: match.startTime, 
-      status: match.status
-    };
-    addSelection(newSelect);
-    toast({ title: "Ajouté", description: `${label} @${odds}` });
+  const getPlayerName = (playerId: string) => {
+    if (!playerId) return "Événement d'équipe";
+    const p = allPlayers.find(player => String(player.id) === String(playerId) || String(player._id) === String(playerId));
+    return p ? `${p.firstname || ''} ${p.lastname || ''}`.trim() : "Joueur inconnu";
   };
 
-  const renderMarketButton = (market: string, label: string, odds: number) => {
-    const marketId = `${match?.id}_${market}`;
+const handleSelection = (market: string, label: string, odds: number, category: string) => {
+  if (!match) return;
+  if (match.status === 'finished') return;
+
+  const isPlayerBet = category.startsWith('PLAYER_');
+  const playerUuid = isPlayerBet ? category.replace('PLAYER_', '') : null;
+  const searchCategory = isPlayerBet ? 'MATCH_GOAL_SCORER' : category;
+  
+  const foundBet = match.bets?.find((b: any) => b.category === searchCategory);
+  if (!foundBet?.id) return;
+
+  const marketId = `${match.id}_${category}`;
+  
+
+  const predictionForApi = isPlayerBet ? playerUuid : label; 
+
+  const newSelect = {
+    id: marketId,
+    matchId: match.id,
+    betId: foundBet.id,
+    homeTeam: match.homeTeam,
+    awayTeam: match.awayTeam,
+    homeTeamLogo: match.homeTeamLogo,
+    awayTeamLogo: match.awayTeamLogo,
+    leagueName: match.leagueName,
+    prediction: predictionForApi, 
+    displayLabel: label,        
+    marketName: market,           
+    odds: odds,
+    startTime: match.startTime,
+    status: match.status
+  };
+
+  const existingSelection = selections.find(s => s.id === marketId);
+  if (existingSelection) {
+    if (existingSelection.prediction === predictionForApi) {
+      removeSelectionById(marketId);
+    } else {
+      setConflictDialog({ isOpen: true, selection: newSelect, existingSelection });
+    }
+    return;
+  }
+  
+  addSelection(newSelect);
+};
+  const renderMarketButton = (market: string, label: string, odds: number, category: string) => {
+    const marketId = `${match?.id}_${category}`;
     const displayPrediction = `${market}: ${label}`;
-    
-    // ÉGALITÉ STRICTE (===)
     const isSelected = selections.some(s => s.id === marketId && s.prediction === displayPrediction);
+    const isFinished = match?.status === 'finished';
     
     return (
       <Button
         variant={isSelected ? 'default' : 'outline'}
-        className={`flex-1 flex flex-col py-3 h-auto transition-all ${isSelected ? 'bg-green-600 hover:bg-green-700 text-white border-green-600' : 'bg-white hover:bg-gray-50'}`}
-        onClick={() => handleSelection(market, label, odds)}
+        disabled={isFinished}
+        className={`flex-1 flex flex-col py-3 h-auto transition-all rounded-2xl border-2 ${isSelected ? 'bg-green-600 text-white border-green-600 shadow-md' : 'bg-white text-black border-gray-100 hover:border-green-200'}`}
+        onClick={() => handleSelection(market, label, odds, category)}
       >
-        <span className={`text-[10px] uppercase font-bold ${isSelected ? 'text-white/90' : 'text-gray-500'}`}>{label}</span>
-        <span className="text-sm font-black">{odds.toFixed(2)}</span>
+        <span className={`text-[10px] uppercase font-bold ${isSelected ? 'text-white/80' : 'text-gray-400'}`}>{label}</span>
+        <span className="text-sm font-black italic">{odds.toFixed(2)}</span>
       </Button>
     );
   };
 
   if (loading) return <div className="min-h-screen flex items-center justify-center bg-gray-50"><Loader2 className="w-10 h-10 animate-spin text-green-600" /></div>;
-  if (!match) return <div className="min-h-screen flex flex-col items-center justify-center p-4"><p className="mb-4 text-gray-500">Match indisponible</p><Button onClick={() => navigate(-1)}><ArrowLeft className="mr-2 w-4 h-4" /> Retour</Button></div>;
+  if (!match) return <div className="min-h-screen flex flex-col items-center justify-center p-4"><Button onClick={() => navigate(-1)}><ArrowLeft className="mr-2 w-4 h-4" /> Retour</Button></div>;
+
+  const processedEvents = match.events
+    .map((event: any) => ({
+      ...event,
+      player: getPlayerName(event.player),
+      team: String(event.team) === String(match.homeTeamId) ? 'home' : 'away',
+    }))
+    .sort((a: any, b: any) => a.minute - b.minute);
+
+  const btsBet = match.bets?.find((b: any) => b.category === 'BOTH_TEAMS_SCORE');
+  const scorersBet = match.bets?.find((b: any) => b.category === 'MATCH_GOAL_SCORER');
 
   return (
     <div className="min-h-screen bg-gray-50 pb-24 font-sans">
-      <Header showBack title={match.leagueName} subtitle="Détails du match" rightActions={<Button variant="ghost" size="icon"><MoreVertical /></Button>} />
+      <Header showBack title={match.leagueName} />
 
       <main className="p-4 max-w-md mx-auto">
-        <section className="bg-white rounded-[2rem] p-6 shadow-sm mb-6 border border-gray-100">
+        {/* SCORE CARD */}
+        <section className="bg-white rounded-[2.5rem] p-6 shadow-sm mb-6 border border-gray-100">
           <div className="flex items-center justify-between">
-            <div className="flex flex-col items-center gap-2 w-1/3">
+            <div className="flex flex-col items-center gap-3 w-1/3">
               <TeamAvatar logoUrl={match.homeTeamLogo} name={match.homeTeam} size="w-16 h-16 shadow-lg" />
-              <span className="font-bold text-[12px] text-center uppercase tracking-tight leading-tight">{match.homeTeam}</span>
+              <span className="font-black text-[10px] text-center uppercase tracking-tight text-gray-800">{match.homeTeam}</span>
             </div>
+
             <div className="flex flex-col items-center">
               {match.status === 'upcoming' ? (
-                <div className="text-center">
-                  <Badge variant="outline" className="mb-2">Bientôt</Badge>
-                  <div className="font-black text-xl text-green-600"><Countdown targetDate={match.startTime} /></div>
+                <div className="bg-green-50 px-4 py-2 rounded-2xl border border-green-100 flex flex-col items-center">
+                  <span className="text-[9px] font-black text-green-700 uppercase tracking-tighter mb-1">Coup d'envoi</span>
+                  <div className="text-green-600 font-black text-lg italic"><Countdown targetDate={match.startTime} /></div>
                 </div>
               ) : (
-                <div className="text-center">
-                  <div className="flex items-center gap-3 font-black text-4xl italic tracking-tighter">
+                <div className="flex flex-col items-center">
+                  <div className="flex items-center gap-3 font-black text-4xl italic tracking-tighter text-gray-900">
                     <span>{match.homeScore}</span><span className="text-green-600">-</span><span>{match.awayScore}</span>
                   </div>
-                  {match.status === 'live' && <Badge className="mt-2 bg-red-600 animate-pulse border-none">{liveMinute > 0 ? liveMinute : 0}' LIVE</Badge>}
+                  {match.status === 'live' && <Badge className="mt-2 bg-red-600 animate-pulse border-none text-[9px] px-3 font-bold italic">LIVE</Badge>}
                 </div>
               )}
             </div>
-            <div className="flex flex-col items-center gap-2 w-1/3">
+
+            <div className="flex flex-col items-center gap-3 w-1/3">
               <TeamAvatar logoUrl={match.awayTeamLogo} name={match.awayTeam} size="w-16 h-16 shadow-lg" />
-              <span className="font-bold text-[12px] text-center uppercase tracking-tight leading-tight">{match.awayTeam}</span>
+              <span className="font-black text-[10px] text-center uppercase tracking-tight text-gray-800">{match.awayTeam}</span>
             </div>
           </div>
         </section>
 
+        {/* RESTAURATION DE MATCH EVENTS (Cartons, Corners) */}
         {(match.status === 'live' || match.status === 'finished') && (
-          <div className="space-y-4 mb-6">
-            {match.events?.length > 0 && <MatchTimeline events={match.events} />}
-            <MatchEvents stats={match.stats} />
-          </div>
+          <div className="mb-6"><MatchEvents stats={match.stats} /></div>
         )}
 
-        <Tabs value={activeMarket} onValueChange={setActiveMarket} className="w-full">
-          <TabsList className="w-full flex justify-start overflow-x-auto no-scrollbar bg-transparent gap-2 h-auto mb-4 p-0">
-            {['Temps-Reglementaire', 'Mi-temps', 'Corners'].map((tab) => (
-              <TabsTrigger key={tab} value={tab.toLowerCase()} className="rounded-full px-5 py-2 text-xs font-bold border bg-white data-[state=active]:bg-green-600 data-[state=active]:text-white transition-all shadow-sm">
+        <Tabs defaultValue="temps-reglementaire" value={activeMarket} onValueChange={setActiveMarket} className="w-full">
+          <TabsList className="w-full flex justify-start overflow-x-auto no-scrollbar bg-transparent gap-2 h-auto mb-6 p-0 pb-1 border-none shadow-none ring-0">
+            {[
+              'Temps-Reglementaire', 
+              'Chronologie',
+              'Joueurs', 'Mi-temps', 'Corners'
+            ].map((tab) => (
+              <TabsTrigger 
+                key={tab} 
+                value={tab.toLowerCase()} 
+                className="rounded-full px-5 py-2.5 text-[11px] font-black uppercase border border-gray-200 bg-white data-[state=active]:bg-green-600 data-[state=active]:text-white data-[state=active]:border-green-600 transition-all shadow-sm shrink-0"
+              >
                 {tab.replace('-', ' ')}
               </TabsTrigger>
             ))}
           </TabsList>
 
           <TabsContent value="temps-reglementaire" className="space-y-4">
-            <Card className="border-none shadow-sm overflow-hidden">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between mb-4">
-                  <h4 className="text-sm font-black uppercase italic flex items-center gap-2"><Zap className="w-4 h-4 text-yellow-500 fill-yellow-500" /> Vainqueur</h4>
-                </div>
-                <div className="flex gap-2">
-                  {renderMarketButton('1X2', '1', match.odds.home)}
-                  {renderMarketButton('1X2', 'X', match.odds.draw)}
-                  {renderMarketButton('1X2', '2', match.odds.away)}
-                </div>
-              </CardContent>
+            <Card className="border-none shadow-sm rounded-[2rem] bg-white p-5">
+               <div className="flex items-center gap-2 mb-4">
+                 <div className="w-1.5 h-4 bg-green-500 rounded-full" />
+                 <h4 className="text-[11px] font-black uppercase tracking-wider italic text-gray-800">Résultat final</h4>
+               </div>
+               <div className="flex gap-2">
+                 {renderMarketButton('1X2', 'V1', match.odds.home, 'MATCH_RESULT')}
+                 {renderMarketButton('1X2', 'X', match.odds.draw, 'MATCH_RESULT')}
+                 {renderMarketButton('1X2', 'V2', match.odds.away, 'MATCH_RESULT')}
+               </div>
             </Card>
+
+            {/* RESTAURATION DE "LES DEUX ÉQUIPES MARQUENT" */}
+            {btsBet && (
+              <Card className="border-none shadow-sm rounded-[2rem] bg-white p-5">
+                 <div className="flex items-center gap-2 mb-4">
+                   <div className="w-1.5 h-4 bg-green-500 rounded-full" />
+                   <h4 className="text-[11px] font-black uppercase tracking-wider italic text-gray-800">Les deux marquent</h4>
+                 </div>
+                 <div className="flex gap-2">
+                   {renderMarketButton('BTS', 'OUI', btsBet.odds.OUI, 'BOTH_TEAMS_SCORE')}
+                   {renderMarketButton('BTS', 'NON', btsBet.odds.NON, 'BOTH_TEAMS_SCORE')}
+                 </div>
+              </Card>
+            )}
+          </TabsContent>
+
+          <TabsContent value="chronologie" className="animate-in fade-in-25 duration-300">
+            <MatchTimeline events={processedEvents} />
+          </TabsContent>
+
+          <TabsContent value="joueurs" className="space-y-4">
+             <Card className="border-none shadow-sm rounded-[2rem] bg-white p-5">
+                <div className="flex items-center gap-2 mb-5">
+                   <div className="w-1.5 h-4 bg-green-500 rounded-full" />
+                   <h4 className="text-[11px] font-black uppercase tracking-wider italic text-gray-800">Buteurs</h4>
+                </div>
+                <div className="grid grid-cols-1 gap-2">
+                  {scorersBet?.odds ? Object.entries(scorersBet.odds).map(([playerId, odd]: [string, any]) => {
+                    const p = allPlayers.find(item => String(item.id) === String(playerId) || String(item._id) === String(playerId));
+                    const fullName = p ? `${p.firstname || ''} ${p.lastname || ''}`.trim() : `Joueur #${playerId.slice(0, 3)}`;
+                    
+                    return (
+                      <div key={playerId} className="flex items-center justify-between p-3 border border-gray-50 rounded-2xl bg-gray-50/50">
+                        <div className="flex items-center gap-3">
+                           <div className="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center text-[10px] font-black text-green-700">{fullName.charAt(0)}</div>
+                           <div className="flex flex-col">
+                             <span className="text-[12px] font-black text-gray-900 uppercase">{fullName}</span>
+                             <span className="text-[9px] text-gray-400 font-bold uppercase tracking-tighter">Buteur</span>
+                           </div>
+                        </div>
+                        <div className="w-20">
+                          {renderMarketButton('Buteur', fullName, Number(odd), `PLAYER_${playerId}`)}
+                        </div>
+                      </div>
+                    );
+                  }) : (
+                    <div className="flex flex-col items-center py-8 text-gray-300">
+                       <ShieldAlert size={32} className="mb-2 opacity-20" />
+                       <p className="text-[10px] font-black uppercase tracking-widest italic">Cotes indisponibles</p>
+                    </div>
+                  )}
+                </div>
+             </Card>
           </TabsContent>
         </Tabs>
       </main>
-
-      {/* MODAL DE CONFLIT */}
-      <Dialog open={conflictDialog.isOpen} onOpenChange={(o) => !o && setConflictDialog({ ...conflictDialog, isOpen: false })}>
-        <DialogContent className="rounded-3xl w-[90%] max-w-sm">
-          <DialogHeader><DialogTitle>Modifier votre pari ?</DialogTitle></DialogHeader>
-          <div className="py-4 text-sm text-gray-500">
-             Voulez-vous remplacer <span className="font-bold text-black">{conflictDialog.existingSelection?.prediction.split(': ')[1]}</span> par <span className="font-bold text-black">{conflictDialog.selection?.prediction.split(': ')[1]}</span> ?
-          </div>
-          <div className="flex gap-3">
-            <Button className="flex-1 rounded-xl" variant="outline" onClick={() => setConflictDialog({ isOpen: false })}>Annuler</Button>
-            <Button className="flex-1 rounded-xl bg-green-600 text-white hover:bg-green-700" onClick={() => {
-               removeSelectionById(conflictDialog.existingSelection.id);
-               addSelection(conflictDialog.selection);
-               setConflictDialog({ isOpen: false });
-            }}>Remplacer</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 };
