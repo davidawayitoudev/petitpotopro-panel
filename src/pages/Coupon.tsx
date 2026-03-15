@@ -5,31 +5,19 @@ import { useWallet } from '@/contexts/WalletContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { api } from '@/lib/api';
 import {
-  Trash2, MoreVertical, Plus, Minus,
-  Save, Download, Copy, Loader2, Share2, Ticket, Layers, ChevronRight, GripHorizontal
+  Trash2, Loader2, Ticket, Layers, ChevronRight
 } from 'lucide-react';
 import Header from '@/components/Header';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { useToast } from "@/hooks/use-toast";
 import { TeamAvatar } from '@/components/TeamAvatar';
 
 const Coupon = () => {
   const navigate = useNavigate();
-  const { selections, removeSelectionById, clearSelections, getTotalOdds, getPotentialWin, placeComboBet, loadSelections } = useComboBet();
+  const { selections, removeSelectionById, clearSelections, getTotalOdds, getPotentialWin, placeComboBet } = useComboBet();
   const { balance } = useWallet();
-  const { toast } = useToast();
   
   const [amount, setAmount] = useState<string>('');
   const [isPlacing, setIsPlacing] = useState(false);
-  const [isLoadDialogOpen, setIsLoadDialogOpen] = useState(false);
-  const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
-  const [couponCode, setCouponCode] = useState('');
-  const [loadCodeInput, setLoadCodeInput] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
-  const [isLoadingCoupon, setIsLoadingCoupon] = useState(false);
   
   // ÉTAT DU TIROIR
   const [isExpanded, setIsExpanded] = useState(false);
@@ -144,7 +132,7 @@ const Coupon = () => {
           </div>
         ) : (
           <div className="space-y-3">
-            {selections.map((selection) => (
+            {selections.map((selection: any) => (
               <Card key={selection.id} className="border-none shadow-sm rounded-2xl overflow-hidden">
                 <CardContent className="p-4">
                   <div className="flex justify-between items-center mb-3">

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Clock, Trophy, TrendingUp, Star, Ticket } from "lucide-react";
+import { Clock, Trophy, TrendingUp, Star, Ticket, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -53,6 +53,14 @@ interface MatchCardProps {
   stats?: MatchStats;
   events?: MatchEvent[];
   bets?: any[]; // 👈 AJOUT CRUCIAL : On accepte la liste des paris (marchés) du match
+  matchType?: string;
+  poule?: string;
+  homeTeamId?: string;
+  awayTeamId?: string;
+  teamQualify?: string;
+  penalties?: { home: number; away: number };
+  id?: string;
+  sport?: string;
 }
 
 const MatchCard = ({
@@ -72,7 +80,13 @@ const MatchCard = ({
   originalStartTime,
   stats,
   events,
-  bets // 👈 AJOUT ICI
+  bets, // 👈 AJOUT ICI
+  matchType,
+  poule,
+  homeTeamId,
+  awayTeamId,
+  teamQualify,
+  penalties
 }: MatchCardProps) => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -182,6 +196,21 @@ const MatchCard = ({
     return selections.some(s => s.id === marketId && s.prediction === displayPrediction);
   };
 
+  const displayType = (() => {
+    const typeStr = (matchType || leagueName || 'TOURNOI').toUpperCase();
+    if (typeStr.includes('POULE') && poule) {
+      let pouleStr = String(poule).toUpperCase();
+      if (!pouleStr.includes('POULE')) {
+        pouleStr = `POULE ${pouleStr}`;
+      }
+      return `PHASE DE POULES • ${pouleStr}`;
+    }
+    return typeStr;
+  })();
+
+  const isHomeQualified = teamQualify && (teamQualify === homeTeamId || teamQualify === homeTeam);
+  const isAwayQualified = teamQualify && (teamQualify === awayTeamId || teamQualify === awayTeam);
+
   return (
     <>
       <Card 
@@ -191,6 +220,13 @@ const MatchCard = ({
         onClick={canViewEvents ? handleCardClick : undefined}
       >
         <CardContent className="p-4">
+          {/* Type de match & Poule */}
+          <div className="mb-2">
+            <span className="inline-block text-[10px] font-black text-green-700 uppercase tracking-widest bg-green-50 border border-green-100 px-2.5 py-1 rounded-md shadow-sm">
+              {displayType}
+            </span>
+          </div>
+
           {/* League and Status */}
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
@@ -230,12 +266,20 @@ const MatchCard = ({
                 name={homeTeam}
                 gradient="from-primary to-primary-hover"
               />
-                <span className="font-semibold text-sm">{homeTeam}</span>
+                <span className="font-semibold text-sm flex items-center gap-1.5" title={isHomeQualified ? "Qualifié" : undefined}>
+                  {homeTeam}
+                  {isHomeQualified && <CheckCircle2 className="w-4 h-4 text-green-500" />}
+                </span>
               </div>
               {status !== "upcoming" && (
-                <span className="text-2xl font-bold text-primary">
-                  {homeScore ?? 0}
-                </span>
+                <div className="flex flex-col items-end">
+                  <span className="text-2xl font-bold text-primary leading-none">
+                    {homeScore ?? 0}
+                  </span>
+                  {penalties && penalties.home !== undefined && (
+                    <span className="text-[10px] font-bold text-gray-500 mt-1">TAB {penalties.home}</span>
+                  )}
+                </div>
               )}
             </div>
 
@@ -247,12 +291,20 @@ const MatchCard = ({
                 name={awayTeam}
                 gradient="from-secondary to-accent"
               />
-                <span className="font-semibold text-sm">{awayTeam}</span>
+                <span className="font-semibold text-sm flex items-center gap-1.5" title={isAwayQualified ? "Qualifié" : undefined}>
+                  {awayTeam}
+                  {isAwayQualified && <CheckCircle2 className="w-4 h-4 text-green-500" />}
+                </span>
               </div>
               {status !== "upcoming" && (
-                <span className="text-2xl font-bold text-primary">
-                  {awayScore ?? 0}
-                </span>
+                <div className="flex flex-col items-end">
+                  <span className="text-2xl font-bold text-primary leading-none">
+                    {awayScore ?? 0}
+                  </span>
+                  {penalties && penalties.away !== undefined && (
+                    <span className="text-[10px] font-bold text-gray-500 mt-1">TAB {penalties.away}</span>
+                  )}
+                </div>
               )}
             </div>
           </div>

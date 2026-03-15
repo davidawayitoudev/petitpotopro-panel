@@ -3,18 +3,24 @@ import { api } from "@/lib/api";
 import { TrendingUp, Target, Activity, ShieldCheck } from "lucide-react";
 import Header from "@/components/Header";
 import { useWallet } from "@/contexts/WalletContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { BettingHistory } from "@/components/BettingHistory";
 import { Badge } from "@/components/ui/badge"; 
 
 export default function Bets() {
+  const { user } = useAuth();
   const { balance } = useWallet();
   const [coupons, setCoupons] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchCoupons = async () => {
+      if (!user?.id) {
+        setLoading(false);
+        return;
+      }
       try {
-        const response = await api.get('/coupons');
+        const response = await api.get(`/users/coupons/${user.id}`);
         setCoupons(response.data || []);
       } catch (error) {
         console.error("Erreur récupération historique:", error);
@@ -23,7 +29,7 @@ export default function Bets() {
       }
     };
     fetchCoupons();
-  }, []);
+  }, [user]);
 
   const allBets = coupons.map(c => {
     const etat = c.etat?.toUpperCase() || 'PENDING';

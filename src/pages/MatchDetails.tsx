@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '@/lib/api';
-import { Loader2, MoreVertical, Zap, ArrowLeft, Target, Users, ShieldAlert, Goal, Clock, Replace } from 'lucide-react';
+import { Loader2, MoreVertical, Zap, ArrowLeft, Target, Users, ShieldAlert, Goal, Clock, Replace, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent } from '@/components/ui/card';
@@ -29,20 +29,43 @@ const MatchDetails = () => {
   const [conflictDialog, setConflictDialog] = useState<any>({ isOpen: false, selection: null, existingSelection: null });
 
   useEffect(() => {
-    const fetchData = async () => {
+    // Charger les joueurs une seule fois au montage
+    api.get('/players').then(res => setAllPlayers(res.data || [])).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const fetchMatch = async (isInitial = false) => {
       if (!matchId) return;
       try {
-        setLoading(true);
-        const [matchRes, playersRes] = await Promise.all([
-          api.get(`/matchs/${matchId}`),
-          api.get('/players')
-        ]);
-        setAllPlayers(playersRes.data || []);
+        if (isInitial) setLoading(true);
+        const matchRes = await api.get(`/matchs/${matchId}`);
         const data = matchRes.data;
         
         let status = 'upcoming';
-        if (data.etat === 'EN_COURS') status = 'live';
-        if (data.etat === 'TERMINER') status = 'finished';
+        let displayStatus = 'À venir';
+        let isPaused = false;
+
+        if (data.etat === 'EN_COURS' || data.etat === 'LIVE') {
+          status = 'live';
+          displayStatus = 'LIVE';
+        } else if (data.etat === 'MI_TEMPS' || data.etat === 'PAUSE') {
+          status = 'live';
+          displayStatus = 'MI-TEMPS';
+          isPaused = true;
+        } else if (data.etat === 'TERMINER' || data.etat === 'FINISHED') {
+          status = 'finished';
+          displayStatus = 'Terminé';
+        }
+
+        const computeMinute = () => {
+          if (typeof data.minute === 'number' && data.minute >= 0) return data.minute;
+          if (status === 'live' && !isPaused) {
+            const start = new Date(data.date).getTime();
+            const now = Date.now();
+            return now < start ? 0 : Math.floor((now - start) / 60000);
+          }
+          return null;
+        };
 
         const mainBet = data.bets?.find((b: any) => b.category === 'MATCH_RESULT');
         let rawOdds = mainBet?.odds || data.odds || {}; 
@@ -61,6 +84,9 @@ const MatchDetails = () => {
           homeScore: data.scores?.home ?? 0,
           awayScore: data.scores?.away ?? 0,
           status: status,
+          displayStatus: displayStatus,
+          isPaused: isPaused,
+          minute: computeMinute(),
           startTime: data.date,
           leagueName: data.type || "Championnat",
           odds: {
@@ -70,15 +96,21 @@ const MatchDetails = () => {
           },
           stats: data.stats || {},
           bets: data.bets || [],
-          events: data.events || []
+          events: data.events || [],
+          teamQualify: data.teamQualify,
+          penalties: data.scores?.penalties || data.penalties || (data.scores?.penaltiesHome != null ? { home: data.scores.penaltiesHome, away: data.scores.penaltiesAway } : undefined)
         });
       } catch (error) {
-        toast({ title: "Erreur", description: "Données indisponibles", variant: "destructive" });
+        if (isInitial) toast({ title: "Erreur", description: "Données indisponibles", variant: "destructive" });
       } finally {
-        setLoading(false);
+        if (isInitial) setLoading(false);
       }
     };
-    fetchData();
+    
+    fetchMatch(true);
+    // Rafraîchissement en arrière-plan toutes les 10 secondes pour le vrai "temps réel"
+    const interval = setInterval(() => fetchMatch(false), 10000);
+    return () => clearInterval(interval);
   }, [matchId]);
 
   const getPlayerName = (playerId: string) => {
@@ -165,6 +197,9 @@ const handleSelection = (market: string, label: string, odds: number, category: 
   const btsBet = match.bets?.find((b: any) => b.category === 'BOTH_TEAMS_SCORE');
   const scorersBet = match.bets?.find((b: any) => b.category === 'MATCH_GOAL_SCORER');
 
+  const isHomeQualified = match.teamQualify && (match.teamQualify === match.homeTeamId || match.teamQualify === match.homeTeam);
+  const isAwayQualified = match.teamQualify && (match.teamQualify === match.awayTeamId || match.teamQualify === match.awayTeam);
+
   return (
     <div className="min-h-screen bg-gray-50 pb-24 font-sans">
       <Header showBack title={match.leagueName} />
@@ -175,7 +210,10 @@ const handleSelection = (market: string, label: string, odds: number, category: 
           <div className="flex items-center justify-between">
             <div className="flex flex-col items-center gap-3 w-1/3">
               <TeamAvatar logoUrl={match.homeTeamLogo} name={match.homeTeam} size="w-16 h-16 shadow-lg" />
-              <span className="font-black text-[10px] text-center uppercase tracking-tight text-gray-800">{match.homeTeam}</span>
+              <span className="font-black text-[10px] text-center uppercase tracking-tight text-gray-800 flex items-center justify-center gap-1" title={isHomeQualified ? "Qualifié" : undefined}>
+                {match.homeTeam}
+                {isHomeQualified && <CheckCircle2 className="w-4 h-4 text-green-500" />}
+              </span>
             </div>
 
             <div className="flex flex-col items-center">
@@ -189,14 +227,27 @@ const handleSelection = (market: string, label: string, odds: number, category: 
                   <div className="flex items-center gap-3 font-black text-4xl italic tracking-tighter text-gray-900">
                     <span>{match.homeScore}</span><span className="text-green-600">-</span><span>{match.awayScore}</span>
                   </div>
-                  {match.status === 'live' && <Badge className="mt-2 bg-red-600 animate-pulse border-none text-[9px] px-3 font-bold italic">LIVE</Badge>}
+                  {match.penalties && match.penalties.home !== undefined && (
+                    <div className="mt-1 flex flex-col items-center">
+                      <span className="text-[10px] font-black uppercase text-gray-400 tracking-widest leading-none">TAB</span>
+                      <span className="text-sm font-bold text-gray-600 mt-0.5">{match.penalties.home} - {match.penalties.away}</span>
+                    </div>
+                  )}
+                  {match.status === 'live' && (
+                    <Badge className={`mt-2 ${match.isPaused ? 'bg-orange-500' : 'bg-red-600 animate-pulse'} border-none text-[9px] px-3 font-bold italic gap-1`}>
+                      {match.displayStatus} {match.minute !== null && !match.isPaused && <span>• {match.minute}'</span>}
+                    </Badge>
+                  )}
                 </div>
               )}
             </div>
 
             <div className="flex flex-col items-center gap-3 w-1/3">
               <TeamAvatar logoUrl={match.awayTeamLogo} name={match.awayTeam} size="w-16 h-16 shadow-lg" />
-              <span className="font-black text-[10px] text-center uppercase tracking-tight text-gray-800">{match.awayTeam}</span>
+              <span className="font-black text-[10px] text-center uppercase tracking-tight text-gray-800 flex items-center justify-center gap-1" title={isAwayQualified ? "Qualifié" : undefined}>
+                {match.awayTeam}
+                {isAwayQualified && <CheckCircle2 className="w-4 h-4 text-green-500" />}
+              </span>
             </div>
           </div>
         </section>

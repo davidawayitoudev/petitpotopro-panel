@@ -5,8 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
 import { api } from '@/lib/api';
-import { Loader2, Trophy, MonitorPlay, Ticket, ChevronRight, Calendar, Network, History } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import { Loader2, Trophy, MonitorPlay, Ticket, Calendar, Network, History } from "lucide-react";
 import { Toaster } from "@/components/ui/toaster";
 
 const Index = () => {
@@ -16,13 +15,12 @@ const Index = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { toast } = useToast();
 
   const transformMatch = (match: any): any => {
     const matchDate = new Date(match.date);
     let startTime = '';
     
-    const statusMap: Record<string, string> = {
+    const statusMap: Record<string, "upcoming" | "live" | "finished"> = {
       'A_VENIR': 'upcoming',
       'EN_COURS': 'live',
       'TERMINER': 'finished'
@@ -94,7 +92,13 @@ const Index = () => {
       sport: 'football',
       stats: match.stats,
       events: match.events,
-      bets: match.bets || [] 
+      bets: match.bets || [],
+      matchType: match.type,
+      poule: match.poule?.name || match.poule?.['nom de la poule'] || match.poule?.nom || (typeof match.poule === 'string' ? match.poule : undefined),
+      homeTeamId: match.home?.id || match.home,
+      awayTeamId: match.away?.id || match.away,
+      teamQualify: match.teamQualify,
+      penalties: match.scores?.penalties || match.penalties || (match.scores?.penaltiesHome != null ? { home: match.scores.penaltiesHome, away: match.scores.penaltiesAway } : undefined)
     };
   };
 
@@ -127,6 +131,23 @@ const Index = () => {
   const liveMatches = matches.filter(m => m.status === 'live');
   const upcomingMatches = matches.filter(m => m.status === 'upcoming');
 
+  // Grouper les matchs à venir par date
+  const groupedUpcomingMatches = upcomingMatches
+    .sort((a, b) => new Date(a.originalStartTime).getTime() - new Date(b.originalStartTime).getTime())
+    .reduce((groups: Record<string, any[]>, match) => {
+      if (!match.originalStartTime) return groups;
+      const date = new Date(match.originalStartTime);
+      const dateStr = date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+      // Mettre la première lettre de chaque mot en majuscule (ex: "samedi 14 mars" -> "Samedi 14 Mars")
+      const formattedDate = dateStr.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+      
+      if (!groups[formattedDate]) {
+        groups[formattedDate] = [];
+      }
+      groups[formattedDate].push(match);
+      return groups;
+    }, {} as Record<string, any[]>);
+
   const twentyFourHoursAgo = new Date().getTime() - (24 * 60 * 60 * 1000);
   const recentFinishedMatches = matches
     .filter(m => 
@@ -142,7 +163,7 @@ const Index = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#f0f2f5] pb-24 font-sans animate-in fade-in duration-500">
+    <div className="min-h-screen bg-[#f0f2f5] pb-32 font-sans animate-in fade-in duration-500">
       <Header onSearch={setSearchQuery} />
 
       <div className="container mx-auto max-w-md px-3 mt-4">
@@ -191,7 +212,7 @@ const Index = () => {
         )}
 
         {!loading && !error && (
-          <div className="space-y-4">
+          <div className="space-y-4 pb-10">
             <div className="flex items-center justify-between px-1">
               <div className="flex items-center gap-2">
                 <div className="w-2.5 h-2.5 bg-red-500 rounded-full animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.6)]" />
@@ -213,13 +234,22 @@ const Index = () => {
                 <Calendar className="w-4 h-4 text-[#1a2c38]" />
                 <h2 className="font-black text-gray-900 uppercase text-sm tracking-widest">À Venir</h2>
               </div>
-              <div className="space-y-3">
-                {upcomingMatches.length > 0 ? (
-                  upcomingMatches.map(match => <MatchCard key={match.id} {...match} matchId={match.id} bets={match.bets} />)
-                ) : (
-                  <div className="text-center py-6 text-gray-400 text-sm font-bold">Plus aucun match programmé</div>
-                )}
-              </div>
+              {Object.keys(groupedUpcomingMatches).length > 0 ? (
+                <div className="space-y-6">
+                  {Object.entries(groupedUpcomingMatches).map(([dateLabel, dayMatches]: [string, any[]]) => (
+                    <div key={dateLabel} className="space-y-3">
+                      <h3 className="font-bold text-xs text-gray-500 uppercase tracking-widest px-1">
+                        {dateLabel}
+                      </h3>
+                      {dayMatches.map((match: any) => (
+                        <MatchCard key={match.id} {...match} matchId={match.id} bets={match.bets} />
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-6 text-gray-400 text-sm font-bold">Plus aucun match programmé</div>
+              )}
             </div>
 
             {/* NOUVEAU : Section des matchs terminés */}

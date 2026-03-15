@@ -3,27 +3,15 @@ import Header from '@/components/Header';
 import { Trophy, Network, ChevronLeft, ChevronRight, ListOrdered, Medal, Loader2 } from 'lucide-react';
 import { TeamAvatar } from '@/components/TeamAvatar';
 import { api } from '@/lib/api'; 
+import { useNavigate } from 'react-router-dom';
 
-// --- FAUSSES DONNÉES POUR L'ARBRE (En attendant l'API pour les matchs à élimination directe) ---
-const tournamentData = {
-  quarters: [
-    { id: 1, team1: "À définir", team2: "À définir", score1: null, score2: null, winner: null, time: "Bientôt" },
-    { id: 2, team1: "À définir", team2: "À définir", score1: null, score2: null, winner: null, time: "Bientôt" },
-    { id: 3, team1: "À définir", team2: "À définir", score1: null, score2: null, winner: null, time: "Bientôt" },
-    { id: 4, team1: "À définir", team2: "À définir", score1: null, score2: null, winner: null, time: "Bientôt" }
-  ],
-  semis: [
-    { id: 5, team1: "Vainqueur Q1", team2: "Vainqueur Q2", score1: null, score2: null, winner: null, time: "Bientôt" },
-    { id: 6, team1: "Vainqueur Q3", team2: "Vainqueur Q4", score1: null, score2: null, winner: null, time: "Bientôt" }
-  ],
-  final: [
-    { id: 7, team1: "Vainqueur D1", team2: "Vainqueur D2", score1: null, score2: null, winner: null, time: "Bientôt" }
-  ]
-};
 
-const MatchBox = ({ match }: { match: any }) => {
+const MatchBox = ({ match, onClick }: { match: any, onClick?: () => void }) => {
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-gray-200 w-48 overflow-hidden shrink-0 relative">
+    <div 
+      className={`bg-white rounded-xl shadow-sm border border-gray-200 w-48 overflow-hidden shrink-0 relative ${match.isReal ? 'cursor-pointer hover:border-[#1e9647] hover:shadow-md transition-all' : ''}`}
+      onClick={match.isReal ? onClick : undefined}
+    >
       <div className="bg-gray-50 px-3 py-1.5 border-b border-gray-100 flex justify-between items-center">
         <span className="text-[9px] font-bold text-gray-500 uppercase tracking-widest">{match.time}</span>
       </div>
@@ -59,6 +47,15 @@ const Bracket = () => {
   const [poulesData, setPoulesData] = useState<any[]>([]);
   const [loadingPoules, setLoadingPoules] = useState(true);
   const [errorPoules, setErrorPoules] = useState<string | null>(null);
+  
+  const [tournamentData, setTournamentData] = useState({
+    eighths: Array.from({ length: 8 }).map((_, i) => ({ id: `e${i}`, team1: "À définir", team2: "À définir", score1: null, score2: null, winner: null, time: "Bientôt", isReal: false })),
+    quarters: Array.from({ length: 4 }).map((_, i) => ({ id: `q${i}`, team1: "À définir", team2: "À définir", score1: null, score2: null, winner: null, time: "Bientôt", isReal: false })),
+    semis: Array.from({ length: 2 }).map((_, i) => ({ id: `s${i}`, team1: "À définir", team2: "À définir", score1: null, score2: null, winner: null, time: "Bientôt", isReal: false })),
+    final: [{ id: "f1", team1: "À définir", team2: "À définir", score1: null, score2: null, winner: null, time: "Bientôt", isReal: false }]
+  });
+
+  const navigate = useNavigate();
 
   useEffect(() => {
     const fetchPoules = async () => {
@@ -66,29 +63,104 @@ const Bracket = () => {
         setLoadingPoules(true);
         setErrorPoules(null);
 
-        const response = await api.get('/poules');
+        const [poulesRes, matchsRes, teamsRes] = await Promise.all([
+          api.get('/poules'),
+          api.get('/matchs'),
+          api.get('/teams')
+        ]);
         
         let rawData = [];
-        if (Array.isArray(response.data)) {
-            rawData = response.data;
-        } else if (response.data && Array.isArray(response.data.data)) {
-            rawData = response.data.data;
+        if (Array.isArray(poulesRes.data)) {
+            rawData = poulesRes.data;
+        } else if (poulesRes.data && Array.isArray(poulesRes.data.data)) {
+            rawData = poulesRes.data.data;
         } else {
             throw new Error("Format de donnée API invalide");
         }
 
+        const allTeams = teamsRes.data || (teamsRes.data?.data ? teamsRes.data.data : []);
+
         const formattedPoules = rawData.map((poule: any) => ({
-          name: poule.name ? `Poule ${poule.name}` : 'Poule sans nom',
+          name: poule['nom de la poule'] || poule.name ? 
+                (String(poule['nom de la poule'] || poule.name).toUpperCase().includes('POULE') ? 
+                 String(poule['nom de la poule'] || poule.name) : 
+                 `Poule ${poule['nom de la poule'] || poule.name}`) 
+                : 'Poule sans nom',
           
-          teams: Array.isArray(poule.equipes) ? poule.equipes.map((equipe: any) => ({
-            name: equipe.name || equipe.nom || 'Équipe inconnue',
-            pts: equipe.pts || 0,
-            j: equipe.j || 0,
-            diff: equipe.diff || 0
-          })) : []
+          teams: Array.isArray(poule.equipes) ? poule.equipes.map((equipe: any) => {
+            const teamId = typeof equipe === 'string' ? equipe : equipe.id;
+            const realTeam = allTeams.find((t: any) => t.id === teamId);
+            
+            if (realTeam) {
+              const diffButs = (realTeam.butMarques || 0) - (realTeam.butConcedes || 0);
+              return {
+                name: realTeam.name || realTeam.nom || 'Équipe inconnue',
+                logo: realTeam.logo,
+                pts: realTeam.points || 0,
+                j: realTeam.matchJoues || 0,
+                diff: diffButs
+              };
+            }
+            
+            return {
+              name: equipe.name || equipe.nom || 'Équipe inconnue',
+              logo: equipe.logo,
+              pts: equipe.points || equipe.pts || 0,
+              j: equipe.matchJoues || equipe.j || 0,
+              diff: equipe.diff || 0
+            };
+          }) : []
         }));
 
         setPoulesData(formattedPoules);
+
+        // --- TRAITEMENT DES MATCHS POUR L'ARBRE FINAL ---
+        const allMatchs = matchsRes.data || (matchsRes.data?.data ? matchsRes.data.data : []);
+        
+        const formatMatchBox = (m: any, defaultLabel: string) => {
+          if (!m) return { id: Math.random().toString(), team1: defaultLabel, team2: defaultLabel, score1: null, score2: null, winner: null, time: "Bientôt", isReal: false };
+          
+          let winner = null;
+          const homeId = m.home?.id || m.home;
+          const awayId = m.away?.id || m.away;
+          if (m.teamQualify) {
+            if (m.teamQualify === homeId || m.teamQualify === m.home?.name || m.teamQualify === m.home?.nom) winner = 1;
+            else if (m.teamQualify === awayId || m.teamQualify === m.away?.name || m.teamQualify === m.away?.nom) winner = 2;
+          } else if (m.etat === 'TERMINER' || m.etat === 'FINISHED') {
+             const s1 = m.scores?.home ?? 0;
+             const s2 = m.scores?.away ?? 0;
+             if (s1 > s2) winner = 1;
+             else if (s2 > s1) winner = 2;
+          }
+
+          let dateStr = "Bientôt";
+          if (m.date) {
+            dateStr = new Date(m.date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
+          }
+
+          return {
+            id: m.id,
+            team1: m.home?.name || m.home?.nom || defaultLabel,
+            team2: m.away?.name || m.away?.nom || defaultLabel,
+            score1: m.scores?.home !== undefined ? m.scores.home : null,
+            score2: m.scores?.away !== undefined ? m.scores.away : null,
+            winner,
+            time: dateStr,
+            isReal: true
+          };
+        };
+
+        const eighths = allMatchs.filter((m: any) => m.type?.toUpperCase().includes('HUITI') || m.type?.toUpperCase().includes('8')).sort((a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime());
+        const quarters = allMatchs.filter((m: any) => m.type?.toUpperCase().includes('QUART')).sort((a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime());
+        const semis = allMatchs.filter((m: any) => m.type?.toUpperCase().includes('DEMI')).sort((a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime());
+        const finals = allMatchs.filter((m: any) => m.type?.toUpperCase() === 'FINALE' || m.type?.toUpperCase() === 'FINAL');
+
+        const eData = Array.from({ length: 8 }).map((_, i) => formatMatchBox(eighths[i], "À définir"));
+        const qData = Array.from({ length: 4 }).map((_, i) => formatMatchBox(quarters[i], "À définir"));
+        const sData = Array.from({ length: 2 }).map((_, i) => formatMatchBox(semis[i], "À définir"));
+        const fData = Array.from({ length: 1 }).map((_, i) => formatMatchBox(finals[i], "À définir"));
+
+        setTournamentData({ eighths: eData, quarters: qData, semis: sData, final: fData });
         
       } catch (error: any) {
         console.error("Erreur de chargement des poules", error);
@@ -135,7 +207,7 @@ const Bracket = () => {
       </div>
 
       {/* VUE 1 : VRAIE PHASE DE POULES (CONNECTÉE À L'API) */}
-      {/* 🟢 CORRECTION ICI : pb-12 remplacé par pb-32 pour dégager la Navbar */}
+      
       {activeTab === 'poules' && (
         <div className="px-4 pb-32 space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
           
@@ -180,7 +252,12 @@ const Bracket = () => {
                               {idx + 1}
                             </span>
                           </td>
-                          <td className="px-2 py-3 font-bold text-gray-900">{team.name}</td>
+                          <td className="px-2 py-3 font-bold text-gray-900">
+                            <div className="flex items-center gap-2">
+                              <TeamAvatar logoUrl={team.logo} name={team.name} size="w-5 h-5" textSize="text-[8px]" />
+                              <span className="truncate max-w-[100px] inline-block">{team.name}</span>
+                            </div>
+                          </td>
                           <td className="px-2 py-3 font-black text-[#1a2c38] text-center">{team.pts}</td>
                           <td className="px-2 py-3 font-medium text-gray-500 text-center">{team.j}</td>
                           <td className="px-2 py-3 font-bold text-gray-600 text-center">{team.diff > 0 ? `+${team.diff}` : team.diff}</td>
@@ -196,7 +273,6 @@ const Bracket = () => {
       )}
 
       {/* VUE 2 : L'ARBRE (FAUSSES DONNÉES EN ATTENDANT LA SUITE) */}
-      {/* 🟢 CORRECTION ICI AUSSI : on ajoute un espace pour ne pas que l'arbre soit caché */}
       {activeTab === 'tableau' && (
         <div className="relative z-20 animate-in fade-in slide-in-from-bottom-4 duration-500">
           <div className="flex justify-center mb-2 px-4">
@@ -206,42 +282,54 @@ const Bracket = () => {
           </div>
 
           <div className="overflow-x-auto pb-32 px-4 pt-4 no-scrollbar">
-            <div className="flex gap-12 min-w-max pb-8 items-center">
+            <div className="flex gap-12 min-w-max pb-8 items-start">
               
+              {/* Colonne 0 : Huitièmes de Finale */}
+              <div className="flex flex-col gap-4 relative">
+                <h3 className="text-center font-black text-gray-400 uppercase tracking-widest text-xs mb-2 absolute -top-8 w-full">Huitièmes</h3>
+                {tournamentData.eighths.map((match, idx) => (
+                  <div key={match.id} className="relative">
+                    <MatchBox match={match} onClick={() => navigate(`/match/${match.id}`)} />
+                    <div className={`absolute -right-6 w-6 border-t-2 border-gray-300 ${idx % 2 === 0 ? 'top-1/2 border-r-2 h-[calc(50%+0.5rem)] rounded-tr-lg' : 'bottom-1/2 border-r-2 h-[calc(50%+0.5rem)] rounded-br-lg'}`}></div>
+                  </div>
+                ))}
+              </div>
+
               {/* Colonne 1 : Quarts de Finale */}
-              <div className="flex flex-col gap-8 relative">
-                <h3 className="text-center font-black text-gray-400 uppercase tracking-widest text-xs mb-2">Quarts de Finale</h3>
+              <div className="flex flex-col gap-[7rem] relative mt-12">
+                <h3 className="text-center font-black text-gray-400 uppercase tracking-widest text-xs mb-2 absolute -top-20 w-full">Quarts</h3>
                 {tournamentData.quarters.map((match, idx) => (
                   <div key={match.id} className="relative">
-                    <MatchBox match={match} />
-                    <div className={`absolute -right-6 w-6 border-t-2 border-gray-300 ${idx % 2 === 0 ? 'top-1/2 border-r-2 h-[calc(50%+2rem)] rounded-tr-lg' : 'bottom-1/2 border-r-2 h-[calc(50%+2rem)] rounded-br-lg'}`}></div>
+                    <div className="absolute -left-6 top-1/2 w-6 border-t-2 border-gray-300"></div>
+                    <MatchBox match={match} onClick={() => navigate(`/match/${match.id}`)} />
+                    <div className={`absolute -right-6 w-6 border-t-2 border-gray-300 ${idx % 2 === 0 ? 'top-1/2 border-r-2 h-[calc(50%+3.5rem)] rounded-tr-lg' : 'bottom-1/2 border-r-2 h-[calc(50%+3.5rem)] rounded-br-lg'}`}></div>
                   </div>
                 ))}
               </div>
 
               {/* Colonne 2 : Demi-Finales */}
-              <div className="flex flex-col gap-[9rem] relative">
-                <h3 className="text-center font-black text-blue-500 uppercase tracking-widest text-xs mb-2 absolute -top-8 w-full">Demi-Finales</h3>
+              <div className="flex flex-col gap-[19rem] relative mt-[9rem]">
+                <h3 className="text-center font-black text-blue-500 uppercase tracking-widest text-xs mb-2 absolute -top-[11rem] w-full">Demi-Finales</h3>
                 {tournamentData.semis.map((match, idx) => (
                   <div key={match.id} className="relative">
                     <div className="absolute -left-6 top-1/2 w-6 border-t-2 border-gray-300"></div>
-                    <MatchBox match={match} />
-                    <div className={`absolute -right-6 w-6 border-t-2 border-blue-300 ${idx % 2 === 0 ? 'top-1/2 border-r-2 h-[calc(50%+4.5rem)] rounded-tr-lg' : 'bottom-1/2 border-r-2 h-[calc(50%+4.5rem)] rounded-br-lg'}`}></div>
+                    <MatchBox match={match} onClick={() => navigate(`/match/${match.id}`)} />
+                    <div className={`absolute -right-6 w-6 border-t-2 border-blue-300 ${idx % 2 === 0 ? 'top-1/2 border-r-2 h-[calc(50%+9.5rem)] rounded-tr-lg' : 'bottom-1/2 border-r-2 h-[calc(50%+9.5rem)] rounded-br-lg'}`}></div>
                   </div>
                 ))}
               </div>
 
               {/* Colonne 3 : La Finale */}
-              <div className="flex flex-col relative">
-                <h3 className="text-center font-black text-yellow-500 uppercase tracking-widest text-xs mb-2 absolute -top-12 w-full">La Finale</h3>
+              <div className="flex flex-col relative mt-[21rem]">
+                <h3 className="text-center font-black text-yellow-500 uppercase tracking-widest text-xs mb-2 absolute -top-[23rem] w-full">La Finale</h3>
                 <div className="relative scale-110 shadow-xl shadow-yellow-500/20 rounded-xl">
                    <div className="absolute -left-6 top-1/2 w-6 border-t-2 border-blue-300"></div>
-                  <MatchBox match={tournamentData.final[0]} />
+                  <MatchBox match={tournamentData.final[0]} onClick={() => navigate(`/match/${tournamentData.final[0].id}`)} />
                 </div>
               </div>
 
               {/* Le Trophée (Vainqueur) */}
-              <div className="flex flex-col items-center justify-center ml-4">
+              <div className="flex flex-col items-center justify-center ml-4 mt-[21rem]">
                 <div className="w-20 h-20 bg-gradient-to-br from-yellow-300 to-yellow-600 rounded-full flex items-center justify-center shadow-lg shadow-yellow-500/40 mb-3 border-4 border-white animate-pulse">
                   <Trophy className="w-10 h-10 text-white" />
                 </div>

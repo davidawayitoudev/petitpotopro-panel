@@ -6,7 +6,7 @@ import { Loader2, Calendar, Trophy, Users, Star, LayoutGrid, ShieldCheck, ListOr
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { TeamAvatar } from "@/components/TeamAvatar";
-import MatchVoting from "@/components/MatchVoting"; 
+import MatchVoting from "@/components/MatchVoting";
 
 const TournamentHub = () => {
   const [loading, setLoading] = useState(true);
@@ -18,20 +18,16 @@ const TournamentHub = () => {
   const [arbitres, setArbitres] = useState<any[]>([]);
   const [players, setPlayers] = useState<any[]>([]);
   
-  // Nouveau State pour stocker le dernier match terminé (pour le vote)
-  const [latestFinishedMatch, setLatestFinishedMatch] = useState<any>(null);
-
   useEffect(() => {
     const fetchAllData = async () => {
       setLoading(true);
       try {
-        const [resInfos, resTeams, resPoules, resArbitres, resPlayers, resMatchs] = await Promise.allSettled([
+        const [resInfos, resTeams, resPoules, resArbitres, resPlayers] = await Promise.allSettled([
           api.get('/infos'),
           api.get('/teams'),
           api.get('/poules'),
           api.get('/arbitres/search').catch(() => api.get('/arbitres')),
-          api.get('/players'),
-          api.get('/matchs') 
+          api.get('/players')
         ]);
 
         if (resInfos.status === 'fulfilled' && resInfos.value.data) {
@@ -61,16 +57,6 @@ const TournamentHub = () => {
           setPlayers(resPlayers.value.data);
         }
 
-        if (resMatchs.status === 'fulfilled' && resMatchs.value.data) {
-          const matches = resMatchs.value.data;
-          const finishedMatches = matches.filter((m: any) => m.etat === 'TERMINER');
-          finishedMatches.sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime());
-          
-          if (finishedMatches.length > 0) {
-            setLatestFinishedMatch(finishedMatches[0]);
-          }
-        }
-
       } catch (error) {
         console.error('Erreur globale du Fetch:', error);
       } finally {
@@ -82,7 +68,15 @@ const TournamentHub = () => {
   }, []);
 
   const sortedTeams = [...teams].sort((a, b) => (b.points || 0) - (a.points || 0));
-  const topScorers = [...players].sort((a, b) => (b.buts || 0) - (a.buts || 0));
+
+  const refreshPlayers = async () => {
+    try {
+      const res = await api.get('/players');
+      if (res.data) setPlayers(res.data);
+    } catch (error) {
+      console.error(error);
+    }
+  };
 
   return (
     <WalletProvider>
@@ -101,14 +95,13 @@ const TournamentHub = () => {
           </div>
 
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            {/* AJOUT DES CLASSES POUR CACHER LA SCROLLBAR : [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] */}
             <TabsList className="w-full flex justify-start overflow-x-auto bg-transparent gap-2 h-auto mb-6 p-0 pb-1 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
               {[
                 { id: 'news', label: 'Actualités', icon: LayoutGrid },
-                { id: 'poules', label: 'Classement', icon: ListOrdered }, // J'ai mis l'icône ListOrdered pour le classement
+                { id: 'poules', label: 'Classement', icon: ListOrdered }, 
                 { id: 'teams', label: 'Équipes & Arbitres', icon: Users },
                 { id: 'votes', label: 'Votes & Stats', icon: Star },
-                // L'onglet "Phases Finales" a été retiré !
+                
               ].map((tab) => (
                 <TabsTrigger 
                   key={tab.id} 
@@ -205,9 +198,9 @@ const TournamentHub = () => {
                     <div className="grid grid-cols-2 gap-3">
                       {arbitres.length > 0 ? arbitres.map((arb, idx) => (
                         <div key={arb.id || idx} className="bg-white p-3 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-3">
-                          <TeamAvatar logoUrl={arb.avatar} name={arb['nom de la Arbitre'] || 'Arbitre'} size="w-10 h-10" />
+                          <TeamAvatar logoUrl={arb.avatar} name={arb['nom de la Arbitre'] || arb.nom || 'Arbitre'} size="w-10 h-10" />
                           <div className="flex flex-col">
-                            <span className="font-bold text-xs leading-tight">{arb['nom de la Arbitre']}</span>
+                            <span className="font-bold text-xs leading-tight">{arb['nom de la Arbitre'] || arb.nom || 'Arbitre inconnu'}</span>
                             <span className="text-[10px] text-orange-500 font-bold uppercase">{arb.role || 'Principal'}</span>
                           </div>
                         </div>
@@ -239,62 +232,8 @@ const TournamentHub = () => {
 
             {/* ONGLET 4 : VOTES ET STATS DES JOUEURS */}
             <TabsContent value="votes" className="animate-in fade-in duration-300">
-              <div className="bg-orange-500 text-white rounded-3xl p-6 shadow-lg mb-6 text-center">
-                <Star className="w-10 h-10 mx-auto mb-2 fill-white opacity-90" />
-                <h3 className="font-black text-xl uppercase italic">Homme du Match</h3>
-                <p className="text-xs mt-1 text-orange-100">Votez pour le meilleur joueur de la dernière rencontre !</p>
-              </div>
-
-              {/* MODULE DE VOTE INTÉGRÉ ICI */}
-              {latestFinishedMatch ? (
-                <div className="mb-8">
-                  <div className="flex items-center gap-2 mb-3 px-2">
-                    <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
-                    <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Dernier Match : {latestFinishedMatch.home?.name} vs {latestFinishedMatch.away?.name}</span>
-                  </div>
-                  <MatchVoting 
-                    matchId={latestFinishedMatch.id} 
-                    homeTeamId={latestFinishedMatch.home?.id || latestFinishedMatch.home} 
-                    awayTeamId={latestFinishedMatch.away?.id || latestFinishedMatch.away} 
-                    matchStatus="finished" 
-                  />
-                </div>
-              ) : (
-                <div className="text-center py-8 bg-gray-50 rounded-3xl border border-dashed border-gray-200 mb-8">
-                  <p className="text-gray-500 text-sm font-medium">Aucun vote ouvert pour le moment.</p>
-                  <p className="text-xs text-gray-400 mt-1">Les votes s'activeront à la fin du prochain match.</p>
-                </div>
-              )}
-
-              {/* CLASSEMENT DES JOUEURS (Top Buteurs/Passeurs) */}
-              <h3 className="font-black uppercase italic text-gray-800 mb-4 flex items-center gap-2 mt-8">
-                <Trophy className="w-5 h-5 text-green-600" /> Stats Globales
-              </h3>
-              
-              {loading ? (
-                <div className="flex justify-center py-10"><Loader2 className="w-8 h-8 animate-spin text-green-600" /></div>
-              ) : (
-                <div className="space-y-3">
-                  {topScorers.length > 0 ? topScorers.map((player, idx) => (
-                    <div key={player.id || idx} className="bg-white p-3 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <span className={`font-black w-4 text-center text-sm ${idx < 3 ? 'text-orange-500' : 'text-gray-400'}`}>{idx + 1}</span>
-                        <TeamAvatar logoUrl={player.avatar} name={player.lastname || 'Joueur'} size="w-10 h-10" />
-                        <div>
-                          <h4 className="font-bold text-sm text-gray-900">{player.firstname} <span className="uppercase">{player.lastname}</span></h4>
-                          <p className="text-[10px] text-gray-500 font-bold">
-                            ⚽ {player.buts || 0} Buts | 🎯 {player.passes || 0} Passes
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  )) : (
-                    <div className="text-center py-10 bg-gray-50 rounded-3xl border border-dashed text-gray-400 text-sm">Aucun joueur trouvé.</div>
-                  )}
-                </div>
-              )}
+              <MatchVoting players={players} loading={loading} onVoteSuccess={refreshPlayers} />
             </TabsContent>
-
           </Tabs>
         </div>
       </div>

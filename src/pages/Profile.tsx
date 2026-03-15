@@ -86,8 +86,7 @@ const Profile = () => {
 
       toast({
         title: "Succès",
-        description: "Numéro de téléphone mis à jour.",
-        className: "bg-white border-green-500"
+        description: "Numéro de téléphone mis à jour."
       });
       
       setHasPhoneChanges(false);
@@ -131,8 +130,7 @@ const Profile = () => {
       setConfirmPassword('');
       toast({
         title: "Succès",
-        description: "Mot de passe mis à jour avec succès.",
-        className: "bg-white border-green-500"
+        description: "Mot de passe mis à jour avec succès."
       });
     } catch (error: any) {
       toast({
@@ -181,7 +179,7 @@ const Profile = () => {
               
               <div className="relative z-10">
                 <Avatar className="h-24 w-24 border-4 border-white/20 shadow-xl mb-4 mx-auto">
-                  <AvatarImage src={user?.user_metadata?.avatar_url} />
+                  <AvatarImage src={(user as any)?.user_metadata?.avatar_url || (user as any)?.avatar_url} />
                   <AvatarFallback className="bg-white text-[#1a2c38] text-3xl font-black">
                     {user?.firstname?.[0]?.toUpperCase() || 'U'}
                     {user?.lastname?.[0]?.toUpperCase()}
