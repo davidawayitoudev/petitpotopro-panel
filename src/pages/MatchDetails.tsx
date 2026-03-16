@@ -15,7 +15,6 @@ import Countdown from '@/components/Countdown';
 import Header from '@/components/Header';
 import { MatchTimeline } from '@/components/MatchTimeline';
 import { useWebSocket } from '@/contexts/WebSocketContext';
-import betService from '@/api/services/betService';
 
 const MatchDetails = () => {
   const { matchId } = useParams<{ matchId: string }>();
@@ -120,8 +119,10 @@ const MatchDetails = () => {
         
         if (matchBets.length === 0 || typeof matchBets[0] === 'string') {
           try {
-            const fetchedBets = await betService.getBetsByMatch(matchId);
-            if (fetchedBets && fetchedBets.length > 0) matchBets = fetchedBets;
+            // Remplacement de l'appel Admin par l'API Client pour empêcher la redirection
+            const betsRes = await api.get(`/paris/match/${matchId}`).catch(() => null);
+            const fetchedBets = betsRes?.data;
+            if (fetchedBets && fetchedBets?.length > 0) matchBets = fetchedBets;
           } catch (e) {
             console.warn("Impossible de récupérer les bets séparément", e);
           }
