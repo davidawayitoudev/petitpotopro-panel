@@ -95,8 +95,9 @@ const AppRoutes = () => {
       {/* ===== ROUTES CLIENT (PUBLIQUES) ===== */}
       {/* --- Routes Publiques --- */}
       <Route path="/" element={<Index />} />
-      <Route path="/auth" element={<Auth />} />9
+      <Route path="/auth" element={<Auth />} />
       <Route path="/terms" element={<Terms />} />
+      <Route path="/match/:matchId" element={<MatchDetails />} />
       
       {/* ===== ROUTES CLIENT (PROTÉGÉES) ===== */}
       <Route path="/wallet" element={<ProtectedRoute><Wallet /></ProtectedRoute>} />
@@ -104,7 +105,6 @@ const AppRoutes = () => {
         <Route path="/informations" element={<ProtectedRoute><Informations /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
         <Route path="/coupon" element={<ProtectedRoute><Coupon /></ProtectedRoute>} />
-        <Route path="/match/:matchId" element={<ProtectedRoute><MatchDetails /></ProtectedRoute>} />
         <Route path="/tickets" element={<ProtectedRoute><Tickets /></ProtectedRoute>} />
         <Route path="/bracket" element={<ProtectedRoute><Bracket /></ProtectedRoute>} />
 
