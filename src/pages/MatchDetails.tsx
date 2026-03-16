@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { api } from '@/lib/api';
 import { Loader2, ArrowLeft, ShieldAlert, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -17,17 +17,55 @@ import { MatchTimeline } from '@/components/MatchTimeline';
 import { useWebSocket } from '@/contexts/WebSocketContext';
 
 const MatchDetails = () => {
-  const { matchId } = useParams<{ matchId: string }>();
+  const { matchId: paramSlugOrId } = useParams<{ matchId: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const { toast } = useToast();
   const { addSelection, selections, removeSelectionById } = useComboBet();
   
   const { lastMatchUpdate } = useWebSocket();
   const [match, setMatch] = useState<any | null>(null);
   const [allPlayers, setAllPlayers] = useState<any[]>([]);
+
+  // --- GESTION DES URLS PROPRES (SLUG) ---
+  
+  const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(paramSlugOrId || '');
+  const initialMatchId = isUUID ? paramSlugOrId : (location.state as any)?.matchId || null;
+  
+  const [matchId, setMatchId] = useState<string | null>(initialMatchId);
   const [loading, setLoading] = useState(true);
   const [activeMarket, setActiveMarket] = useState('temps-reglementaire');
   const [conflictDialog, setConflictDialog] = useState<any>({ isOpen: false, selection: null, existingSelection: null });
+
+  // 1. Récupérer le vrai matchId si l'utilisateur accède via un lien propre (Slug) directement
+  useEffect(() => {
+    const resolveSlug = async () => {
+      if (!matchId && paramSlugOrId && !isUUID) {
+        try {
+          setLoading(true);
+          const res = await api.get('/matchs');
+          const matches = res.data?.data || res.data || [];
+          const found = matches.find((m: any) => {
+            const home = m.home?.name || m.home?.nom || 'equipe';
+            const away = m.away?.name || m.away?.nom || 'equipe';
+            const expectedSlug = `${home}-vs-${away}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
+            return expectedSlug === paramSlugOrId;
+          });
+          
+          if (found) {
+            setMatchId(found.id);
+          } else {
+            toast({ title: "Erreur", description: "Match introuvable", variant: "destructive" });
+            navigate('/');
+          }
+        } catch (e) {
+          console.error("Erreur résolution slug:", e);
+          navigate('/');
+        }
+      }
+    };
+    resolveSlug();
+  }, [paramSlugOrId, matchId, isUUID, navigate, toast]);
 
   useEffect(() => {
     // Charger les joueurs une seule fois au montage
@@ -306,6 +344,17 @@ const MatchDetails = () => {
       });
     }
   }, [lastMatchUpdate, matchId]); 
+
+  // 2. Transformer l'URL avec l'ID en URL propre avec les noms d'équipes
+  useEffect(() => {
+    if (match && isUUID) {
+      const home = match.homeTeam || 'equipe-1';
+      const away = match.awayTeam || 'equipe-2';
+      const cleanSlug = `${home}-vs-${away}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
+      
+      navigate(`/match/${cleanSlug}`, { replace: true, state: { matchId: match.id } });
+    }
+  }, [match, isUUID, navigate]);
 
   const getPlayerName = (playerId: string) => {
     if (!playerId) return "Événement d'équipe";

@@ -57,6 +57,14 @@ const Bracket = () => {
 
   const navigate = useNavigate();
 
+  // Fonction pour naviguer directement avec le slug propre
+  const navigateToMatch = (match: any) => {
+    const home = match.team1 || 'equipe-1';
+    const away = match.team2 || 'equipe-2';
+    const cleanSlug = `${home}-vs-${away}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
+    navigate(`/match/${cleanSlug}`, { state: { matchId: match.id } });
+  };
+
   useEffect(() => {
     const fetchPoules = async () => {
       try {
@@ -289,7 +297,7 @@ const Bracket = () => {
                 <h3 className="text-center font-black text-gray-400 uppercase tracking-widest text-xs mb-2 absolute -top-8 w-full">Huitièmes</h3>
                 {tournamentData.eighths.map((match, idx) => (
                   <div key={match.id} className="relative">
-                    <MatchBox match={match} onClick={() => navigate(`/match/${match.id}`)} />
+                    <MatchBox match={match} onClick={() => navigateToMatch(match)} />
                     <div className={`absolute -right-6 w-6 border-t-2 border-gray-300 ${idx % 2 === 0 ? 'top-1/2 border-r-2 h-[calc(50%+0.5rem)] rounded-tr-lg' : 'bottom-1/2 border-r-2 h-[calc(50%+0.5rem)] rounded-br-lg'}`}></div>
                   </div>
                 ))}
@@ -301,7 +309,7 @@ const Bracket = () => {
                 {tournamentData.quarters.map((match, idx) => (
                   <div key={match.id} className="relative">
                     <div className="absolute -left-6 top-1/2 w-6 border-t-2 border-gray-300"></div>
-                    <MatchBox match={match} onClick={() => navigate(`/match/${match.id}`)} />
+                    <MatchBox match={match} onClick={() => navigateToMatch(match)} />
                     <div className={`absolute -right-6 w-6 border-t-2 border-gray-300 ${idx % 2 === 0 ? 'top-1/2 border-r-2 h-[calc(50%+3.5rem)] rounded-tr-lg' : 'bottom-1/2 border-r-2 h-[calc(50%+3.5rem)] rounded-br-lg'}`}></div>
                   </div>
                 ))}
@@ -313,7 +321,7 @@ const Bracket = () => {
                 {tournamentData.semis.map((match, idx) => (
                   <div key={match.id} className="relative">
                     <div className="absolute -left-6 top-1/2 w-6 border-t-2 border-gray-300"></div>
-                    <MatchBox match={match} onClick={() => navigate(`/match/${match.id}`)} />
+                    <MatchBox match={match} onClick={() => navigateToMatch(match)} />
                     <div className={`absolute -right-6 w-6 border-t-2 border-blue-300 ${idx % 2 === 0 ? 'top-1/2 border-r-2 h-[calc(50%+9.5rem)] rounded-tr-lg' : 'bottom-1/2 border-r-2 h-[calc(50%+9.5rem)] rounded-br-lg'}`}></div>
                   </div>
                 ))}
@@ -324,7 +332,7 @@ const Bracket = () => {
                 <h3 className="text-center font-black text-yellow-500 uppercase tracking-widest text-xs mb-2 absolute -top-[23rem] w-full">La Finale</h3>
                 <div className="relative scale-110 shadow-xl shadow-yellow-500/20 rounded-xl">
                    <div className="absolute -left-6 top-1/2 w-6 border-t-2 border-blue-300"></div>
-                  <MatchBox match={tournamentData.final[0]} onClick={() => navigate(`/match/${tournamentData.final[0].id}`)} />
+                  <MatchBox match={tournamentData.final[0]} onClick={() => navigateToMatch(tournamentData.final[0])} />
                 </div>
               </div>
 

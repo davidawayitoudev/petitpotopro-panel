@@ -154,7 +154,16 @@ const MatchCard = ({
   };
 
   const handleCardClick = () => {
-    navigate(`/match/${matchId}`);
+    const home = homeTeam || 'equipe-1';
+    const away = awayTeam || 'equipe-2';
+    const cleanSlug = `${home}-vs-${away}`
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)+/g, '');
+      
+    navigate(`/match/${cleanSlug}`, { state: { matchId: matchId } });
   };
 
   const getStatusBadge = () => {
