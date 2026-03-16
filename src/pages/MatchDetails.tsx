@@ -220,7 +220,7 @@ const MatchDetails = () => {
 
   useEffect(() => {
     if (!matchId || !lastMatchUpdate) return; 
-    const updateId = lastMatchUpdate.id || lastMatchUpdate.matchId;
+    const updateId = lastMatchUpdate.id || lastMatchUpdate.id;
     if (String(updateId) === String(matchId)) {
       setMatch((prev: any) => {
         if (!prev) return prev;
