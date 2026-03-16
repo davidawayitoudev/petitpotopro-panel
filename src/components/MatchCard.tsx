@@ -61,6 +61,8 @@ interface MatchCardProps {
   penalties?: { home: number; away: number };
   id?: string;
   sport?: string;
+  displayStatus?: string;
+  isPaused?: boolean;
 }
 
 const MatchCard = ({
@@ -86,7 +88,9 @@ const MatchCard = ({
   homeTeamId,
   awayTeamId,
   teamQualify,
-  penalties
+  penalties,
+  displayStatus,
+  isPaused
 }: MatchCardProps) => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -96,10 +100,10 @@ const MatchCard = ({
 
   const [conflictDialog, setConflictDialog] = useState<any>({ isOpen: false, selection: null, existingSelection: null });
 
-  const handleSelection = (e: React.MouseEvent, prediction: '1' | 'X' | '2', oddsValue: number) => {
+  const handleSelection = (e: React.MouseEvent, prediction: 'V1' | 'X' | 'V2', oddsValue: number) => {
     e.stopPropagation(); 
 
-    const marketId = `${matchId}_1X2`; 
+    const marketId = `${matchId}_MATCH_RESULT`; 
     const displayPrediction = `1X2: ${prediction}`; 
     const existingSelection = selections.find(s => s.id === marketId);
     
@@ -140,7 +144,7 @@ const MatchCard = ({
         <div className="flex items-center gap-2 mt-1">
           <Ticket className="h-4 w-4 text-green-600" />
           <span className="font-medium text-gray-700">
-            {prediction === '1' ? homeTeam : prediction === '2' ? awayTeam : 'Match Nul'} <span className="font-bold text-green-600">@{oddsValue.toFixed(2)}</span>
+            {prediction === 'V1' ? homeTeam : prediction === 'V2' ? awayTeam : 'Match Nul'} <span className="font-bold text-green-600">@{oddsValue.toFixed(2)}</span>
           </span>
         </div>
       ),
@@ -156,10 +160,12 @@ const MatchCard = ({
   const getStatusBadge = () => {
     switch (status) {
       case "live":
+        const text = displayStatus || "LIVE";
+        const minText = (typeof minute === 'number' && minute >= 0 && !isPaused) ? ` ${minute}'` : '';
         return (
-          <Badge className="bg-warning text-warning-foreground animate-pulse-glow">
-            <div className="w-2 h-2 bg-warning-foreground rounded-full mr-1"></div>
-            LIVE {minute > 0 ? minute : 0}'
+          <Badge className={`animate-pulse border-none text-white font-bold tracking-tight ${isPaused ? 'bg-orange-500' : 'bg-red-600 hover:bg-red-700'}`}>
+            <div className="w-1.5 h-1.5 bg-white rounded-full mr-1.5"></div>
+            {text}{minText}
           </Badge>
         );
       case "finished":
@@ -191,7 +197,7 @@ const MatchCard = ({
   const canViewEvents = status === "live" || status === "finished" || status === "upcoming";
 
   const isPredictionSelected = (prediction: string) => {
-    const marketId = `${matchId}_1X2`;
+    const marketId = `${matchId}_MATCH_RESULT`;
     const displayPrediction = `1X2: ${prediction}`;
     return selections.some(s => s.id === marketId && s.prediction === displayPrediction);
   };
@@ -322,13 +328,13 @@ const MatchCard = ({
                 {/* Home Team Odds (1) */}
                 <div>
                   <Button size="sm" 
-                    variant={isPredictionSelected('1') ? "default" : "outline"}
+                    variant={isPredictionSelected('V1') ? "default" : "outline"}
                     className={`text-xs font-semibold w-full transition-all duration-200 cursor-pointer ${
-                      isPredictionSelected('1')
+                      isPredictionSelected('V1')
                         ? 'bg-green-600 hover:bg-green-700 text-white border-green-600' 
                         : 'hover:bg-primary hover:text-primary-foreground'
                     }`}
-                    onClick={(e) => handleSelection(e, '1', odds.home)}
+                    onClick={(e) => handleSelection(e, 'V1', odds.home)}
                   >
                     <div className="flex flex-col items-center">
                       <span>1</span>
@@ -341,13 +347,13 @@ const MatchCard = ({
                 <div>
                   <Button 
                     size="sm" 
-                    variant={isPredictionSelected('2') ? "default" : "outline"}
+                    variant={isPredictionSelected('V2') ? "default" : "outline"}
                     className={`text-xs font-semibold w-full transition-all duration-200 cursor-pointer ${
-                      isPredictionSelected('2')
+                      isPredictionSelected('V2')
                         ? 'bg-green-600 hover:bg-green-700 text-white border-green-600' 
                         : 'hover:bg-primary hover:text-primary-foreground'
                     }`}
-                    onClick={(e) => handleSelection(e, '2', odds.away)}
+                    onClick={(e) => handleSelection(e, 'V2', odds.away)}
                   >
                     <div className="flex flex-col items-center">
                       <span>2</span>

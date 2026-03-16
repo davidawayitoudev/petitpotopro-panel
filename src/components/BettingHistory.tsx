@@ -10,7 +10,7 @@ import {
 import MatchEvents from '@/components/MatchEvents';
 
 // 👈 NOUVEAU : On reçoit les coupons depuis Bets.tsx
-export function BettingHistory({ coupons = [], loading = false }: { coupons?: any[], loading?: boolean }) {
+export function BettingHistory({ coupons = [], loading = false, allPlayers = [] }: { coupons?: any[], loading?: boolean, allPlayers?: any[] }) {
   const [filter, setFilter] = useState<'all' | 'won' | 'lost' | 'pending'>('all');
   const [showFilters, setShowFilters] = useState(false);
   const [selectedBet, setSelectedBet] = useState<any | null>(null);
@@ -39,11 +39,14 @@ export function BettingHistory({ coupons = [], loading = false }: { coupons?: an
         const options = cb.selectedOptions || {};
         const predictionKey = Object.keys(options)[0] || 'N/A';
         const oddsValue = options[predictionKey] || 1;
+        const category = cb.bet?.category || cb.category;
 
         // Extraction des infos du match
         const matchData = cb.bet?.match || cb.match || {};
         const homeTeam = matchData.home?.name || 'Équipe 1';
         const awayTeam = matchData.away?.name || 'Équipe 2';
+        const homeLogo = matchData.home?.logo;
+        const awayLogo = matchData.away?.logo;
         
         let matchStatus = 'pending';
         if (matchData.etat === 'TERMINE' || matchData.etat === 'FINISHED') matchStatus = 'finished';
@@ -53,7 +56,10 @@ export function BettingHistory({ coupons = [], loading = false }: { coupons?: an
           matchId: matchData.id || cb.id,
           homeTeam: homeTeam,
           awayTeam: awayTeam,
+          homeLogo: homeLogo,
+          awayLogo: awayLogo,
           betType: predictionKey,
+          category: category,
           odds: oddsValue,
           matchStatus: matchStatus,
           homeScore: matchData.scores?.home,
@@ -87,7 +93,12 @@ export function BettingHistory({ coupons = [], loading = false }: { coupons?: an
     }
   };
 
-  const getPredictionLabel = (prediction: string) => {
+  const getPredictionLabel = (prediction: string, category?: string) => {
+    if (category === 'MATCH_GOAL_SCORER') {
+      const player = allPlayers.find((p: any) => p.id === prediction || p._id === prediction);
+      return player ? `${player.firstname || ''} ${player.lastname || ''}`.trim() : `Joueur #${prediction.slice(0, 4)}`;
+    }
+
     switch (prediction) {
       case '1':
       case 'V1': return 'Victoire Domicile (1)';
@@ -192,7 +203,6 @@ export function BettingHistory({ coupons = [], loading = false }: { coupons?: an
                       <div>
                         <div className="flex items-center gap-2 mb-1">
                           <span className="font-bold text-gray-900">{bet.type === 'combo' ? 'Combiné' : 'Simple'}</span>
-                          <span className="text-xs text-gray-400">#{bet.id.slice(0, 8)}</span>
                         </div>
                       </div>
                     </div>
@@ -307,7 +317,21 @@ export function BettingHistory({ coupons = [], loading = false }: { coupons?: an
                 {selectedBet.selections.map((line: any, idx: number) => (
                   <div key={idx} className="bg-white p-4 rounded-2xl shadow-sm">
                     <div className="flex justify-between items-start mb-2">
-                      <span className="font-bold text-sm text-gray-900 flex-1">{line.homeTeam} vs {line.awayTeam}</span>
+                      <div className="flex items-center gap-2 font-bold text-sm text-gray-900 flex-1">
+                        {line.homeLogo ? (
+                          <img src={line.homeLogo} alt={line.homeTeam} className="w-5 h-5 rounded-full object-contain bg-gray-50" />
+                        ) : (
+                          <div className="w-5 h-5 rounded-full bg-gray-100 flex items-center justify-center text-[8px]">{line.homeTeam?.charAt(0)}</div>
+                        )}
+                        <span className="truncate max-w-[100px]">{line.homeTeam}</span>
+                        <span className="text-gray-400 font-black text-xs mx-1">VS</span>
+                        <span className="truncate max-w-[100px]">{line.awayTeam}</span>
+                        {line.awayLogo ? (
+                          <img src={line.awayLogo} alt={line.awayTeam} className="w-5 h-5 rounded-full object-contain bg-gray-50" />
+                        ) : (
+                          <div className="w-5 h-5 rounded-full bg-gray-100 flex items-center justify-center text-[8px]">{line.awayTeam?.charAt(0)}</div>
+                        )}
+                      </div>
                       <div className="flex items-center gap-2">
                         {(line.matchStatus === 'live' || line.matchStatus === 'finished') && (
                           <Button 
@@ -323,7 +347,7 @@ export function BettingHistory({ coupons = [], loading = false }: { coupons?: an
                       </div>
                     </div>
                     <div className="flex justify-between items-center text-xs">
-                      <span className="text-gray-500">Votre choix: <span className="font-bold text-gray-900">{getPredictionLabel(line.betType)}</span></span>
+                      <span className="text-gray-500">Votre choix: <span className="font-bold text-gray-900">{getPredictionLabel(line.betType, line.category)}</span></span>
                       <Badge variant="secondary" className="font-mono">{line.odds}</Badge>
                     </div>
                     <div className="mt-2 pt-2 border-t border-gray-50 flex justify-between items-center text-[10px] text-gray-400">

@@ -40,10 +40,14 @@ const CATEGORY_ODDS_FIELDS: Record<string, OddsFieldConfig[]> = {
   [CategoryName.YELLOW_CARD]: [
     { key: "over_0.5", label: "Au moins 1 carton jaune (OUI)", placeholder: "ex: 1.40" },
     { key: "under_0.5", label: "Aucun carton jaune (NON)", placeholder: "ex: 2.80" },
+    { key: "OUI", label: "Au moins 1 carton jaune (OUI)", placeholder: "ex: 1.40" },
+    { key: "NON", label: "Aucun carton jaune (NON)", placeholder: "ex: 2.80" },
   ],
   [CategoryName.RED_CARD]: [
     { key: "over_0.5", label: "Au moins 1 carton rouge (OUI)", placeholder: "ex: 2.20" },
     { key: "under_0.5", label: "Aucun carton rouge (NON)", placeholder: "ex: 1.60" },
+    { key: "OUI", label: "Au moins 1 carton rouge (OUI)", placeholder: "ex: 2.20" },
+    { key: "NON", label: "Aucun carton rouge (NON)", placeholder: "ex: 1.60" },
   ],
   [CategoryName.MATCH_GOAL_SCORER]: [], // Géré dynamiquement
 };

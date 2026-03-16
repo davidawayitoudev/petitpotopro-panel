@@ -11,6 +11,7 @@ export default function Bets() {
   const { user } = useAuth();
   const { balance } = useWallet();
   const [coupons, setCoupons] = useState<any[]>([]);
+  const [allPlayers, setAllPlayers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -28,7 +29,16 @@ export default function Bets() {
         setLoading(false);
       }
     };
+
+    const fetchPlayers = async () => {
+      try {
+        const res = await api.get('/players');
+        setAllPlayers(res.data || []);
+      } catch (error) {}
+    };
+
     fetchCoupons();
+    fetchPlayers();
   }, [user]);
 
   const allBets = coupons.map(c => {
@@ -115,7 +125,7 @@ export default function Bets() {
 
           {/* LISTE DES TICKETS (On passe les données en props !) */}
           <div>
-            <BettingHistory coupons={coupons} loading={loading} />
+            <BettingHistory coupons={coupons} loading={loading} allPlayers={allPlayers} />
           </div>
           
         </main>

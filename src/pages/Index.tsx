@@ -13,8 +13,36 @@ const Index = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [currentTime, setCurrentTime] = useState(Date.now());
   const { user } = useAuth();
   const navigate = useNavigate();
+
+  // Parseur ultra-robuste pour gérer toutes les imbrications { odds: "{...}" } de l'API
+  const parseOdds = (oddsData: any) => {
+    if (!oddsData) return {};
+    let parsed = oddsData;
+    if (typeof parsed === 'string') {
+      try { parsed = JSON.parse(parsed); } catch (e) { return {}; }
+    }
+    if (parsed?.odds) {
+      parsed = parsed.odds;
+      if (typeof parsed === 'string') {
+        try { parsed = JSON.parse(parsed); } catch (e) { return {}; }
+      }
+    }
+    return parsed;
+  };
+
+  const getOddValue = (oddsObj: any, keys: string[]) => {
+    if (!oddsObj) return 0;
+    for (const key of keys) {
+      if (oddsObj[key] !== undefined && oddsObj[key] !== null) {
+        const val = Number(oddsObj[key]);
+        if (!isNaN(val) && val > 0) return val;
+      }
+    }
+    return 0;
+  };
 
   const transformMatch = (match: any): any => {
     const matchDate = new Date(match.date);
@@ -23,9 +51,25 @@ const Index = () => {
     const statusMap: Record<string, "upcoming" | "live" | "finished"> = {
       'A_VENIR': 'upcoming',
       'EN_COURS': 'live',
+      'MI_TEMPS': 'live',
+      'PAUSE': 'live',
       'TERMINER': 'finished'
     };
     const status = statusMap[match.etat] || 'upcoming';
+
+    let displayStatus = 'LIVE';
+    let isPaused = false;
+    const pauseState = match.halfPauseState || match.half_pause_state;
+    
+    if (status === 'live') {
+      if (match.isTirAuxButs) displayStatus = 'Tirs au but';
+      else if (match.isProlongation) displayStatus = 'Prolongation';
+      else if (pauseState === 'SECOND_HALF') displayStatus = '2ème MT';
+      else if (pauseState === 'HALF_TIME' || match.etat === 'MI_TEMPS' || match.etat === 'PAUSE') { displayStatus = 'Pause'; isPaused = true; }
+      else displayStatus = '1ère MT'; // Remplacement du fallback par défaut
+    } else if (status === 'finished') {
+      displayStatus = 'Terminé';
+    }
 
     if (status === 'upcoming') {
       startTime = matchDate.toLocaleString('fr-FR', {
@@ -42,38 +86,37 @@ const Index = () => {
     }
 
     const computeMinute = () => {
-      if (typeof match.minute === 'number' && match.minute >= 0) return match.minute;
+      if (typeof match.minute === 'number' && match.minute > 0) return match.minute;
       if (status === 'live') {
+        if (match.isTirAuxButs) return 120;
+        if (isPaused) return 45;
+        
         const start = new Date(match.date).getTime();
-        const now = Date.now();
-        return now < start ? 0 : Math.floor((now - start) / 60000);
+        const now = currentTime;
+        let elapsed = Math.floor((now - start) / 60000);
+        
+        if (elapsed < 0) elapsed = 1; // Force 1' si l'admin démarre le match avant l'heure prévue
+        
+        if (pauseState === 'SECOND_HALF') {
+          let est = elapsed - 15;
+          if (est < 45) est = 46;
+          if (!match.isProlongation && est > 90) return 90;
+          if (match.isProlongation && est > 120) return 120;
+          return est;
+        }
+        return elapsed > 45 ? 45 : elapsed;
       }
       return 0;
     };
 
-    const mainBet = match.bets?.find((b: any) => b.category === 'MATCH_RESULT');
+    const normalizedBets = (match.bets || []).map((b: any) => ({ ...b, odds: parseOdds(b.odds) }));
 
-    let oddsObject = { home: 1.0, draw: 1.0, away: 1.0 };
+    const mainBet = normalizedBets.find((b: any) => b.category === 'MATCH_RESULT');
+    const rawOdds = mainBet ? mainBet.odds : parseOdds(match.odds);
     
-    if (mainBet && mainBet.odds) {
-      oddsObject = {
-        home: Number(mainBet.odds.V1) || 1.0,
-        draw: Number(mainBet.odds.X) || 1.0,
-        away: Number(mainBet.odds.V2) || 1.0,
-      };
-    } else if (match.odds) {
-      oddsObject = {
-        home: Number(match.odds.V1) || Number(match.odds.home) || 1.0,
-        draw: Number(match.odds.X) || Number(match.odds.draw) || 1.0,
-        away: Number(match.odds.V2) || Number(match.odds.away) || 1.0,
-      };
-    } else if (match.odds_home != null) {
-      oddsObject = {
-        home: Number(match.odds_home) || 1.0,
-        draw: Number(match.odds_draw) || 1.0,
-        away: Number(match.odds_away) || 1.0,
-      };
-    }
+    const homeOdd = getOddValue(rawOdds, ['V1', '1', 'home']) || getOddValue(parseOdds(match.odds), ['V1', '1', 'home']) || Number(match.odds_home) || 1.0;
+    const drawOdd = getOddValue(rawOdds, ['X', 'draw', 'nul']) || getOddValue(parseOdds(match.odds), ['X', 'draw', 'nul']) || Number(match.odds_draw) || 1.0;
+    const awayOdd = getOddValue(rawOdds, ['V2', '2', 'away']) || getOddValue(parseOdds(match.odds), ['V2', '2', 'away']) || Number(match.odds_away) || 1.0;
 
     return {
       id: match.id,
@@ -84,15 +127,17 @@ const Index = () => {
       homeScore: match.scores?.home || 0,
       awayScore: match.scores?.away || 0,
       status: status,
+      displayStatus: displayStatus,
+      isPaused: isPaused,
       startTime: startTime,
       minute: computeMinute(),
       leagueName: match.type || "Championnat National",
-      odds: oddsObject,
+      odds: { home: homeOdd, draw: drawOdd, away: awayOdd },
       originalStartTime: match.date,
       sport: 'football',
       stats: match.stats,
       events: match.events,
-      bets: match.bets || [],
+      bets: normalizedBets,
       matchType: match.type,
       poule: match.poule?.name || match.poule?.['nom de la poule'] || match.poule?.nom || (typeof match.poule === 'string' ? match.poule : undefined),
       homeTeamId: match.home?.id || match.home,
@@ -116,6 +161,10 @@ const Index = () => {
       }
     };
     fetchMatches();
+
+    // Compteur local pour actualiser les minutes en temps réel sans recharger
+    const timer = setInterval(() => setCurrentTime(Date.now()), 10000);
+    return () => clearInterval(timer);
   }, []);
 
   const matches = initialMatches.map(transformMatch).filter(match => {
