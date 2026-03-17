@@ -1,643 +1,657 @@
-import { useState } from "react";
+// pages/admin/AdminTournois.tsx
+import { useState, useEffect } from "react";
+import { 
+  Plus, Edit, Trash2, MoreVertical, Trophy, Calendar, Users,
+  Search, Loader, AlertCircle, MapPin, Clock, Target, Award,
+  ChevronDown, ChevronUp, Eye, TrendingUp, Star
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { format } from "date-fns";
+import { fr } from "date-fns/locale";
 
-// ─── DATA ────────────────────────────────────────────────────────────────────
-// 32 teams → 16 R16 matches → 8 QF → 4 SF → 2 Final sides → 1 Champion
-// Left bracket: matches 1-8, Right bracket: matches 9-16
+// Services & Types
+import tournoiService from "@/api/services/tournoiService";
+import tournoiBetService from "@/api/services/tournoiBetService";
+import mvpService from "@/api/services/mvpService";
+import { Tournoi, TournoiDisplay } from "@/data/models/Tournoi";
+import { TournoiBet, TournoiBetDisplay, TOURNOI_BET_CATEGORIES } from "@/data/models/TournoiBet";
+import { MVPStats, MVPDisplay } from "@/data/models/MVP";
 
-const EMOJI_FLAGS = ["🦁","🐺","🦅","🐯","🦈","🦊","🐻","⚡","🌋","🔥","🌊","❄️","🏔","💎","🌙","⭐","🦋","🎯","🛡","⚔️","🌺","🎪","🚀","🎭","🌍","💫","🎆","🏹","🌿","👑","🎸","🦚"];
+// Composants CRUD
+import CreateTournoiDialog from "./components/tournois/CreateTournoiDialog";
+import DeleteTournoiModal from "./components/tournois/DeleteTournoiModal";
+import EditTournoiDialog from "./components/tournois/EditTournoiDialog";
+import CreateTournoiBetDialog from "./components/tournois/CreateTournoiBetDialog";
+import DeleteTournoiBetModal from "./components/tournois/DeleteTournoiBetModal";
+import EditTournoiBetDialog from "./components/tournois/EditTournoiBetDialog";
+import MVPLeaderboard from "./components/tournois/MVPLeaderboard";
+import MVPVotesList from "./components/tournois/MVPVotesListe";
 
-const TEAMS = [
-  "ZEMOZ FC","Atlas Lions","Sahara Kings","Desert Eagles",
-  "Red Wolves","Iron Bulls","Golden Hawks","Steel Tigers",
-  "Night Owls","Thunder Birds","Storm Crows","Fire Foxes",
-  "Blue Sharks","Silver Rays","Deep Sea FC","Ocean Tide",
-  "Volcano FC","Lava United","Crater City","Summit SC",
-  "Cyber Lions","Neon Vipers","Pixel Raiders","Digital FC",
-  "Sand Riders","Dune United","Mirage SC","Oasis FC",
-  "Ice Bears","Frost Wolves","Arctic FC","Polar United",
-];
+const AdminTournois = () => {
+  // États pour les tournois
+  const [tournois, setTournois] = useState<TournoiDisplay[]>([]);
+  const [filteredTournois, setFilteredTournois] = useState<TournoiDisplay[]>([]);
+  const [loadingTournois, setLoadingTournois] = useState(true);
+  const [errorTournois, setErrorTournois] = useState<string | null>(null);
+  const [searchTournois, setSearchTournois] = useState("");
 
-// R16: 16 matches of 2 teams each
-const R16 = Array.from({length: 16}, (_, i) => ({
-  id: i,
-  t1: TEAMS[i * 2],
-  t2: TEAMS[i * 2 + 1],
-  e1: EMOJI_FLAGS[i * 2],
-  e2: EMOJI_FLAGS[i * 2 + 1],
-}));
+  // États pour les bets
+  const [bets, setBets] = useState<TournoiBetDisplay[]>([]);
+  const [filteredBets, setFilteredBets] = useState<TournoiBetDisplay[]>([]);
+  const [loadingBets, setLoadingBets] = useState(true);
+  const [errorBets, setErrorBets] = useState<string | null>(null);
+  const [searchBets, setSearchBets] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
 
-// Left side: matches 0-7, Right side: matches 8-15
-const LEFT = R16.slice(0, 8);
-const RIGHT = R16.slice(8, 16);
+  // États pour MVP
+  const [mvpVotes, setMvpVotes] = useState<MVPDisplay[]>([]);
+  const [mvpStats, setMvpStats] = useState<MVPStats | null>(null);
+  const [loadingMVP, setLoadingMVP] = useState(true);
+  const [errorMVP, setErrorMVP] = useState<string | null>(null);
 
-// QF winners labels
-const QF_LEFT = [
-  { t1: "W Match 1", t2: "W Match 2" },
-  { t1: "W Match 3", t2: "W Match 4" },
-  { t1: "W Match 5", t2: "W Match 6" },
-  { t1: "W Match 7", t2: "W Match 8" },
-];
-const QF_RIGHT = [
-  { t1: "W Match 9",  t2: "W Match 10" },
-  { t1: "W Match 11", t2: "W Match 12" },
-  { t1: "W Match 13", t2: "W Match 14" },
-  { t1: "W Match 15", t2: "W Match 16" },
-];
-const SF_LEFT = [
-  { t1: "W QF1", t2: "W QF2" },
-  { t1: "W QF3", t2: "W QF4" },
-];
-const SF_RIGHT = [
-  { t1: "W QF5", t2: "W QF6" },
-  { t1: "W QF7", t2: "W QF8" },
-];
+  // États pour les modals (tournois)
+  const [selectedTournoi, setSelectedTournoi] = useState<TournoiDisplay | null>(null);
+  const [showCreateTournoiDialog, setShowCreateTournoiDialog] = useState(false);
+  const [showEditTournoiDialog, setShowEditTournoiDialog] = useState(false);
+  const [showDeleteTournoiModal, setShowDeleteTournoiModal] = useState(false);
 
-// ─── STYLES ──────────────────────────────────────────────────────────────────
-const GOLD = "#f0c040";
-const CYAN = "#00d4ff";
-const BLUE_DARK = "#03103a";
-const BLUE_MID = "#071a5e";
-const BLUE_CARD = "#0a2060";
-const TEXT = "#ddeeff";
-const MUTED = "#7090b0";
+  // États pour les modals (bets)
+  const [selectedBet, setSelectedBet] = useState<TournoiBetDisplay | null>(null);
+  const [showCreateBetDialog, setShowCreateBetDialog] = useState(false);
+  const [showEditBetDialog, setShowEditBetDialog] = useState(false);
+  const [showDeleteBetModal, setShowDeleteBetModal] = useState(false);
 
-// ─── SMALL TEAM SLOT ─────────────────────────────────────────────────────────
-function TeamSlot({ emoji, name, highlight, style = {} }) {
+  // Onglet actif
+  const [activeTab, setActiveTab] = useState("tournois");
+
+  // Charger les données
+  useEffect(() => {
+    loadTournois();
+    loadBets();
+    loadMVPData();
+  }, []);
+
+  // Filtrer les tournois
+  useEffect(() => {
+    if (searchTournois) {
+      const filtered = tournois.filter(t => 
+        t.name.toLowerCase().includes(searchTournois.toLowerCase()) ||
+        t.editionName?.toLowerCase().includes(searchTournois.toLowerCase()) ||
+        t.editionDisplay.toLowerCase().includes(searchTournois.toLowerCase())
+      );
+      setFilteredTournois(filtered);
+    } else {
+      setFilteredTournois(tournois);
+    }
+  }, [searchTournois, tournois]);
+
+  // Filtrer les bets
+  useEffect(() => {
+    let filtered = bets;
+    
+    // Filtre par recherche
+    if (searchBets) {
+      filtered = filtered.filter(b => 
+        b.competitionDisplay.toLowerCase().includes(searchBets.toLowerCase()) ||
+        b.categoryLabel.toLowerCase().includes(searchBets.toLowerCase())
+      );
+    }
+    
+    // Filtre par catégorie
+    if (selectedCategory !== "all") {
+      filtered = filtered.filter(b => b.category === selectedCategory);
+    }
+    
+    setFilteredBets(filtered);
+  }, [searchBets, selectedCategory, bets]);
+
+  const loadTournois = async () => {
+    setLoadingTournois(true);
+    setErrorTournois(null);
+    try {
+      const data = await tournoiService.getAllTournois();
+      const formatted = data.map(t => tournoiService.formatForDisplay(t));
+      setTournois(formatted);
+    } catch (err) {
+      setErrorTournois("Erreur lors du chargement des tournois");
+      console.error(err);
+    } finally {
+      setLoadingTournois(false);
+    }
+  };
+
+  const loadBets = async () => {
+    setLoadingBets(true);
+    setErrorBets(null);
+    try {
+      const data = await tournoiBetService.getAllTournoiBets();
+      const formatted = await tournoiBetService.formatManyForDisplay(data);
+      setBets(formatted);
+    } catch (err) {
+      setErrorBets("Erreur lors du chargement des paris");
+      console.error(err);
+    } finally {
+      setLoadingBets(false);
+    }
+  };
+
+  const loadMVPData = async () => {
+    setLoadingMVP(true);
+    setErrorMVP(null);
+    try {
+      const data = await mvpService.getAllMVPs();
+      const formattedVotes = mvpService.formatManyForDisplay(data);
+      const stats = mvpService.calculateMVPStats(data);
+      setMvpVotes(formattedVotes);
+      setMvpStats(stats);
+    } catch (err) {
+      setErrorMVP("Erreur lors du chargement des données MVP");
+      console.error(err);
+    } finally {
+      setLoadingMVP(false);
+    }
+  };
+
+  const handleDeleteVote = async (id: string) => {
+    if (window.confirm('Êtes-vous sûr de vouloir supprimer ce vote ?')) {
+      try {
+        await mvpService.deleteMVP(id);
+        await loadMVPData(); // Recharger les données
+      } catch (error) {
+        console.error('Erreur lors de la suppression:', error);
+      }
+    }
+  };
+
+  // Handlers pour les modals (tournois)
+  const handleEditTournoi = (tournoi: TournoiDisplay) => {
+    setSelectedTournoi(tournoi);
+    setShowEditTournoiDialog(true);
+  };
+
+  const handleDeleteTournoi = (tournoi: TournoiDisplay) => {
+    setSelectedTournoi(tournoi);
+    setShowDeleteTournoiModal(true);
+  };
+
+  const handleCreateTournoiSuccess = () => {
+    loadTournois();
+    setShowCreateTournoiDialog(false);
+  };
+
+  const handleEditTournoiSuccess = () => {
+    loadTournois();
+    setShowEditTournoiDialog(false);
+    setSelectedTournoi(null);
+  };
+
+  const handleDeleteTournoiSuccess = () => {
+    loadTournois();
+    setShowDeleteTournoiModal(false);
+    setSelectedTournoi(null);
+  };
+
+  // Handlers pour les modals (bets)
+  const handleEditBet = (bet: TournoiBetDisplay) => {
+    setSelectedBet(bet);
+    setShowEditBetDialog(true);
+  };
+
+  const handleDeleteBet = (bet: TournoiBetDisplay) => {
+    setSelectedBet(bet);
+    setShowDeleteBetModal(true);
+  };
+
+  const handleCreateBetSuccess = () => {
+    loadBets();
+    setShowCreateBetDialog(false);
+  };
+
+  const handleEditBetSuccess = () => {
+    loadBets();
+    setShowEditBetDialog(false);
+    setSelectedBet(null);
+  };
+
+  const handleDeleteBetSuccess = () => {
+    loadBets();
+    setShowDeleteBetModal(false);
+    setSelectedBet(null);
+  };
+
+  // Statistiques
+  const stats = {
+    totalTournois: tournois.length,
+    totalBets: bets.length,
+    totalMVPVotes: mvpVotes.length,
+    betsByCategory: bets.reduce((acc, bet) => {
+      acc[bet.category] = (acc[bet.category] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>),
+  };
+
   return (
-    <div style={{
-      display: "flex", alignItems: "center", gap: 7,
-      padding: "5px 10px",
-      background: highlight ? "rgba(240,192,64,0.13)" : "rgba(255,255,255,0.04)",
-      borderRadius: 7,
-      border: `1px solid ${highlight ? GOLD + "60" : "rgba(255,255,255,0.07)"}`,
-      minWidth: 0,
-      ...style,
-    }}>
-      <span style={{ fontSize: 14, lineHeight: 1, flexShrink: 0 }}>{emoji || "⚽"}</span>
-      <span style={{
-        color: highlight ? GOLD : TEXT,
-        fontFamily: "'Bebas Neue', cursive",
-        fontSize: 11,
-        letterSpacing: 1,
-        whiteSpace: "nowrap",
-        overflow: "hidden",
-        textOverflow: "ellipsis",
-        maxWidth: 110,
-      }}>{name}</span>
-    </div>
-  );
-}
-
-// ─── MATCH CARD (R16 style, 2 teams) ─────────────────────────────────────────
-function MatchCard({ match, label, side = "left", style = {} }) {
-  const [hover, setHover] = useState(false);
-  return (
-    <div
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      style={{
-        background: hover
-          ? `linear-gradient(135deg, #0d2280 0%, #071a5e 100%)`
-          : `linear-gradient(135deg, ${BLUE_CARD} 0%, ${BLUE_MID} 100%)`,
-        border: `1px solid ${hover ? CYAN + "60" : "rgba(0,180,255,0.18)"}`,
-        borderRadius: 10,
-        padding: "8px 10px",
-        width: 155,
-        flexShrink: 0,
-        boxShadow: hover ? `0 0 18px ${CYAN}30` : "0 2px 12px #00000060",
-        transition: "all 0.2s ease",
-        cursor: "pointer",
-        position: "relative",
-        overflow: "hidden",
-        ...style,
-      }}>
-      {/* Corner glow */}
-      <div style={{
-        position: "absolute",
-        top: 0, [side === "left" ? "right" : "left"]: 0,
-        width: 40, height: 40,
-        background: `radial-gradient(circle, ${CYAN}18 0%, transparent 80%)`,
-        pointerEvents: "none",
-      }}/>
-      {label && (
-        <div style={{
-          color: CYAN + "80", fontSize: 8, letterSpacing: 2,
-          fontFamily: "'Bebas Neue', cursive", marginBottom: 5,
-          textAlign: side === "right" ? "right" : "left",
-        }}>{label}</div>
-      )}
-      <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-        <TeamSlot emoji={match.e1} name={match.t1} highlight={undefined} />
-        <div style={{
-          textAlign: "center",
-          color: GOLD, fontSize: 8,
-          fontFamily: "'Bebas Neue', cursive", letterSpacing: 2,
-          opacity: 0.7,
-        }}>VS</div>
-        <TeamSlot emoji={match.e2} name={match.t2} highlight={undefined} />
-      </div>
-    </div>
-  );
-}
-
-// Placeholder card for later rounds
-function PlaceholderCard({ label, side = "left", style = {} }) {
-  return (
-    <div style={{
-      background: "rgba(255,255,255,0.03)",
-      border: "1px dashed rgba(0,180,255,0.2)",
-      borderRadius: 10,
-      padding: "8px 10px",
-      width: 140,
-      flexShrink: 0,
-      ...style,
-    }}>
-      {label && (
-        <div style={{
-          color: MUTED, fontSize: 8, letterSpacing: 2,
-          fontFamily: "'Bebas Neue', cursive", marginBottom: 5,
-        }}>{label}</div>
-      )}
-      <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-        {[0,1].map(i => (
-          <div key={i} style={{
-            height: 26, borderRadius: 6,
-            background: "rgba(255,255,255,0.04)",
-            display: "flex", alignItems: "center", padding: "0 8px",
-          }}>
-            <span style={{ color: MUTED, fontSize: 9, fontFamily: "'Bebas Neue', cursive", letterSpacing: 1 }}>
-              {i === 0 ? "À déterminer" : "À déterminer"}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// ─── CONNECTOR LINE (SVG) ────────────────────────────────────────────────────
-function VConnector({ height, color = CYAN, opacity = 0.25 }) {
-  return (
-    <svg width="2" height={height} style={{ display: "block" }}>
-      <line x1="1" y1="0" x2="1" y2={height} stroke={color} strokeWidth="1.5" strokeOpacity={opacity} strokeDasharray="4 3"/>
-    </svg>
-  );
-}
-
-// ─── BRACKET COLUMN ──────────────────────────────────────────────────────────
-// Generic column that takes cards and spaces them
-function BracketCol({ children, gap = 12, style = {} }) {
-  return (
-    <div style={{
-      display: "flex",
-      flexDirection: "column",
-      gap,
-      alignItems: "center",
-      ...style,
-    }}>
-      {children}
-    </div>
-  );
-}
-
-// ─── HORIZONTAL CONNECTOR ────────────────────────────────────────────────────
-function HConnector({ width = 20, color = CYAN, opacity = 0.3 }) {
-  return (
-    <div style={{
-      width, height: 1.5,
-      background: color,
-      opacity,
-      flexShrink: 0,
-      alignSelf: "center",
-    }}/>
-  );
-}
-
-// ─── BRACKET SIDE (LEFT or RIGHT) ────────────────────────────────────────────
-function BracketSide({ side }) {
-  const matches = side === "left" ? LEFT : RIGHT;
-  const offset = side === "right" ? 8 : 0;
-  // Group matches in pairs for QF
-  const pairs = [[0,1],[2,3],[4,5],[6,7]];
-  const qfLabels = side === "left"
-    ? ["QUART 1","QUART 2","QUART 3","QUART 4"]
-    : ["QUART 5","QUART 6","QUART 7","QUART 8"];
-  const sfLabels = side === "left" ? ["DEMI 1","DEMI 2"] : ["DEMI 3","DEMI 4"];
-
-  const DIR = side === "left" ? "row" : "row-reverse";
-  const H = 18; // horizontal connector width
-
-  return (
-    <div style={{ display: "flex", flexDirection: DIR, alignItems: "center", gap: 0 }}>
-
-      {/* ── COL 1: R16 (8 matches) ── */}
-      <BracketCol gap={10}>
-        {matches.map((m, i) => (
-          <MatchCard key={m.id} match={m} label={`MATCH ${m.id + 1}`} side={side} />
-        ))}
-      </BracketCol>
-
-      {/* Connectors R16 → QF */}
-      <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
-        {pairs.map((pair, pi) => {
-          // Each pair of R16 → one QF card
-          // We need: 2 cards * (cardH + gap) → center line
-          const cardH = 80; const gap = 10;
-          const pairH = 2 * cardH + gap;
-          return (
-            <div key={pi} style={{
-              height: pairH + (pi < 3 ? gap : 0),
-              display: "flex", alignItems: "center",
-              position: "relative",
-            }}>
-              {/* Bracket shape: two horizontal lines meeting a vertical, then one out */}
-              <svg
-                width={H + 14}
-                height={pairH}
-                style={{ overflow: "visible", display: "block" }}
-                viewBox={`0 0 ${H + 14} ${pairH}`}
-              >
-                {/* top horizontal */}
-                <line x1={side === "left" ? 0 : H + 14} y1={cardH / 2} x2={side === "left" ? H : 14} y2={cardH / 2}
-                  stroke={CYAN} strokeWidth="1.2" strokeOpacity="0.35"/>
-                {/* bottom horizontal */}
-                <line x1={side === "left" ? 0 : H + 14} y1={cardH + gap + cardH / 2} x2={side === "left" ? H : 14} y2={cardH + gap + cardH / 2}
-                  stroke={CYAN} strokeWidth="1.2" strokeOpacity="0.35"/>
-                {/* vertical */}
-                <line x1={side === "left" ? H : 14} y1={cardH / 2} x2={side === "left" ? H : 14} y2={cardH + gap + cardH / 2}
-                  stroke={CYAN} strokeWidth="1.2" strokeOpacity="0.35"/>
-                {/* center out */}
-                <line
-                  x1={side === "left" ? H : 14}
-                  y1={(cardH / 2) + (cardH + gap) / 2}
-                  x2={side === "left" ? H + 14 : 0}
-                  y2={(cardH / 2) + (cardH + gap) / 2}
-                  stroke={CYAN} strokeWidth="1.2" strokeOpacity="0.35"/>
-              </svg>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* ── COL 2: QF (4 matches) ── */}
-      <BracketCol gap={52}>
-        {pairs.map((pair, pi) => (
-          <PlaceholderCard
-            key={pi}
-            label={qfLabels[pi]}
-            side={side}
-            style={{ t1: `W M${pair[0] + offset + 1}`, t2: `W M${pair[1] + offset + 1}` }}
-          />
-        ))}
-      </BracketCol>
-
-      {/* Connectors QF → SF */}
-      <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
-        {[[0,1],[2,3]].map((pair, pi) => {
-          const cardH = 70; const gap = 52;
-          const pairH = 2 * cardH + gap;
-          return (
-            <div key={pi} style={{
-              height: pairH + (pi < 1 ? 52 : 0),
-              display: "flex", alignItems: "center",
-            }}>
-              <svg width={H + 14} height={pairH} style={{ overflow: "visible" }} viewBox={`0 0 ${H + 14} ${pairH}`}>
-                <line x1={side === "left" ? 0 : H + 14} y1={cardH / 2} x2={side === "left" ? H : 14} y2={cardH / 2}
-                  stroke={GOLD} strokeWidth="1.2" strokeOpacity="0.4"/>
-                <line x1={side === "left" ? 0 : H + 14} y1={cardH + gap + cardH / 2} x2={side === "left" ? H : 14} y2={cardH + gap + cardH / 2}
-                  stroke={GOLD} strokeWidth="1.2" strokeOpacity="0.4"/>
-                <line x1={side === "left" ? H : 14} y1={cardH / 2} x2={side === "left" ? H : 14} y2={cardH + gap + cardH / 2}
-                  stroke={GOLD} strokeWidth="1.2" strokeOpacity="0.4"/>
-                <line x1={side === "left" ? H : 14} y1={(cardH / 2) + (cardH + gap) / 2}
-                  x2={side === "left" ? H + 14 : 0} y2={(cardH / 2) + (cardH + gap) / 2}
-                  stroke={GOLD} strokeWidth="1.2" strokeOpacity="0.4"/>
-              </svg>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* ── COL 3: SF (2 matches) ── */}
-      <BracketCol gap={220}>
-        {[0, 1].map(i => (
-          <PlaceholderCard
-            key={i}
-            label={sfLabels[i]}
-            side={side}
-            style={{
-              t1: `W ${qfLabels[i * 2]}`,
-              t2: `W ${qfLabels[i * 2 + 1]}`,
-            }}
-          />
-        ))}
-      </BracketCol>
-
-      {/* Connectors SF → Final */}
-      <div style={{
-        display: "flex", flexDirection: "column",
-        justifyContent: "center", alignSelf: "stretch",
-      }}>
-        {/* A single bracket connecting 2 SF to 1 final slot */}
-        <svg width={H + 14} height={400} style={{ display: "block", overflow: "visible" }} viewBox={`0 0 ${H + 14} 400`}>
-          <line x1={side === "left" ? 0 : H + 14} y1={55} x2={side === "left" ? H : 14} y2={55}
-            stroke="#e040fb" strokeWidth="1.2" strokeOpacity="0.5"/>
-          <line x1={side === "left" ? 0 : H + 14} y1={345} x2={side === "left" ? H : 14} y2={345}
-            stroke="#e040fb" strokeWidth="1.2" strokeOpacity="0.5"/>
-          <line x1={side === "left" ? H : 14} y1={55} x2={side === "left" ? H : 14} y2={345}
-            stroke="#e040fb" strokeWidth="1.2" strokeOpacity="0.5"/>
-          <line x1={side === "left" ? H : 14} y1={200}
-            x2={side === "left" ? H + 14 : 0} y2={200}
-            stroke="#e040fb" strokeWidth="1.5" strokeOpacity="0.6"/>
-        </svg>
-      </div>
-
-    </div>
-  );
-}
-
-// ─── CENTER TROPHY ────────────────────────────────────────────────────────────
-function CenterFinal() {
-  return (
-    <div style={{
-      display: "flex",
-      flexDirection: "column",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 0,
-      flexShrink: 0,
-      width: 190,
-    }}>
-      {/* Final match top slot */}
-      <div style={{
-        background: "linear-gradient(135deg, #1a0a40 0%, #2a1060 100%)",
-        border: `2px solid #e040fb60`,
-        borderRadius: 10,
-        padding: "8px 12px",
-        width: 160,
-        marginBottom: 10,
-      }}>
-        <div style={{ color: "#e040fb", fontSize: 8, letterSpacing: 2, fontFamily: "'Bebas Neue', cursive", marginBottom: 4 }}>FINALISTE 1</div>
-        <TeamSlot emoji="🏆" name="W DEMI 1" highlight={undefined} />
-      </div>
-
-      {/* Trophy */}
-      <div style={{
-        display: "flex", flexDirection: "column", alignItems: "center",
-        padding: "18px 20px",
-        background: "radial-gradient(ellipse at center, #ffd70025 0%, transparent 70%)",
-        borderRadius: 20,
-        gap: 8,
-      }}>
-        <div style={{
-          fontSize: 52,
-          filter: "drop-shadow(0 0 24px #ffd700)",
-          animation: "trophy-glow 2.5s ease-in-out infinite",
-        }}>🏆</div>
-        <div style={{
-          fontFamily: "'Bebas Neue', cursive",
-          fontSize: 20,
-          letterSpacing: 5,
-          background: `linear-gradient(135deg, ${GOLD} 0%, #fff 50%, ${GOLD} 100%)`,
-          WebkitBackgroundClip: "text",
-          WebkitTextFillColor: "transparent",
-          backgroundSize: "200%",
-          animation: "shimmer 3s linear infinite",
-          textAlign: "center",
-        }}>FINALE</div>
-        <div style={{
-          color: CYAN + "80", fontSize: 9, letterSpacing: 3,
-          fontFamily: "'Bebas Neue', cursive",
-        }}>ZEMOZ CUP 2025</div>
-      </div>
-
-      {/* Final match bottom slot */}
-      <div style={{
-        background: "linear-gradient(135deg, #1a0a40 0%, #2a1060 100%)",
-        border: `2px solid #e040fb60`,
-        borderRadius: 10,
-        padding: "8px 12px",
-        width: 160,
-        marginTop: 10,
-      }}>
-        <div style={{ color: "#e040fb", fontSize: 8, letterSpacing: 2, fontFamily: "'Bebas Neue', cursive", marginBottom: 4 }}>FINALISTE 2</div>
-        <TeamSlot emoji="🏆" name="W DEMI 3" highlight={undefined} />
-      </div>
-    </div>
-  );
-}
-
-// ─── MAIN ─────────────────────────────────────────────────────────────────────
-export default function ZemozBracket() {
-  return (
-    <>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Rajdhani:wght@400;600;700&display=swap');
-        @keyframes shimmer {
-          0%{background-position:0% center}
-          100%{background-position:200% center}
-        }
-        @keyframes trophy-glow {
-          0%,100%{filter:drop-shadow(0 0 18px #ffd700) drop-shadow(0 0 40px #ffd70060);}
-          50%{filter:drop-shadow(0 0 30px #ffd700) drop-shadow(0 0 60px #ffd700);}
-        }
-        @keyframes fadeUp {
-          from{opacity:0;transform:translateY(20px)}
-          to{opacity:1;transform:translateY(0)}
-        }
-        * { box-sizing: border-box; }
-      `}</style>
-
-      <div style={{
-        minHeight: "100vh",
-        background: `radial-gradient(ellipse at 50% 0%, #0d2580 0%, ${BLUE_DARK} 55%)`,
-        padding: "30px 0 60px",
-        fontFamily: "'Rajdhani', sans-serif",
-        animation: "fadeUp 0.5s ease both",
-      }}>
-
-        {/* ── HEADER ── */}
-        <div style={{ textAlign: "center", marginBottom: 36, padding: "0 20px" }}>
-          <div style={{
-            display: "inline-flex", alignItems: "center", gap: 10,
-            padding: "5px 20px",
-            border: `1px solid ${GOLD}40`,
-            borderRadius: 30,
-            marginBottom: 12,
-          }}>
-            <span style={{ fontSize: 14 }}>⚽</span>
-            <span style={{ color: GOLD, fontFamily: "'Bebas Neue', cursive", letterSpacing: 4, fontSize: 11 }}>32 ÉQUIPES • PHASE FINALE</span>
-            <span style={{ fontSize: 14 }}>⚽</span>
-          </div>
-
-          <h1 style={{
-            fontFamily: "'Bebas Neue', cursive",
-            fontSize: "clamp(28px, 6vw, 62px)",
-            letterSpacing: 10,
-            margin: 0,
-            background: `linear-gradient(135deg, #fff 0%, ${CYAN} 35%, ${GOLD} 70%, #fff 100%)`,
-            backgroundSize: "200% auto",
-            WebkitBackgroundClip: "text",
-            WebkitTextFillColor: "transparent",
-            animation: "shimmer 5s linear infinite",
-          }}>ZEMOZ CUP 2025</h1>
+    <div className="space-y-6 p-6">
+      {/* En-tête */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-[#1E293B]">Gestion des Tournois & Paris</h1>
+          <p className="text-sm text-gray-500 mt-1">
+            {stats.totalTournois} tournoi{stats.totalTournois > 1 ? 's' : ''} • {stats.totalBets} pari{stats.totalBets > 1 ? 's' : ''} associés • {stats.totalMVPVotes} vote{stats.totalMVPVotes > 1 ? 's' : ''} MVP
+          </p>
         </div>
+      </div>
 
-        {/* ── ROUND LABELS ── */}
-        <div style={{
-          display: "flex", justifyContent: "center", alignItems: "center",
-          gap: 0, marginBottom: 16, padding: "0 40px",
-          overflowX: "auto",
-        }}>
-          {[
-            { label: "8èmes", color: CYAN },
-            { label: "", w: 60 },
-            { label: "Quarts", color: GOLD },
-            { label: "", w: 50 },
-            { label: "Demies", color: "#e040fb" },
-            { label: "", w: 30 },
-            { label: "🏆 FINALE", color: GOLD, big: true },
-            { label: "", w: 30 },
-            { label: "Demies", color: "#e040fb" },
-            { label: "", w: 50 },
-            { label: "Quarts", color: GOLD },
-            { label: "", w: 60 },
-            { label: "8èmes", color: CYAN },
-          ].map((item, i) =>
-            item.w
-              ? <div key={i} style={{ width: item.w, flexShrink: 0 }} />
-              : (
-                <div key={i} style={{
-                  color: item.color,
-                  fontFamily: "'Bebas Neue', cursive",
-                  fontSize: item.big ? 14 : 11,
-                  letterSpacing: item.big ? 4 : 3,
-                  textAlign: "center",
-                  textShadow: item.big ? `0 0 20px ${item.color}` : "none",
-                  minWidth: item.big ? 120 : 80,
-                  flexShrink: 0,
-                }}>{item.label}</div>
-              )
+      {/* Statistiques rapides */}
+      <div className="grid grid-cols-1 sm:grid-cols-5 gap-4">
+        <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
+          <p className="text-sm text-gray-500 mb-1">Total tournois</p>
+          <p className="text-2xl font-bold text-[#1E293B]">{stats.totalTournois}</p>
+        </div>
+        <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
+          <p className="text-sm text-gray-500 mb-1">Total paris</p>
+          <p className="text-2xl font-bold text-[#1E293B]">{stats.totalBets}</p>
+        </div>
+        <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
+          <p className="text-sm text-gray-500 mb-1">🏆 Vainqueur</p>
+          <p className="text-2xl font-bold text-[#1E293B]">{stats.betsByCategory['COMPETITION_WINNER'] || 0}</p>
+        </div>
+        <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
+          <p className="text-sm text-gray-500 mb-1">⚽ Meilleur buteur</p>
+          <p className="text-2xl font-bold text-[#1E293B]">{stats.betsByCategory['COMPETITION_TOP_SCORER'] || 0}</p>
+        </div>
+        <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
+          <p className="text-sm text-gray-500 mb-1">⭐ Votes MVP</p>
+          <p className="text-2xl font-bold text-[#1E293B]">{stats.totalMVPVotes}</p>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+        <TabsList className="bg-gray-100/50 p-1 flex flex-wrap">
+          <TabsTrigger value="tournois" className="data-[state=active]:bg-white">
+            <Trophy className="w-4 h-4 mr-2" />
+            Tournois
+          </TabsTrigger>
+          <TabsTrigger value="bets" className="data-[state=active]:bg-white">
+            <Target className="w-4 h-4 mr-2" />
+            Paris associés
+          </TabsTrigger>
+          <TabsTrigger value="mvp_votes" className="data-[state=active]:bg-white">
+            <Award className="w-4 h-4 mr-2" />
+            Votes MVP
+          </TabsTrigger>
+          <TabsTrigger value="mvp_ranking" className="data-[state=active]:bg-white">
+            <TrendingUp className="w-4 h-4 mr-2" />
+            Classement MVP
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Onglet Tournois */}
+        <TabsContent value="tournois" className="space-y-6">
+          {/* Barre d'actions et recherche */}
+          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <Button onClick={() => setShowCreateTournoiDialog(true)} className="bg-primary text-white">
+                <Plus className="w-4 h-4 mr-2" />
+                Nouveau tournoi
+              </Button>
+              
+              <div className="relative w-full max-w-md">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <Input 
+                  placeholder="Rechercher un tournoi..." 
+                  className="pl-9"
+                  value={searchTournois}
+                  onChange={(e) => setSearchTournois(e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Liste des tournois */}
+          {loadingTournois ? (
+            <div className="flex justify-center py-12">
+              <Loader className="w-8 h-8 animate-spin text-primary" />
+            </div>
+          ) : errorTournois ? (
+            <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-12 text-center">
+              <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
+              <p className="text-red-600 font-medium">{errorTournois}</p>
+              <Button onClick={loadTournois} className="mt-4 bg-primary text-white">
+                Réessayer
+              </Button>
+            </div>
+          ) : filteredTournois.length === 0 ? (
+            <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-12 text-center">
+              <Trophy className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+              <h3 className="text-lg font-semibold text-[#1E293B] mb-2">Aucun tournoi trouvé</h3>
+              <p className="text-sm text-gray-500 mb-6">
+                {searchTournois ? "Aucun tournoi ne correspond à votre recherche." : "Commencez par créer votre premier tournoi."}
+              </p>
+              {searchTournois ? (
+                <Button onClick={() => setSearchTournois("")} variant="outline">
+                  Effacer la recherche
+                </Button>
+              ) : (
+                <Button onClick={() => setShowCreateTournoiDialog(true)} className="bg-primary text-white">
+                  <Plus className="w-4 h-4 mr-2" />
+                  Créer un tournoi
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="grid gap-4">
+              {filteredTournois.map((tournoi) => (
+                <div key={tournoi.id} className="bg-white rounded-xl border border-gray-100 shadow-sm p-6 hover:shadow-md transition-shadow">
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="flex items-center gap-4">
+                      {/* Logo */}
+                      <div className="w-16 h-16 rounded-xl bg-primary/10 flex items-center justify-center overflow-hidden">
+                        {tournoi.logoUrl ? (
+                          <img 
+                            src={tournoi.logoUrl} 
+                            alt={tournoi.name}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <Trophy className="w-8 h-8 text-primary" />
+                        )}
+                      </div>
+                      
+                      {/* Infos */}
+                      <div>
+                        <h3 className="font-bold text-lg text-[#1E293B]">{tournoi.editionDisplay}</h3>
+                        <div className="flex items-center gap-3 mt-1">
+                          <Badge variant="outline" className="bg-primary/5 text-xs">
+                            {tournoi.anneeDisplay}
+                          </Badge>
+                          <span className="text-xs text-gray-400">
+                            Créé le {format(new Date(tournoi.createdAt), 'dd MMM yyyy', { locale: fr })}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Actions */}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                          <MoreVertical className="w-4 h-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => handleEditTournoi(tournoi)}>
+                          <Edit className="w-4 h-4 mr-2" />
+                          Modifier
+                        </DropdownMenuItem>
+                        <DropdownMenuItem 
+                          className="text-red-500"
+                          onClick={() => handleDeleteTournoi(tournoi)}
+                        >
+                          <Trash2 className="w-4 h-4 mr-2" />
+                          Supprimer
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+
+                  {/* Statistiques */}
+                  <div className="grid grid-cols-3 gap-4 mt-4 pt-4 border-t border-gray-100">
+                    <div className="flex items-center gap-2">
+                      <Calendar className="w-4 h-4 text-gray-400" />
+                      <span className="text-sm text-gray-600">Édition {tournoi.edition || 1}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Users className="w-4 h-4 text-gray-400" />
+                      <span className="text-sm text-gray-600">{tournoi.editionName || 'Édition standard'}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Target className="w-4 h-4 text-gray-400" />
+                      <span className="text-sm text-gray-600">
+                        {bets.filter(b => b.competition?.id === tournoi.id).length} pari(s)
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
           )}
-        </div>
+        </TabsContent>
 
-        {/* ── MAIN BRACKET ── */}
-        <div style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 0,
-          overflowX: "auto",
-          padding: "0 20px",
-          minWidth: "max-content",
-          margin: "0 auto",
-        }}>
-          <BracketSide side="left" />
-          <CenterFinal />
-          <BracketSide side="right" />
-        </div>
+        {/* Onglet Paris associés */}
+        <TabsContent value="bets" className="space-y-6">
+          {/* Barre d'actions et filtres */}
+          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <Button onClick={() => setShowCreateBetDialog(true)} className="bg-primary text-white">
+                <Plus className="w-4 h-4 mr-2" />
+                Nouveau pari
+              </Button>
+              
+              <div className="flex items-center gap-3">
+                {/* Filtre par catégorie */}
+                <select
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
+                  className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
+                >
+                  <option value="all">Toutes catégories</option>
+                  {TOURNOI_BET_CATEGORIES.map(cat => (
+                    <option key={cat.value} value={cat.value}>
+                      {cat.icon} {cat.label}
+                    </option>
+                  ))}
+                </select>
+                
+                {/* Recherche */}
+                <div className="relative w-64">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                  <Input 
+                    placeholder="Rechercher..." 
+                    className="pl-9"
+                    value={searchBets}
+                    onChange={(e) => setSearchBets(e.target.value)}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
 
-        {/* ── FOOTER ── */}
-        <div style={{
-          textAlign: "center", marginTop: 40,
-          color: MUTED, fontFamily: "'Bebas Neue', cursive",
-          fontSize: 11, letterSpacing: 4,
-        }}>
-          STADE ZEMOZ · LOMÉ · TOGO · 2025
-        </div>
-      </div>
-    </>
+          {/* Liste des bets */}
+          {loadingBets ? (
+            <div className="flex justify-center py-12">
+              <Loader className="w-8 h-8 animate-spin text-primary" />
+            </div>
+          ) : errorBets ? (
+            <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-12 text-center">
+              <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
+              <p className="text-red-600 font-medium">{errorBets}</p>
+              <Button onClick={loadBets} className="mt-4 bg-primary text-white">
+                Réessayer
+              </Button>
+            </div>
+          ) : filteredBets.length === 0 ? (
+            <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-12 text-center">
+              <Target className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+              <h3 className="text-lg font-semibold text-[#1E293B] mb-2">Aucun pari trouvé</h3>
+              <p className="text-sm text-gray-500 mb-6">
+                {searchBets || selectedCategory !== "all" 
+                  ? "Aucun pari ne correspond aux filtres." 
+                  : "Commencez par créer un pari pour un tournoi."}
+              </p>
+              {(searchBets || selectedCategory !== "all") ? (
+                <Button 
+                  onClick={() => {
+                    setSearchBets("");
+                    setSelectedCategory("all");
+                  }} 
+                  variant="outline"
+                >
+                  Effacer les filtres
+                </Button>
+              ) : (
+                <Button onClick={() => setShowCreateBetDialog(true)} className="bg-primary text-white">
+                  <Plus className="w-4 h-4 mr-2" />
+                  Créer un pari
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="grid gap-4">
+              {filteredBets.map((bet) => (
+                <div key={bet.id} className="bg-white rounded-xl border border-gray-100 shadow-sm p-6 hover:shadow-md transition-shadow">
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="flex items-center gap-4">
+                      {/* Icône catégorie */}
+                      <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-2xl">
+                        {bet.categoryIcon || '🎯'}
+                      </div>
+                      
+                      {/* Infos */}
+                      <div>
+                        <h3 className="font-bold text-lg text-[#1E293B]">{bet.categoryLabel}</h3>
+                        <div className="flex items-center gap-3 mt-1">
+                          <Badge variant="outline" className="bg-primary/5 text-xs">
+                            {bet.competitionDisplay}
+                          </Badge>
+                          <span className="text-xs text-gray-400">
+                            {bet.oddsCount} option(s)
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Actions */}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                          <MoreVertical className="w-4 h-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => handleEditBet(bet)}>
+                          <Edit className="w-4 h-4 mr-2" />
+                          Modifier
+                        </DropdownMenuItem>
+                        <DropdownMenuItem 
+                          className="text-red-500"
+                          onClick={() => handleDeleteBet(bet)}
+                        >
+                          <Trash2 className="w-4 h-4 mr-2" />
+                          Supprimer
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+
+                  {/* Détails des cotes */}
+                  <div className="mt-4 pt-4 border-t border-gray-100">
+                    <p className="text-sm text-gray-500 mb-2">Cotes disponibles :</p>
+                    <div className="flex flex-wrap gap-2">
+                      {bet.oddsWithNames && Object.entries(bet.oddsWithNames).map(([key, item]) => (
+                        <Badge 
+                          key={key} 
+                          variant="outline" 
+                          className="bg-gray-50 px-3 py-1.5 flex items-center gap-1"
+                        >
+                          {item.type === 'player' && '👤'}
+                          {item.type === 'team' && '🏆'}
+                          <span className="font-medium">{item.name}:</span>
+                          <span className="font-bold text-primary ml-1">{item.value}</span>
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* Onglet Votes MVP */}
+        <TabsContent value="mvp_votes" className="space-y-6">
+          <MVPVotesList 
+            votes={mvpVotes}
+            loading={loadingMVP}
+            error={errorMVP}
+            onDelete={handleDeleteVote}
+          />
+        </TabsContent>
+
+        {/* Onglet Classement MVP */}
+        <TabsContent value="mvp_ranking" className="space-y-6">
+          <MVPLeaderboard 
+            stats={mvpStats} 
+            loading={loadingMVP} 
+            error={errorMVP} 
+          />
+        </TabsContent>
+      </Tabs>
+
+      {/* Modals CRUD Tournois */}
+      <CreateTournoiDialog
+        isOpen={showCreateTournoiDialog}
+        onClose={() => setShowCreateTournoiDialog(false)}
+        onSuccess={handleCreateTournoiSuccess}
+      />
+
+      <EditTournoiDialog
+        isOpen={showEditTournoiDialog}
+        onClose={() => {
+          setShowEditTournoiDialog(false);
+          setSelectedTournoi(null);
+        }}
+        onSuccess={handleEditTournoiSuccess}
+        tournoi={selectedTournoi}
+      />
+
+      <DeleteTournoiModal
+        isOpen={showDeleteTournoiModal}
+        onClose={() => {
+          setShowDeleteTournoiModal(false);
+          setSelectedTournoi(null);
+        }}
+        onSuccess={handleDeleteTournoiSuccess}
+        tournoi={selectedTournoi}
+      />
+
+      {/* Modals CRUD Bets */}
+      <CreateTournoiBetDialog
+        isOpen={showCreateBetDialog}
+        onClose={() => setShowCreateBetDialog(false)}
+        onSuccess={handleCreateBetSuccess}
+        tournois={tournois}
+      />
+
+      <EditTournoiBetDialog
+        isOpen={showEditBetDialog}
+        onClose={() => {
+          setShowEditBetDialog(false);
+          setSelectedBet(null);
+        }}
+        onSuccess={handleEditBetSuccess}
+        bet={selectedBet}
+        tournois={tournois}
+      />
+
+      <DeleteTournoiBetModal
+        isOpen={showDeleteBetModal}
+        onClose={() => {
+          setShowDeleteBetModal(false);
+          setSelectedBet(null);
+        }}
+        onSuccess={handleDeleteBetSuccess}
+        bet={selectedBet}
+      />
+    </div>
   );
-}
+};
 
-// import { Plus, Edit, Trash2, MoreVertical, Trophy, Calendar, Users } from "lucide-react";
-// import { Badge } from "@/components/ui/badge";
-// import { Button } from "@/components/ui/button";
-// import {
-//   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
-// } from "@/components/ui/dropdown-menu";
-// import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-// import { Input } from "@/components/ui/input";
-// import { Label } from "@/components/ui/label";
-
-// const mockTournaments = [
-//   { id: 1, name: "ZEMOZ Cup 2025", teams: 16, groups: 4, matches: 24, status: "active", startDate: "2025-02-01", endDate: "2025-04-30" },
-//   { id: 2, name: "ZEMOZ Super League", teams: 8, groups: 2, matches: 12, status: "upcoming", startDate: "2025-05-15", endDate: "2025-07-30" },
-//   { id: 3, name: "ZEMOZ Cup 2024", teams: 12, groups: 3, matches: 18, status: "finished", startDate: "2024-06-01", endDate: "2024-08-15" },
-// ];
-
-// const statusMap: Record<string, { label: string; variant: "default" | "secondary" | "outline" }> = {
-//   active: { label: "En cours", variant: "default" },
-//   upcoming: { label: "À venir", variant: "secondary" },
-//   finished: { label: "Terminé", variant: "outline" },
-// };
-
-// const AdminTournaments = () => {
-//   return (
-//     <div>
-//       <div className="flex items-center justify-between mb-6">
-//         <div>
-//           <h1 className="font-display text-2xl font-bold text-foreground mb-1">Gestion des Tournois</h1>
-//           <p className="text-muted-foreground text-sm">Créez et gérez vos compétitions</p>
-//         </div>
-//         <Dialog>
-//           <DialogTrigger asChild><Button><Plus className="w-4 h-4 mr-2" />Nouveau tournoi</Button></DialogTrigger>
-//           <DialogContent>
-//             <DialogHeader><DialogTitle>Créer un tournoi</DialogTitle></DialogHeader>
-//             <div className="space-y-4 pt-2">
-//               <div className="space-y-2"><Label>Nom du tournoi</Label><Input placeholder="Ex: ZEMOZ Cup 2025" /></div>
-//               <div className="grid grid-cols-2 gap-3">
-//                 <div className="space-y-2"><Label>Date de début</Label><Input type="date" /></div>
-//                 <div className="space-y-2"><Label>Date de fin</Label><Input type="date" /></div>
-//               </div>
-//               <div className="grid grid-cols-2 gap-3">
-//                 <div className="space-y-2"><Label>Nombre d'équipes</Label><Input type="number" placeholder="16" /></div>
-//                 <div className="space-y-2"><Label>Nombre de poules</Label><Input type="number" placeholder="4" /></div>
-//               </div>
-//               <Button className="w-full">Créer le tournoi</Button>
-//             </div>
-//           </DialogContent>
-//         </Dialog>
-//       </div>
-
-//       <div className="grid gap-4">
-//         {mockTournaments.map(t => (
-//           <div key={t.id} className="bg-card rounded-xl border border-border p-6">
-//             <div className="flex items-start justify-between mb-4">
-//               <div className="flex items-center gap-3">
-//                 <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center">
-//                   <Trophy className="w-6 h-6 text-primary" />
-//                 </div>
-//                 <div>
-//                   <h3 className="font-display font-bold text-lg text-foreground">{t.name}</h3>
-//                   <Badge variant={statusMap[t.status].variant}>{statusMap[t.status].label}</Badge>
-//                 </div>
-//               </div>
-//               <DropdownMenu>
-//                 <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreVertical className="w-4 h-4" /></Button></DropdownMenuTrigger>
-//                 <DropdownMenuContent align="end">
-//                   <DropdownMenuItem><Edit className="w-4 h-4 mr-2" />Modifier</DropdownMenuItem>
-//                   <DropdownMenuItem className="text-destructive"><Trash2 className="w-4 h-4 mr-2" />Supprimer</DropdownMenuItem>
-//                 </DropdownMenuContent>
-//               </DropdownMenu>
-//             </div>
-//             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-//               {[
-//                 { icon: Users, label: "Équipes", value: t.teams },
-//                 { icon: Trophy, label: "Poules", value: t.groups },
-//                 { icon: Calendar, label: "Matchs", value: t.matches },
-//                 { icon: Calendar, label: "Période", value: `${t.startDate.slice(5)} → ${t.endDate.slice(5)}` },
-//               ].map(s => (
-//                 <div key={s.label} className="bg-muted/50 rounded-lg p-3">
-//                   <div className="flex items-center gap-1.5 mb-1"><s.icon className="w-3.5 h-3.5 text-muted-foreground" /><span className="text-xs text-muted-foreground">{s.label}</span></div>
-//                   <p className="font-bold text-foreground">{s.value}</p>
-//                 </div>
-//               ))}
-//             </div>
-//           </div>
-//         ))}
-//       </div>
-//     </div>
-//   );
-// };
-
-// export default AdminTournaments;
+export default AdminTournois;
