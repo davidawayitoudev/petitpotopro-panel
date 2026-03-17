@@ -106,7 +106,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         odds: Number(bet.odd),
         potentialWin: bet.potentialGain,
         status: bet.state === 'Pending' ? 'pending' : (bet.isWon ? 'won' : 'lost'),
-        placedAt: new Date(bet.created_at),
+        placedAt: new Date(bet.Created_At || bet.createdAt || bet.created_at || new Date()),
         matchStatus: bet.match?.etat,
         homeScore: bet.match?.scores?.home,
         awayScore: bet.match?.scores?.away,
@@ -139,7 +139,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         totalOdds: Number(combo.totalOdds),
         potentialWin: combo.gains,
         status: combo.etat === 'Pending' ? 'pending' : (combo.etat === 'GAGNER' ? 'won' : 'lost'),
-        placedAt: new Date(combo.created_at),
+        placedAt: new Date(combo.Created_At || combo.createdAt || combo.created_at || new Date()),
       }));
       setComboBets(formattedComboBets);
     } catch (error) {

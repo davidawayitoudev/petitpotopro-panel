@@ -342,6 +342,7 @@ import React, { useState } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
+import { useWallet } from '@/contexts/WalletContext';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { TeamAvatar } from '@/components/TeamAvatar';
@@ -358,13 +359,11 @@ const MatchVoting: React.FC<MatchVotingProps> = ({ players, onVoteSuccess, loadi
   const { user } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const { refreshWallet } = useWallet();
   const [votingPlayer, setVotingPlayer] = useState<any>(null);
   const [isVoting, setIsVoting] = useState(false);
 
   const sortedPlayersForVote = [...players].sort((a, b) => {
-    const votesA = a.votes || 0;
-    const votesB = b.votes || 0;
-    if (votesB !== votesA) return votesB - votesA;
     return (b.buts || 0) - (a.buts || 0);
   });
 
@@ -378,15 +377,29 @@ const MatchVoting: React.FC<MatchVotingProps> = ({ players, onVoteSuccess, loadi
 
     setIsVoting(true);
     try {
-      await api.post('/votes/tournament', {
-        playerId: votingPlayer.id,
-        amount: 100
-      });
+      const formData = new FormData();
+      formData.append('playerId', votingPlayer.id);
+      formData.append('userId', user.id);
+
+      // On retire le header explicite : Axios s'occupe de mettre le bon Content-Type avec le "boundary"
+      await api.post('/mvp', formData);
+
       toast({ title: "Vote enregistré !", description: `Votre vote pour ${votingPlayer.firstname} a été pris en compte.` });
+      await refreshWallet(); // Déduire et mettre à jour le solde du joueur immédiatement
       setVotingPlayer(null);
       onVoteSuccess();
     } catch (error: any) {
-      toast({ title: "Erreur", description: error.response?.data?.message || "Impossible d'enregistrer le vote. Vérifiez votre solde.", variant: "destructive" });
+      // 1. Dumper l'erreur exacte dans la console
+      console.error('🔥 DÉTAIL DE L\'ERREUR API:', error.response?.data || error.message);
+      
+      // 2. Extraire le message lisible renvoyé par NestJS
+      const errorData = error.response?.data;
+      let displayMsg = "Impossible d'enregistrer le vote. Vérifiez votre solde.";
+      if (errorData?.message) {
+        displayMsg = Array.isArray(errorData.message) ? errorData.message.join(' | ') : errorData.message;
+      }
+      
+      toast({ title: "Erreur", description: displayMsg, variant: "destructive" });
     } finally {
       setIsVoting(false);
     }
@@ -411,12 +424,11 @@ const MatchVoting: React.FC<MatchVotingProps> = ({ players, onVoteSuccess, loadi
           {sortedPlayersForVote.length > 0 ? sortedPlayersForVote.map((player, idx) => (
             <div key={player.id || idx} className="bg-white p-3 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <span className={`font-black w-4 text-center text-sm ${idx < 3 ? 'text-orange-500' : 'text-gray-400'}`}>{idx + 1}</span>
                 <TeamAvatar logoUrl={player.avatar} name={player.lastname || 'Joueur'} size="w-10 h-10" />
                 <div>
                   <h4 className="font-bold text-sm text-gray-900">{player.firstname} <span className="uppercase">{player.lastname}</span></h4>
                   <p className="text-[10px] text-gray-500 font-bold">
-                    {player.votes || 0} Votes | ⚽ {player.buts || 0} Buts
+                    ⚽ {player.buts || 0} Buts
                   </p>
                 </div>
               </div>

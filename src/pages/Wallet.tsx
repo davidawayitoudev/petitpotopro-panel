@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Wallet as WalletIcon, Copy, MessageCircle, ArrowDownLeft, ArrowUpRight, History, ShieldCheck, Loader2 } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
+import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { useToast } from "@/hooks/use-toast";
 import { useContactSettings } from "@/hooks/useContactSettings";
@@ -74,7 +74,7 @@ export default function Wallet() {
         id: t.id,
         type: t.type, 
         amount: t.amount,
-        created_at: t.createdAt || t.created_at || new Date().toISOString(),
+        created_at: t.Created_At || t.createdAt || t.created_at || new Date().toISOString(),
       })).reverse()); // Reverse pour avoir les plus récents en haut
 
     } catch (error: any) {
@@ -295,7 +295,7 @@ export default function Wallet() {
                             {getTransactionLabel(transaction.type)}
                           </p>
                           <p className="text-[11px] font-medium text-gray-400 mt-0.5">
-                            {formatDistanceToNow(new Date(transaction.created_at), { addSuffix: true, locale: fr })}
+                            {format(new Date(transaction.created_at), "d MMMM yyyy 'à' HH:mm", { locale: fr })}
                           </p>
                         </div>
                       </div>
