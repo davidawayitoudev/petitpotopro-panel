@@ -129,23 +129,19 @@ export const GoldenCard = () => {
 
     setLoading(true);
 
-    // Préparation dynamique des articles à mettre dans le panier API
     const tournoiCouponBets = [];
     
-    // ⚠️ On utilise bien selectedTeam.id au lieu de 'winner' (qui est juste le texte)
     if (winner && winnerBet?.id && selectedTeam) {
       tournoiCouponBets.push({ 
-        betId: winnerBet.id, 
+        bet: winnerBet.id, 
         selectedOptions: { [selectedTeam.id]: winnerOdd } 
       });
     }
     
-    // ⚠️ On utilise bien selectedPlayer.id au lieu de 'scorer'
     if (scorer && scorerBet?.id && selectedPlayer) {
-      // On gère le cas où l'ID s'appelle id ou _id selon ta BDD
       const playerId = selectedPlayer.id || selectedPlayer._id;
       tournoiCouponBets.push({ 
-        betId: scorerBet.id, 
+        bet: scorerBet.id, 
         selectedOptions: { [playerId]: scorerOdd } 
       });
     }
@@ -167,12 +163,12 @@ export const GoldenCard = () => {
         totalOdds: calculatedOdds,
         amount: Number(amount),
         gains: Number(gains),
-        etat: "PENDING", // Ou PENDING selon ton Enum backend
+        etat: "PENDING", 
         isDeleted: false,
         isPaid: false
       });
 
-      await refreshWallet(); // Mise à jour du solde affiché en haut à droite après validation
+      await refreshWallet(); 
 
       toast({
         title: "Pari validé ! 🏆",
@@ -184,10 +180,8 @@ export const GoldenCard = () => {
       setScorer('');
       setAmount('');
     } catch (error: any) {
-      // 1. Dumper L'ENTIÈRETÉ de la réponse de l'API dans la console
       console.error('🔥 DÉTAIL DE L\'ERREUR API:', error.response?.data || error.message);
       
-      // 2. Chercher le message d'erreur de façon exhaustive
       const responseData = error.response?.data;
       let displayMsg = "Erreur inconnue du serveur.";
 
@@ -195,11 +189,11 @@ export const GoldenCard = () => {
         if (typeof responseData === 'string') {
           displayMsg = responseData;
         } else if (Array.isArray(responseData.message)) {
-          displayMsg = responseData.message.join(' | '); // Concaténer toutes les erreurs
+          displayMsg = responseData.message.join(' | '); 
         } else if (typeof responseData.message === 'string') {
           displayMsg = responseData.message;
         } else {
-          displayMsg = JSON.stringify(responseData); // Si la structure est inconnue, on crache tout le JSON à l'écran !
+          displayMsg = JSON.stringify(responseData); 
         }
       } else {
          displayMsg = error.message;

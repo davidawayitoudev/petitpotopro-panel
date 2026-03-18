@@ -88,10 +88,9 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         setBalance(Number(userRes.data.solde) || 0); 
       }
     } catch (error) {
-      // Échec silencieux
+      
     }
       
-    // 2. Récupérer les paris simples (Ancienne route - Échec silencieux)
     try {
       const betsRes = await api.get(`/paris/user/${user.id}`);
       const betsData = betsRes.data || [];
@@ -119,22 +118,30 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
 
     // 3. Récupérer les paris combinés (Ancienne route - Échec silencieux)
     try {
-      const comboRes = await api.get(`/tournoi-coupons/user/${user.id}`);
-      const comboData = comboRes.data || [];
+      const comboRes = await api.get(`/tournoi-coupons/search`, { params: { user: user.id } })
+        .catch(() => api.get('/tournoi-coupons'));
+      
+      let comboData = comboRes.data?.data || comboRes.data || [];
+      comboData = comboData.filter((c: any) => {
+        const uId = c.user?.id || c.user || c.userId || c['user id'];
+        return uId === user.id;
+      });
 
       const formattedComboBets: ComboBet[] = comboData.map((combo: any) => ({
         id: combo.id,
-        selections: (combo.tournoiCouponBets || []).map((sel: any) => ({
-          matchId: sel.match?.id || sel.match,
-          homeTeam: sel.match?.home?.name || 'Équipe 1',
-          awayTeam: sel.match?.away?.name || 'Équipe 2',
-          betType: sel.type,
-          odds: Number(sel.odd),
-          matchStatus: sel.match?.etat,
-          homeScore: sel.match?.scores?.home,
-          awayScore: sel.match?.scores?.away,
-          startTime: sel.match?.date,
-        })),
+        selections: (combo.tournoiCouponBets || []).map((sel: any) => {
+          const optKey = sel.selectedOptions ? Object.keys(sel.selectedOptions)[0] : '';
+          const optOdd = sel.selectedOptions ? Object.values(sel.selectedOptions)[0] : 1;
+          const cat = sel.bet?.category || '';
+          return {
+            matchId: sel.bet?.id || sel.bet || Math.random().toString(),
+            homeTeam: cat === 'COMPETITION_WINNER' ? '🏆 Vainqueur' : '⚽ Buteur',
+            awayTeam: optKey || 'Tournoi',
+            betType: 'V1',
+            odds: Number(optOdd),
+            matchStatus: 'A_VENIR'
+          };
+        }),
         amount: combo.amount,
         totalOdds: Number(combo.totalOdds),
         potentialWin: combo.gains,
