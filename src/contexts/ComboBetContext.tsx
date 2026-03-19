@@ -54,7 +54,6 @@ export function ComboBetProvider({ children }: { children: React.ReactNode }) {
       try {
         setSelections(JSON.parse(saved));
       } catch (error) {
-        console.error('Error loading combo bet selections:', error);
       }
     }
   }, []);
@@ -70,7 +69,6 @@ export function ComboBetProvider({ children }: { children: React.ReactNode }) {
         const upcomingMatches = response.data.filter((match: any) => match.status === 'upcoming');
         setMaxSelections(upcomingMatches.length);
       } catch (error) {
-        console.error("Could not fetch upcoming matches count", error);
       }
     };
     fetchMaxSelections();
@@ -165,7 +163,6 @@ export function ComboBetProvider({ children }: { children: React.ReactNode }) {
       return true;
 
     } catch (error: any) {
-      console.error('Erreur API Pari:', error.response?.data || error);
       const errorMessage = error.response?.data?.message || "Erreur interne du serveur.";
       toast({
         title: "Erreur de pari",

@@ -84,7 +84,6 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
     try {
       await refreshAdmin();
     } catch (error) {
-      console.error('Erreur rafraîchissement:', error);
     } finally {
       isRefreshingRef.current = false;
       if (isMountedRef.current) setIsRefreshing(false);

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -23,9 +23,10 @@ const MatchVoting: React.FC<MatchVotingProps> = ({ players, onVoteSuccess, loadi
   const [votingPlayer, setVotingPlayer] = useState<any>(null);
   const [isVoting, setIsVoting] = useState(false);
 
-  const sortedPlayersForVote = [...players].sort((a, b) => {
-    return (b.buts || 0) - (a.buts || 0);
-  });
+  // OPTIMISATION: Tri mémorisé pour fluidifier le défilement et l'ouverture de modale
+  const sortedPlayersForVote = useMemo(() => {
+    return [...players].sort((a, b) => (b.buts || 0) - (a.buts || 0));
+  }, [players]);
 
   const handleVote = async () => {
     if (!user) {
@@ -48,9 +49,6 @@ const MatchVoting: React.FC<MatchVotingProps> = ({ players, onVoteSuccess, loadi
       setVotingPlayer(null);
       onVoteSuccess();
     } catch (error: any) {
-      // 1. Dumper l'erreur exacte dans la console
-      console.error('🔥 DÉTAIL DE L\'ERREUR API:', error.response?.data || error.message);
-      
       
       const errorData = error.response?.data;
       let displayMsg = "Impossible d'enregistrer le vote. Vérifiez votre solde.";
