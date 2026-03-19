@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { api } from "@/lib/api";
 import Header from "@/components/Header";
 import { WalletProvider } from "@/contexts/WalletContext";
@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { TeamAvatar } from "@/components/TeamAvatar";
 import MatchVoting from "@/components/MatchVoting";
+import { Toaster } from "@/components/ui/toaster";
 
 const TournamentHub = () => {
   const [loading, setLoading] = useState(true);
@@ -22,12 +23,13 @@ const TournamentHub = () => {
     const fetchAllData = async () => {
       setLoading(true);
       try {
-        const [resInfos, resTeams, resPoules, resArbitres, resPlayers] = await Promise.allSettled([
+        const [resInfos, resTeams, resPoules, resArbitres, resPlayers, resMvps] = await Promise.allSettled([
           api.get('/infos'),
           api.get('/teams'),
           api.get('/poules'),
           api.get('/arbitres/search').catch(() => api.get('/arbitres')),
-          api.get('/players')
+          api.get('/players'),
+          api.get('/mvp').catch(() => ({ data: [] })) // Récupération des votes
         ]);
 
         if (resInfos.status === 'fulfilled' && resInfos.value.data) {
@@ -53,12 +55,25 @@ const TournamentHub = () => {
           setArbitres(resArbitres.value.data);
         }
 
-        if (resPlayers.status === 'fulfilled' && resPlayers.value.data) {
-          setPlayers(resPlayers.value.data);
+        if (resPlayers.status === 'fulfilled') {
+          const fetchedPlayers = resPlayers.value.data?.data || resPlayers.value.data || [];
+          const fetchedMvps = resMvps.status === 'fulfilled' ? (resMvps.value.data?.data || resMvps.value.data || []) : [];
+          
+          // Comptage des votes par joueur
+          const voteCounts: Record<string, number> = {};
+          fetchedMvps.forEach((v: any) => {
+            const pid = v.playerId;
+            if (pid) voteCounts[pid] = (voteCounts[pid] || 0) + 1;
+          });
+
+          const playersWithVotes = fetchedPlayers.map((p: any) => ({ 
+            ...p, 
+            votes: voteCounts[p.id || p._id] || p.votes || 0 
+          }));
+          setPlayers(playersWithVotes);
         }
 
       } catch (error) {
-        console.error('Erreur globale du Fetch:', error);
       } finally {
         setLoading(false);
       }
@@ -67,14 +82,30 @@ const TournamentHub = () => {
     fetchAllData();
   }, []);
 
-  const sortedTeams = [...teams].sort((a, b) => (b.points || 0) - (a.points || 0));
+  // OPTIMISATION: Le classement n'est recalculé que si les équipes sont re-fetchées
+  const sortedTeams = useMemo(() => {
+    return [...teams].sort((a, b) => (b.points || 0) - (a.points || 0));
+  }, [teams]);
 
   const refreshPlayers = async () => {
     try {
-      const res = await api.get('/players');
-      if (res.data) setPlayers(res.data);
+      const [resPlayers, resMvps] = await Promise.all([
+        api.get('/players'),
+        api.get('/mvp').catch(() => ({ data: [] }))
+      ]);
+      
+      const fetchedPlayers = resPlayers.data?.data || resPlayers.data || [];
+      const fetchedMvps = resMvps.data?.data || resMvps.data || [];
+      
+      const voteCounts: Record<string, number> = {};
+      fetchedMvps.forEach((v: any) => {
+        const pid = v.playerId;
+        if (pid) voteCounts[pid] = (voteCounts[pid] || 0) + 1;
+      });
+
+      const playersWithVotes = fetchedPlayers.map((p: any) => ({ ...p, votes: voteCounts[p.id || p._id] || p.votes || 0 }));
+      setPlayers(playersWithVotes);
     } catch (error) {
-      console.error(error);
     }
   };
 
@@ -198,9 +229,9 @@ const TournamentHub = () => {
                     <div className="grid grid-cols-2 gap-3">
                       {arbitres.length > 0 ? arbitres.map((arb, idx) => (
                         <div key={arb.id || idx} className="bg-white p-3 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-3">
-                          <TeamAvatar logoUrl={arb.avatar} name={arb['nom de la Arbitre'] || arb.nom || 'Arbitre'} size="w-10 h-10" />
+                          <TeamAvatar logoUrl={arb.avatar} name={arb.name || arb['nom de la Arbitre'] || arb.nom || 'Arbitre'} size="w-10 h-10" />
                           <div className="flex flex-col">
-                            <span className="font-bold text-xs leading-tight">{arb['nom de la Arbitre'] || arb.nom || 'Arbitre inconnu'}</span>
+                            <span className="font-bold text-xs leading-tight">{arb.name || arb['nom de la Arbitre'] || arb.nom || 'Arbitre inconnu'}</span>
                             <span className="text-[10px] text-orange-500 font-bold uppercase">{arb.role || 'Principal'}</span>
                           </div>
                         </div>
@@ -236,6 +267,8 @@ const TournamentHub = () => {
             </TabsContent>
           </Tabs>
         </div>
+        
+        <Toaster />
       </div>
     </WalletProvider>
   );

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { api } from "@/lib/api";
 import { TrendingUp, Target, Activity, ShieldCheck } from "lucide-react";
 import Header from "@/components/Header";
@@ -12,6 +12,7 @@ export default function Bets() {
   const { balance } = useWallet();
   const [coupons, setCoupons] = useState<any[]>([]);
   const [allPlayers, setAllPlayers] = useState<any[]>([]);
+  const [allTeams, setAllTeams] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -21,35 +22,99 @@ export default function Bets() {
         return;
       }
       try {
-        const response = await api.get(`/users/coupons/${user.id}`);
-        setCoupons(response.data || []);
+        // On récupère à la fois les paris normaux et les paris spéciaux (Tournoi Coupons)
+        const [regularRes, tournoiRes] = await Promise.allSettled([
+          api.get(`/users/coupons/${user.id}`),
+          api.get(`/tournoi-coupons/search`, { params: { user: user.id } }).catch(() => api.get('/tournoi-coupons'))
+        ]);
+
+        const regularCoupons = regularRes.status === 'fulfilled' ? (regularRes.value.data || []) : [];
+        
+        let rawTournoiCoupons = [];
+        if (tournoiRes.status === 'fulfilled') {
+          const tData = Array.isArray(tournoiRes.value.data) ? tournoiRes.value.data : (tournoiRes.value.data?.data || []);
+          // Filtrage local blindé au cas où l'API renvoie tous les tickets
+          rawTournoiCoupons = tData.filter((c: any) => {
+            const uId = c.user?.id || c.user || c.userId || c['user id'];
+            return uId === user.id;
+          });
+        }
+
+        // DÉGUISEMENT : On transforme les paris spéciaux pour que BettingHistory les comprenne !
+        const tournoiCoupons = rawTournoiCoupons.map((c: any) => {
+          const formattedBets = (c.tournoiCouponBets || []).map((tb: any) => {
+            let parsedOptions = tb.selectedOptions || {};
+            if (typeof parsedOptions === 'string') {
+              try { parsedOptions = JSON.parse(parsedOptions); } catch (e) { parsedOptions = {}; }
+            }
+            
+            const optionKey = Object.keys(parsedOptions)[0] || '';
+            const optionOdd = Object.values(parsedOptions)[0] || 1;
+            const cat = tb.bet?.category || '';
+            
+            const isWinner = cat === 'COMPETITION_WINNER';
+            
+            return {
+              id: tb.id || Math.random().toString(),
+              type: optionKey, // Le nom de l'équipe ou du joueur choisi s'affichera ici
+              odd: optionOdd,
+              category: cat,
+              match: {
+                home: { name: isWinner ? '🏆 Vainqueur' : '⚽ Buteur' },
+                away: { name: 'Golden Bet' },
+                etat: 'EN_COURS',
+                date: c.createdAt || c.created_at || c.Created_At || new Date().toISOString()
+              }
+            };
+          });
+
+          return {
+            ...c,
+            couponBets: formattedBets, // Le composant Historique lit "couponBets", donc on le nourrit !
+            isGoldenCard: true
+          };
+        });
+
+        // On fusionne les deux listes et on les trie du plus récent au plus ancien
+        const mergedCoupons = [...regularCoupons, ...tournoiCoupons].sort((a: any, b: any) => {
+          const dateA = new Date(a.createdAt || a.created_at || a.Created_At || 0).getTime();
+          const dateB = new Date(b.createdAt || b.created_at || b.Created_At || 0).getTime();
+          return dateB - dateA;
+        });
+
+        setCoupons(mergedCoupons);
       } catch (error) {
-        console.error("Erreur récupération historique:", error);
       } finally {
         setLoading(false);
       }
     };
 
-    const fetchPlayers = async () => {
+    const fetchPlayersAndTeams = async () => {
       try {
-        const res = await api.get('/players');
-        setAllPlayers(res.data || []);
+        const [pRes, tRes] = await Promise.all([
+          api.get('/players').catch(() => ({ data: [] })),
+          api.get('/teams').catch(() => ({ data: [] }))
+        ]);
+        
+        setAllPlayers(Array.isArray(pRes.data) ? pRes.data : pRes.data?.data || []);
+        setAllTeams(Array.isArray(tRes.data) ? tRes.data : tRes.data?.data || []);
       } catch (error) {}
     };
 
     fetchCoupons();
-    fetchPlayers();
+    fetchPlayersAndTeams();
   }, [user]);
 
   const allBets = coupons.map(c => {
-    const etat = c.etat?.toUpperCase() || 'PENDING';
+    // On prend en compte les différentes manières d'écrire l'état et les gains selon si c'est un pari normal ou un tournoi
+    const etat = (c.etat || c.state || 'PENDING').toUpperCase();
     let status = 'pending';
-    if (etat === 'GAGNER' || etat === 'WON') status = 'won';
+    if (etat === 'GAGNER' || etat === 'WON' || c.isWon) status = 'won';
     if (etat === 'PERDU' || etat === 'LOST') status = 'lost';
 
     return {
       amount: Number(c.amount) || 0,
-      potentialWin: Number(c.gains) || 0,
+      potentialWin: Number(c.gains || c.potentialGain) || 0,
       status: status
     };
   });
@@ -125,7 +190,7 @@ export default function Bets() {
 
           {/* LISTE DES TICKETS (On passe les données en props !) */}
           <div>
-            <BettingHistory coupons={coupons} loading={loading} allPlayers={allPlayers} />
+            <BettingHistory coupons={coupons} loading={loading} allPlayers={allPlayers} allTeams={allTeams} />
           </div>
           
         </main>

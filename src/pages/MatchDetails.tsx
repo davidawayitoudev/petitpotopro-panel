@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { api } from '@/lib/api';
 import { Loader2, ArrowLeft, ShieldAlert, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -17,17 +17,54 @@ import { MatchTimeline } from '@/components/MatchTimeline';
 import { useWebSocket } from '@/contexts/WebSocketContext';
 
 const MatchDetails = () => {
-  const { matchId } = useParams<{ matchId: string }>();
+  const { matchId: paramSlugOrId } = useParams<{ matchId: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const { toast } = useToast();
   const { addSelection, selections, removeSelectionById } = useComboBet();
   
   const { lastMatchUpdate } = useWebSocket();
   const [match, setMatch] = useState<any | null>(null);
   const [allPlayers, setAllPlayers] = useState<any[]>([]);
+
+  // --- GESTION DES URLS PROPRES (SLUG) ---
+  
+  const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(paramSlugOrId || '');
+  const initialMatchId = isUUID ? paramSlugOrId : (location.state as any)?.matchId || null;
+  
+  const [matchId, setMatchId] = useState<string | null>(initialMatchId);
   const [loading, setLoading] = useState(true);
   const [activeMarket, setActiveMarket] = useState('temps-reglementaire');
   const [conflictDialog, setConflictDialog] = useState<any>({ isOpen: false, selection: null, existingSelection: null });
+
+  // 1. Récupérer le vrai matchId si l'utilisateur accède via un lien propre (Slug) directement
+  useEffect(() => {
+    const resolveSlug = async () => {
+      if (!matchId && paramSlugOrId && !isUUID) {
+        try {
+          setLoading(true);
+          const res = await api.get('/matchs');
+          const matches = res.data?.data || res.data || [];
+          const found = matches.find((m: any) => {
+            const home = m.home?.name || m.home?.nom || 'equipe';
+            const away = m.away?.name || m.away?.nom || 'equipe';
+            const expectedSlug = `${home}-vs-${away}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
+            return expectedSlug === paramSlugOrId;
+          });
+          
+          if (found) {
+            setMatchId(found.id);
+          } else {
+            toast({ title: "Erreur", description: "Match introuvable", variant: "destructive" });
+            navigate('/');
+          }
+        } catch (e) {
+          navigate('/');
+        }
+      }
+    };
+    resolveSlug();
+  }, [paramSlugOrId, matchId, isUUID, navigate, toast]);
 
   useEffect(() => {
     // Charger les joueurs une seule fois au montage
@@ -60,11 +97,13 @@ const MatchDetails = () => {
   };
 
   useEffect(() => {
+    const controller = new AbortController();
+
     const fetchMatch = async (isInitial = false) => {
       if (!matchId) return;
       try {
         if (isInitial) setLoading(true);
-        const matchRes = await api.get(`/matchs/${matchId}`);
+        const matchRes = await api.get(`/matchs/${matchId}`, { signal: controller.signal });
         const data = matchRes.data;
         
         let status = 'upcoming';
@@ -120,11 +159,10 @@ const MatchDetails = () => {
         if (matchBets.length === 0 || typeof matchBets[0] === 'string') {
           try {
             // Remplacement de l'appel Admin par l'API Client pour empêcher la redirection
-            const betsRes = await api.get(`/paris/match/${matchId}`).catch(() => null);
+            const betsRes = await api.get(`/paris/match/${matchId}`, { signal: controller.signal }).catch(() => null);
             const fetchedBets = betsRes?.data;
             if (fetchedBets && fetchedBets?.length > 0) matchBets = fetchedBets;
           } catch (e) {
-            console.warn("Impossible de récupérer les bets séparément", e);
           }
         }
 
@@ -185,9 +223,8 @@ const MatchDetails = () => {
     };
     
     fetchMatch(true);
-    // Rafraîchissement en arrière-plan toutes les 10 secondes pour le vrai "temps réel"
-    const interval = setInterval(() => fetchMatch(false), 10000);
-    return () => clearInterval(interval);
+
+    return () => controller.abort();
   }, [matchId]);
 
   // Horloge locale pour faire avancer le chronomètre en temps réel
@@ -221,7 +258,7 @@ const MatchDetails = () => {
 
   useEffect(() => {
     if (!matchId || !lastMatchUpdate) return; 
-    const updateId = lastMatchUpdate.id || lastMatchUpdate.id;
+    const updateId = lastMatchUpdate.id || (lastMatchUpdate as any).matchId;
     if (String(updateId) === String(matchId)) {
       setMatch((prev: any) => {
         if (!prev) return prev;
@@ -307,6 +344,17 @@ const MatchDetails = () => {
     }
   }, [lastMatchUpdate, matchId]); 
 
+  // 2. Transformer l'URL avec l'ID en URL propre avec les noms d'équipes
+  useEffect(() => {
+    if (match && isUUID) {
+      const home = match.homeTeam || 'equipe-1';
+      const away = match.awayTeam || 'equipe-2';
+      const cleanSlug = `${home}-vs-${away}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
+      
+      navigate(`/match/${cleanSlug}`, { replace: true, state: { matchId: match.id } });
+    }
+  }, [match, isUUID, navigate]);
+
   const getPlayerName = (playerId: string) => {
     if (!playerId) return "Événement d'équipe";
     const p = allPlayers.find(player => String(player.id) === String(playerId) || String(player._id) === String(playerId));
@@ -380,8 +428,10 @@ const handleSelection = (market: string, label: string, odds: number, category: 
   if (loading) return <div className="min-h-screen flex items-center justify-center bg-gray-50"><Loader2 className="w-10 h-10 animate-spin text-green-600" /></div>;
   if (!match) return <div className="min-h-screen flex flex-col items-center justify-center p-4"><Button onClick={() => navigate(-1)}><ArrowLeft className="mr-2 w-4 h-4" /> Retour</Button></div>;
 
-  const processedEvents = match.events
-    .map((event: any) => {
+  // OPTIMISATION: Le tableau des événements ne se recalcule que si les événements ou les joueurs changent
+  const processedEvents = useMemo(() => {
+    if (!match?.events) return [];
+    return [...match.events].map((event: any) => {
       const rawPlayerId = event.player?.id || event.player || event.playerId || event.joueur?.id || event.joueur;
       const rawTeamId = event.team?.id || event.team || event.teamId || event.equipe?.id || event.equipe;
       
@@ -413,14 +463,20 @@ const handleSelection = (market: string, label: string, odds: number, category: 
       };
     })
     .sort((a: any, b: any) => a.minute - b.minute);
+  }, [match?.events, allPlayers, match?.homeTeamId]);
 
-  const btsBet = match.bets?.find((b: any) => b.category === 'BOTH_TEAMS_SCORE');
-  const scorersBet = match.bets?.find((b: any) => b.category === 'MATCH_GOAL_SCORER');
-  const qualifyBet = match.bets?.find((b: any) => b.category === 'MATCH_TEAM_QUALIFY');
-  const firstHalfBet = match.bets?.find((b: any) => b.category === 'FIRST_HALF_RESULT');
-  const secondHalfBet = match.bets?.find((b: any) => b.category === 'SECOND_HALF_RESULT');
-  const yellowCardBet = match.bets?.find((b: any) => b.category === 'YELLOW_CARD');
-  const redCardBet = match.bets?.find((b: any) => b.category === 'RED_CARD');
+  // OPTIMISATION: Les paris sont filtrés et mis en cache
+  const { btsBet, scorersBet, qualifyBet, firstHalfBet, secondHalfBet, yellowCardBet, redCardBet } = useMemo(() => {
+    return {
+      btsBet: match?.bets?.find((b: any) => b.category === 'BOTH_TEAMS_SCORE'),
+      scorersBet: match?.bets?.find((b: any) => b.category === 'MATCH_GOAL_SCORER'),
+      qualifyBet: match?.bets?.find((b: any) => b.category === 'MATCH_TEAM_QUALIFY'),
+      firstHalfBet: match?.bets?.find((b: any) => b.category === 'FIRST_HALF_RESULT'),
+      secondHalfBet: match?.bets?.find((b: any) => b.category === 'SECOND_HALF_RESULT'),
+      yellowCardBet: match?.bets?.find((b: any) => b.category === 'YELLOW_CARD'),
+      redCardBet: match?.bets?.find((b: any) => b.category === 'RED_CARD'),
+    };
+  }, [match?.bets]);
 
   const isHomeQualified = match.teamQualify && (match.teamQualify === match.homeTeamId || match.teamQualify === match.homeTeam);
   const isAwayQualified = match.teamQualify && (match.teamQualify === match.awayTeamId || match.teamQualify === match.awayTeam);

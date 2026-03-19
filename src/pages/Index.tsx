@@ -7,6 +7,8 @@ import { useNavigate } from "react-router-dom";
 import { api } from '@/lib/api';
 import { Loader2, Trophy, MonitorPlay, Ticket, Calendar, Network, History } from "lucide-react";
 import { Toaster } from "@/components/ui/toaster";
+import { GoldenCard } from "@/components/GoldenCard";
+import { useWebSocket } from '@/contexts/WebSocketContext';
 
 const Index = () => {
   const [initialMatches, setInitialMatches] = useState<any[]>([]);
@@ -16,6 +18,7 @@ const Index = () => {
   const [currentTime, setCurrentTime] = useState(Date.now());
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { lastMatchUpdate } = useWebSocket();
 
   // Parseur ultra-robuste pour gérer toutes les imbrications { odds: "{...}" } de l'API
   const parseOdds = (oddsData: any) => {
@@ -147,6 +150,26 @@ const Index = () => {
     };
   };
 
+  // Mettre à jour les matchs en temps réel à l'aide des WebSockets
+  useEffect(() => {
+    if (!lastMatchUpdate) return;
+    const updateData = lastMatchUpdate as any;
+    const updateId = updateData.id || updateData.matchId;
+
+    setInitialMatches(prev => prev.map(m => {
+      if (String(m.id) === String(updateId)) {
+        return {
+          ...m,
+          etat: updateData.etat ?? m.etat,
+          scores: updateData.scores ?? m.scores,
+          events: updateData.events ?? m.events,
+          minute: updateData.minute ?? m.minute
+        };
+      }
+      return m;
+    }));
+  }, [lastMatchUpdate]);
+
   useEffect(() => {
     const fetchMatches = async () => {
       try {
@@ -262,6 +285,8 @@ const Index = () => {
 
         {!loading && !error && (
           <div className="space-y-4 pb-10">
+            <GoldenCard />
+
             <div className="flex items-center justify-between px-1">
               <div className="flex items-center gap-2">
                 <div className="w-2.5 h-2.5 bg-red-500 rounded-full animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.6)]" />
