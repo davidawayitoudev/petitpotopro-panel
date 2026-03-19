@@ -138,7 +138,7 @@ export function NotificationCenter() {
                       ? 'bg-white border-gray-100 shadow-sm' 
                       : 'bg-green-50 border-green-100 shadow-md ring-1 ring-green-100'
                   }`}
-                  onClick={() => !notification.is_read && markAsRead(notification.id)}
+                  onClick={() => !notification.is_read && markAllAsRead()}
                 >
                   <div className="flex items-start gap-3">
                     <div className={`p-2 rounded-xl flex-shrink-0 ${notification.is_read ? 'bg-gray-50' : 'bg-white'}`}>

@@ -3,6 +3,7 @@ import { Trophy, X, Loader2, Target } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWallet } from '@/contexts/WalletContext';
@@ -15,6 +16,12 @@ export const GoldenCard = () => {
   const [amount, setAmount] = useState<number | ''>('');
   const [loading, setLoading] = useState(false);
   
+  const [winnerSearch, setWinnerSearch] = useState('');
+  const [winnerOpen, setWinnerOpen] = useState(false);
+  
+  const [scorerSearch, setScorerSearch] = useState('');
+  const [scorerOpen, setScorerOpen] = useState(false);
+
   const [teams, setTeams] = useState<any[]>([]);
   const [players, setPlayers] = useState<any[]>([]);
   const [specialBets, setSpecialBets] = useState<any[]>([]);
@@ -41,21 +48,22 @@ export const GoldenCard = () => {
   };
 
   // OPTIMISATION: Tous les calculs de cotes et parsing ne se font qu'au changement pertinent
-  const { winnerOdd, scorerOdd, calculatedOdds, gains, winnerBet, scorerBet, selectedTeam, selectedPlayer } = useMemo(() => {
+  const { winnerOdd, scorerOdd, calculatedOdds, gains, winnerBet, scorerBet, selectedTeam, selectedPlayer, parsedWinnerOdds, parsedScorerOdds } = useMemo(() => {
     const wb = specialBets.find(b => b.category === 'COMPETITION_WINNER');
     const sb = specialBets.find(b => b.category === 'COMPETITION_TOP_SCORER');
     const sTeam = teams.find(t => t.name === winner);
     const sPlayer = players.find(p => `${p.firstname || ''} ${p.lastname || ''}`.trim() === scorer);
 
+    const wOdds = wb ? parseOdds(wb.odds) : {};
+    const sOdds = sb ? parseOdds(sb.odds) : {};
+
     let wOdd = 0;
     if (wb && winner) {
-      const wOdds = parseOdds(wb.odds);
       wOdd = Number(wOdds[winner]) || (sTeam && Number(wOdds[sTeam.id])) || 1;
     }
 
     let scOdd = 0;
     if (sb && scorer) {
-      const sOdds = parseOdds(sb.odds);
       scOdd = Number(sOdds[scorer]) || (sPlayer && Number(sOdds[sPlayer.id])) || 1;
     }
 
@@ -67,8 +75,22 @@ export const GoldenCard = () => {
     else calcOdds = Number(calcOdds.toFixed(2));
 
     const potentialGains = amount ? (Number(amount) * calcOdds).toFixed(2) : 0;
-    return { winnerOdd: wOdd, scorerOdd: scOdd, calculatedOdds: calcOdds, gains: potentialGains, winnerBet: wb, scorerBet: sb, selectedTeam: sTeam, selectedPlayer: sPlayer };
+    return { winnerOdd: wOdd, scorerOdd: scOdd, calculatedOdds: calcOdds, gains: potentialGains, winnerBet: wb, scorerBet: sb, selectedTeam: sTeam, selectedPlayer: sPlayer, parsedWinnerOdds: wOdds, parsedScorerOdds: sOdds };
   }, [winner, scorer, specialBets, teams, players, amount]);
+
+  // Filtres de recherche en direct pour les dropdowns
+  const filteredTeams = useMemo(() => {
+    if (!winnerSearch) return teams;
+    return teams.filter(t => t.name.toLowerCase().includes(winnerSearch.toLowerCase()));
+  }, [teams, winnerSearch]);
+
+  const filteredPlayers = useMemo(() => {
+    if (!scorerSearch) return players;
+    return players.filter(p => {
+      const fullName = `${p.firstname || ''} ${p.lastname || ''}`.trim();
+      return fullName.toLowerCase().includes(scorerSearch.toLowerCase());
+    });
+  }, [players, scorerSearch]);
 
   // Chargement des équipes et joueurs depuis l'API à l'ouverture du Bottom Sheet
   useEffect(() => {
@@ -94,6 +116,8 @@ export const GoldenCard = () => {
   const handleOpen = () => setIsOpen(true);
   const handleClose = () => {
     if (!loading) setIsOpen(false);
+    setWinnerOpen(false);
+    setScorerOpen(false);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -258,13 +282,16 @@ export const GoldenCard = () => {
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={handleSubmit} className="space-y-5 pb-48">
             <div className="space-y-2">
               <div className="flex justify-between items-center">
                 <Label htmlFor="winner">Équipe Vainqueur</Label>
                 {winner && winnerOdd > 0 && <span className="text-[10px] font-black bg-[#006B3F]/10 text-[#006B3F] px-2 py-0.5 rounded-full border border-[#006B3F]/20">Cote : {winnerOdd}</span>}
               </div>
-              <div className="flex items-center gap-3 bg-gray-50 border border-gray-200 rounded-xl p-2 focus-within:border-[#006B3F] focus-within:ring-1 focus-within:ring-[#006B3F] transition-all">
+              <div 
+                className="flex items-center gap-3 bg-gray-50 border border-gray-200 rounded-xl p-2 focus-within:border-[#006B3F] focus-within:ring-1 focus-within:ring-[#006B3F] transition-all cursor-text relative z-20"
+                onClick={() => setWinnerOpen(true)}
+              >
                 {selectedTeam?.logo ? (
                   <img src={selectedTeam.logo} alt={selectedTeam.name} className="w-8 h-8 rounded-full object-cover shadow-sm bg-white" />
                 ) : (
@@ -272,17 +299,58 @@ export const GoldenCard = () => {
                     <Trophy className="w-4 h-4 text-[#006B3F]" />
                   </div>
                 )}
-                <select 
-                  id="winner" 
-                  value={winner} 
-                  onChange={(e) => setWinner(e.target.value)} 
-                  className="flex-1 bg-transparent border-none outline-none font-semibold text-gray-700 text-sm h-8 cursor-pointer w-full"
-                >
-                  <option value="">-- Ne pas parier sur le vainqueur --</option>
-                  {loadingData ? <option disabled>Chargement...</option> : 
-                    teams.map(t => <option key={t.id} value={t.name}>{t.name}</option>)
-                  }
-                </select>
+                <Input 
+                  value={winnerOpen ? winnerSearch : (winner || '')}
+                  onChange={(e) => {
+                    setWinnerSearch(e.target.value);
+                    setWinnerOpen(true);
+                  }}
+                  onFocus={() => { setWinnerOpen(true); setWinnerSearch(''); }}
+                  placeholder="-- Rechercher une équipe --"
+                  className="flex-1 bg-transparent border-none outline-none font-semibold text-gray-700 text-sm h-8 shadow-none focus-visible:ring-0 p-0"
+                />
+                {winner && !winnerOpen && (
+                   <X className="w-4 h-4 text-gray-400 cursor-pointer hover:text-red-500 shrink-0" onClick={(e) => { e.stopPropagation(); setWinner(''); setWinnerSearch(''); }} />
+                )}
+
+                {winnerOpen && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={(e) => { e.stopPropagation(); setWinnerOpen(false); }} />
+                    <div className="absolute top-full left-0 mt-2 w-full bg-white border border-gray-100 rounded-xl shadow-2xl z-50 max-h-56 overflow-y-auto py-2">
+                       <div 
+                          className="px-4 py-3 hover:bg-emerald-50 cursor-pointer text-sm text-gray-500 font-medium"
+                          onClick={(e) => { e.stopPropagation(); setWinner(''); setWinnerSearch(''); setWinnerOpen(false); }}
+                       >
+                          -- Ne pas parier --
+                       </div>
+                       {filteredTeams.map(t => {
+                          const odd = Number(parsedWinnerOdds[t.name]) || Number(parsedWinnerOdds[t.id]) || 1;
+                          return (
+                            <div 
+                              key={t.id}
+                              className="flex items-center justify-between px-4 py-2 hover:bg-emerald-50 cursor-pointer transition-colors"
+                              onClick={(e) => {
+                                 e.stopPropagation();
+                                 setWinner(t.name);
+                                 setWinnerOpen(false);
+                              }}
+                            >
+                              <div className="flex items-center gap-3">
+                                {t.logo ? (
+                                  <img src={t.logo} alt={t.name} className="w-8 h-8 rounded-full object-cover shadow-sm border border-gray-100 bg-white" />
+                                ) : (
+                                  <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-[10px] font-bold text-gray-500">{t.name?.charAt(0)}</div>
+                                )}
+                                <span className="font-semibold text-sm text-gray-800">{t.name}</span>
+                              </div>
+                              {odd > 0 && <Badge className="bg-emerald-100 text-emerald-800 border-none px-2">{odd.toFixed(2)}</Badge>}
+                            </div>
+                          )
+                       })}
+                       {filteredTeams.length === 0 && <div className="px-4 py-4 text-center text-sm text-gray-400">Aucune équipe trouvée</div>}
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
@@ -291,7 +359,10 @@ export const GoldenCard = () => {
                 <Label htmlFor="scorer">Meilleur Buteur</Label>
                 {scorer && scorerOdd > 0 && <span className="text-[10px] font-black bg-[#006B3F]/10 text-[#006B3F] px-2 py-0.5 rounded-full border border-[#006B3F]/20">Cote : {scorerOdd}</span>}
               </div>
-              <div className="flex items-center gap-3 bg-gray-50 border border-gray-200 rounded-xl p-2 focus-within:border-[#006B3F] focus-within:ring-1 focus-within:ring-[#006B3F] transition-all">
+              <div 
+                className="flex items-center gap-3 bg-gray-50 border border-gray-200 rounded-xl p-2 focus-within:border-[#006B3F] focus-within:ring-1 focus-within:ring-[#006B3F] transition-all cursor-text relative z-10"
+                onClick={() => setScorerOpen(true)}
+              >
                 {selectedPlayer?.avatar ? (
                   <img src={selectedPlayer.avatar} alt={selectedPlayer.lastname} className="w-8 h-8 rounded-full object-cover shadow-sm bg-white" />
                 ) : (
@@ -299,20 +370,59 @@ export const GoldenCard = () => {
                     <Target className="w-4 h-4 text-[#006B3F]" />
                   </div>
                 )}
-                <select 
-                  id="scorer" 
-                  value={scorer} 
-                  onChange={(e) => setScorer(e.target.value)} 
-                  className="flex-1 bg-transparent border-none outline-none font-semibold text-gray-700 text-sm h-8 cursor-pointer w-full"
-                >
-                  <option value="">-- Ne pas parier sur le buteur --</option>
-                  {loadingData ? <option disabled>Chargement...</option> : 
-                    players.map(p => {
-                      const fullName = `${p.firstname || ''} ${p.lastname || ''}`.trim();
-                      return <option key={p.id || p._id} value={fullName}>{fullName}</option>
-                    })
-                  }
-                </select>
+                <Input 
+                  value={scorerOpen ? scorerSearch : (scorer || '')}
+                  onChange={(e) => {
+                    setScorerSearch(e.target.value);
+                    setScorerOpen(true);
+                  }}
+                  onFocus={() => { setScorerOpen(true); setScorerSearch(''); }}
+                  placeholder="-- Rechercher un joueur --"
+                  className="flex-1 bg-transparent border-none outline-none font-semibold text-gray-700 text-sm h-8 shadow-none focus-visible:ring-0 p-0"
+                />
+                {scorer && !scorerOpen && (
+                   <X className="w-4 h-4 text-gray-400 cursor-pointer hover:text-red-500 shrink-0" onClick={(e) => { e.stopPropagation(); setScorer(''); setScorerSearch(''); }} />
+                )}
+
+                {scorerOpen && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={(e) => { e.stopPropagation(); setScorerOpen(false); }} />
+                    <div className="absolute top-full left-0 mt-2 w-full bg-white border border-gray-100 rounded-xl shadow-2xl z-50 max-h-56 overflow-y-auto py-2">
+                       <div 
+                          className="px-4 py-3 hover:bg-emerald-50 cursor-pointer text-sm text-gray-500 font-medium"
+                          onClick={(e) => { e.stopPropagation(); setScorer(''); setScorerSearch(''); setScorerOpen(false); }}
+                       >
+                          -- Ne pas parier --
+                       </div>
+                       {filteredPlayers.map(p => {
+                          const fullName = `${p.firstname || ''} ${p.lastname || ''}`.trim();
+                          const odd = Number(parsedScorerOdds[fullName]) || Number(parsedScorerOdds[p.id || p._id]) || 1;
+                          return (
+                            <div 
+                              key={p.id || p._id}
+                              className="flex items-center justify-between px-4 py-2 hover:bg-emerald-50 cursor-pointer transition-colors"
+                              onClick={(e) => {
+                                 e.stopPropagation();
+                                 setScorer(fullName);
+                                 setScorerOpen(false);
+                              }}
+                            >
+                              <div className="flex items-center gap-3">
+                                {p.avatar ? (
+                                  <img src={p.avatar} alt={p.lastname} className="w-8 h-8 rounded-full object-cover shadow-sm border border-gray-100 bg-white" />
+                                ) : (
+                                  <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-[10px] font-bold text-gray-500">{fullName.charAt(0)}</div>
+                                )}
+                                <span className="font-semibold text-sm text-gray-800">{fullName}</span>
+                              </div>
+                              {odd > 0 && <Badge className="bg-emerald-100 text-emerald-800 border-none px-2">{odd.toFixed(2)}</Badge>}
+                            </div>
+                          )
+                       })}
+                       {filteredPlayers.length === 0 && <div className="px-4 py-4 text-center text-sm text-gray-400">Aucun joueur trouvé</div>}
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 

@@ -176,6 +176,38 @@ class TournoiCouponService {
         });
     }
 
+    /**
+     * Vérifier les résultats des matchs et mettre à jour les statuts des coupons
+     * Correspond au endpoint POST check-tournoi-coupons du contrôleur NestJS
+     */
+    async checkCoupons(): Promise<{
+        success: boolean;
+        message: string;
+        updatedCoupons?: number;
+        details?: any;
+    }> {
+        try {
+            // Appel à l'API pour vérifier tous les coupons en attente
+            const response = await tournoiCouponEndpoints.checkCoupons();
+            
+            // La réponse peut être structurée différemment selon votre API
+            const result = response.data.data || response.data;
+            
+            return {
+                success: true,
+                message: result.message || 'Validation des coupons effectuée avec succès',
+                updatedCoupons: result.updatedCount || 0,
+                details: result
+            };
+        } catch (error) {
+            if (axios.isAxiosError(error)) {
+                const message = error.response?.data?.message || 'Erreur lors de la validation des coupons';
+                throw new Error(message);
+            }
+            throw error;
+        }
+    }
+
     // ============================================
     // STATISTIQUES
     // ============================================

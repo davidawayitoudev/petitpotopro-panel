@@ -47,6 +47,7 @@ import AdminTickets from "./pages/admin/Tickets";
 import AdminTransactions from "./pages/admin/Transactions";
 import AdminCoupons from "./pages/admin/Coupons";
 import AdminTournoiCoupons from "./pages/admin/TournoiCoupon";
+import AdminInformations from "./pages/admin/Informations";
 
 // 404
 import NotFound from "./pages/NotFound";
@@ -177,6 +178,11 @@ const AppRoutes = () => {
           <AdminLayout><AdminTournoiCoupons /></AdminLayout>
         </ProtectedAdminRoute>
       } />
+
+      <Route path="/admin/informations" element={
+        <ProtectedAdminRoute>
+          <AdminLayout><AdminInformations /></AdminLayout>
+        </ProtectedAdminRoute>} />
 
       {/* ===== 404 ===== */}
       <Route path="*" element={<NotFound />} />

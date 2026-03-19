@@ -33,4 +33,6 @@ export const tournoiCouponEndpoints = {
 
     // api/endpoints/tournoiCoupons.ts
     checkTournoiCoupons: () => api.get(`${TOURNOI_COUPONS_ENDPOINT}/check-tournoi-coupons`),
+
+    checkCoupons: () => api.post(`${TOURNOI_COUPONS_ENDPOINT}/check-tournoi-coupons`),
 };

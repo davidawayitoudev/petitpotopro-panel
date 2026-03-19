@@ -12,89 +12,80 @@ import {
 import { useEffect, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 
+// INSTANCE GLOBALE (Singleton) POUR ÉVITER LES DÉCONNEXIONS LORS DE LA NAVIGATION
+let globalSocket: Socket | null = null;
+
 export const useMatchWebSocket = (url: string = 'wss://zemoz-api-oxtf.onrender.com') => {
-  const [socket, setSocket] = useState<Socket | null>(null);
-  const [isConnected, setIsConnected] = useState(false);
+  const [socket, setSocket] = useState<Socket | null>(globalSocket);
+  const [isConnected, setIsConnected] = useState(globalSocket?.connected || false);
   const [lastMatchUpdate, setLastMatchUpdate] = useState<Match | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    // Initialisation de la connexion avec options de reconnexion
-    const socketInstance = io(url, {
-      transports: ['websocket'],
-      autoConnect: true,
-      reconnection: true,
-      reconnectionAttempts: 5,
-      reconnectionDelay: 1000,
-    });
+    // Initialisation de la connexion une seule fois pour toute l'application
+    if (!globalSocket) {
+      globalSocket = io(url, {
+        transports: ['websocket'],
+        autoConnect: true,
+        reconnection: true,
+        reconnectionAttempts: 5,
+        reconnectionDelay: 1000,
+      });
+      setSocket(globalSocket);
+    }
+
+    const socketInstance = globalSocket;
 
     // Gestionnaires d'événements de connexion
-    socketInstance.on('connect', () => {
-      console.log('✅ WebSocket connected');
+    const handleConnect = () => {
       setIsConnected(true);
       setError(null);
-    });
-
-    socketInstance.on('disconnect', (reason) => {
-      console.log('🔴 WebSocket disconnected:', reason);
-      setIsConnected(false);
-    });
-
-    socketInstance.on('connect_error', (err) => {
-      console.error('❌ Connection error:', err);
-      setError('Failed to connect to WebSocket server');
-    });
-
-    socketInstance.on('reconnect', (attemptNumber) => {
-      console.log(`🔄 Reconnected after ${attemptNumber} attempts`);
+    };
+    const handleDisconnect = () => setIsConnected(false);
+    const handleConnectError = () => setError('Failed to connect to WebSocket server');
+    const handleReconnect = () => {
       setIsConnected(true);
       setError(null);
-    });
-
-    socketInstance.on('reconnect_error', (err) => {
-      console.error('❌ Reconnection error:', err);
-      setError('Failed to reconnect to WebSocket server');
-    });
+    };
 
     // Écoute des événements du serveur - CORRESPONDANCE AVEC VOTRE GATEWAY
-    socketInstance.on('scoreUpdated', (match: Match) => {
-      console.log('📊 Score updated:', match);
-      setLastMatchUpdate(match);
-    });
+    const handleScoreUpdated = (match: Match) => setLastMatchUpdate(match);
+    const handleStateUpdated = (match: Match) => setLastMatchUpdate(match);
+    const handleHalfTimeStateUpdated = (match: Match) => setLastMatchUpdate(match);
+    const handlePenaltyScoreUpdated = (match: Match) => setLastMatchUpdate(match);
+    const handleOddsUpdated = (match: Match) => setLastMatchUpdate(match);
+    const handleServerError = (err: { message: string }) => setError(err.message);
 
-    socketInstance.on('stateUpdated', (match: Match) => {
-      console.log('🔄 State updated:', match);
-      setLastMatchUpdate(match);
-    });
+    // Attachement des écouteurs
+    socketInstance.on('connect', handleConnect);
+    socketInstance.on('disconnect', handleDisconnect);
+    socketInstance.on('connect_error', handleConnectError);
+    socketInstance.on('reconnect', handleReconnect);
+    socketInstance.on('scoreUpdated', handleScoreUpdated);
+    socketInstance.on('stateUpdated', handleStateUpdated);
+    socketInstance.on('halfTimeStateUpdated', handleHalfTimeStateUpdated);
+    socketInstance.on('penaltyScoreUpdated', handlePenaltyScoreUpdated);
+    socketInstance.on('oddsUpdated', handleOddsUpdated);
+    socketInstance.on('error', handleServerError);
 
-    socketInstance.on('halfTimeStateUpdated', (match: Match) => {
-      console.log('⏸️ Half-time state updated:', match);
-      setLastMatchUpdate(match);
-    });
+    // Synchro immédiate si le socket est déjà connecté avant ce render
+    if (socketInstance.connected) {
+      setIsConnected(true);
+    }
 
-    // Nouveaux événements correspondant à vos DTOs
-    socketInstance.on('penaltyScoreUpdated', (match: Match) => {
-      console.log('⚽ Penalty score updated:', match);
-      setLastMatchUpdate(match);
-    });
-
-    socketInstance.on('oddsUpdated', (match: Match) => {
-      console.log('📈 Odds updated:', match);
-      setLastMatchUpdate(match);
-    });
-
-    socketInstance.on('error', (error: { message: string }) => {
-      console.error('❌ Server error:', error.message);
-      setError(error.message);
-    });
-
-    setSocket(socketInstance);
-
-    // Nettoyage à la désinscription
+    // Nettoyage au démontage
     return () => {
-      console.log('🧹 Cleaning up WebSocket connection');
-      socketInstance.disconnect();
-      socketInstance.close();
+      // ON NE DÉCONNECTE PLUS LE SOCKET ICI, on retire juste les écouteurs !
+      socketInstance.off('connect', handleConnect);
+      socketInstance.off('disconnect', handleDisconnect);
+      socketInstance.off('connect_error', handleConnectError);
+      socketInstance.off('reconnect', handleReconnect);
+      socketInstance.off('scoreUpdated', handleScoreUpdated);
+      socketInstance.off('stateUpdated', handleStateUpdated);
+      socketInstance.off('halfTimeStateUpdated', handleHalfTimeStateUpdated);
+      socketInstance.off('penaltyScoreUpdated', handlePenaltyScoreUpdated);
+      socketInstance.off('oddsUpdated', handleOddsUpdated);
+      socketInstance.off('error', handleServerError);
     };
   }, [url]);
 

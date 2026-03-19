@@ -21,6 +21,7 @@ import {
   ChevronDown,
   ScrollText,
   RefreshCw,
+  Newspaper,
 } from "lucide-react";
 import { useState, useEffect, useRef, useCallback } from "react";
 import ProtectedRoute from "./admin/ProtectedRoute";
@@ -41,7 +42,7 @@ const menuItems = [
   { label: "Transactions", path: "/admin/transactions", icon: ArrowLeftRight },
   { label: "Coupons", path: "/admin/coupons", icon: Tag },
   { label: "Tournoi Coupons", path: "/admin/tournoi-coupons", icon: ScrollText },
-  { label: "Paramètres", path: "/admin/settings", icon: Settings },
+  { label: "Informations", path: "/admin/informations", icon: Newspaper },
 ];
 
 const AdminLayout = ({ children }: { children: React.ReactNode }) => {
@@ -376,8 +377,8 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
                           </div>
                         </button>
                         <button className="dropdown-item" onClick={() => { setShowUserMenu(false); navigate("/admin/profile"); }}>Mon profil</button>
-                        <button className="dropdown-item" onClick={() => { setShowUserMenu(false); navigate("/admin/settings"); }}>Paramètres</button>
-                        <div style={{ borderTop: "1px solid #f0f0f0", margin: "4px 0" }} />
+                        <button className="dropdown-item" onClick={() => { setShowUserMenu(false); navigate("/admin/informations"); }}>Informations</button>
+                        <div style={{ borderTop: "1px solid #f0f0f0", margin: "4px 0" }} /> 
                         <button className="dropdown-item danger" onClick={() => { setShowUserMenu(false); handleLogout(); }}>Déconnexion</button>
                       </div>
                     </>

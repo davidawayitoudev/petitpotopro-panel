@@ -1,13 +1,15 @@
 // components/admin/tournoiCoupons/ViewTournoiCouponDialog.tsx
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Award, User, DollarSign, TrendingUp, Calendar,
-  XCircle, CheckCircle, Clock, Trophy
+  XCircle, CheckCircle, Clock, Trophy, Users, Target, Shield
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { TournoiCouponDisplay, TournoiCouponState } from '@/data/models/TournoiCoupon';
 import { BetStatus } from '@/data/models/TournoiCouponBet';
+import playerService from '@/api/services/playerService';
+import teamService from '@/api/services/teamService';
 
 // ============================================
 // SOUS-COMPOSANTS
@@ -79,93 +81,122 @@ const TeamLogo = ({ team, size = "sm" }: { team: any; size?: "sm" | "xs" }) => {
   
   const dim = dims[size];
   
+  const teamName = typeof team === 'object' ? team.name : team;
+  const teamLogo = typeof team === 'object' ? team.logo : null;
+  
   return (
     <div className="flex items-center gap-1.5">
-      {team.logo ? (
+      {teamLogo ? (
         <img 
-          src={team.logo} 
-          alt={team.name} 
+          src={teamLogo} 
+          alt={teamName} 
           className={`${dim.container} rounded-full object-contain bg-muted/20`}
         />
       ) : (
         <div className={`${dim.container} rounded-full bg-primary/10 flex items-center justify-center`}>
           <span className={`${dim.text} font-bold text-primary`}>
-            {team.name?.charAt(0) || '?'}
+            {teamName?.charAt(0) || '?'}
           </span>
         </div>
       )}
-      <span className="text-xs font-medium">{team.name}</span>
+      <span className="text-xs font-medium">{teamName}</span>
     </div>
   );
 };
 
 // Composant pour afficher un match avec les deux équipes
-const MatchDisplay = ({ match }: { match: any }) => {
+const MatchDisplay = ({ match, teamNames }: { match: any; teamNames: Record<string, string> }) => {
   if (!match) return null;
   
   const homeTeam = match.home;
   const awayTeam = match.away;
   
+  const homeTeamDisplay = typeof homeTeam === 'object' 
+    ? homeTeam 
+    : { id: homeTeam, name: teamNames[homeTeam] || homeTeam };
+    
+  const awayTeamDisplay = typeof awayTeam === 'object' 
+    ? awayTeam 
+    : { id: awayTeam, name: teamNames[awayTeam] || awayTeam };
+  
   return (
     <div className="flex items-center gap-3 bg-muted/10 rounded-lg px-3 py-2">
-      <TeamLogo team={homeTeam} size="xs" />
+      <TeamLogo team={homeTeamDisplay} size="xs" />
       <span className="text-xs font-semibold text-muted-foreground">VS</span>
-      <TeamLogo team={awayTeam} size="xs" />
+      <TeamLogo team={awayTeamDisplay} size="xs" />
     </div>
   );
 };
 
-// Fonction pour trouver un joueur par son ID dans les équipes
-const findPlayerById = (match: any, playerId: string) => {
-  if (!match) return null;
-  
-  const homePlayer = match.home?.joueurs?.find((p: any) => p.id === playerId);
-  if (homePlayer) return homePlayer;
-  
-  const awayPlayer = match.away?.joueurs?.find((p: any) => p.id === playerId);
-  if (awayPlayer) return awayPlayer;
-  
-  return null;
-};
+// Composant pour afficher les options sélectionnées avec les noms des joueurs/équipes
+const SelectedOptionsDisplay = ({ bet, teamNames, playerNames }: { 
+  bet: any; 
+  teamNames: Record<string, string>;
+  playerNames: Record<string, string>;
+}) => {
+  const isUUID = (key: string) =>
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key);
 
-// Composant pour afficher les options sélectionnées
-const SelectedOptionsDisplay = ({ bet }: { bet: any }) => {
+  const getOptionLabel = (key: string, betItem: any): string => {
+    const category: string = betItem.bet?.category || '';
+
+    if (isUUID(key)) {
+      // Catégories joueur → résoudre dans playerNames
+      if (
+        category === 'COMPETITION_TOP_SCORER' ||
+        category === 'COMPETITION_TOP_ASSIST' ||
+        category === 'MATCH_GOAL_SCORER'
+      ) {
+        return playerNames[key] || key;
+      }
+
+      // Catégorie vainqueur compétition → résoudre dans teamNames
+      if (category === 'COMPETITION_WINNER') {
+        return teamNames[key] || key;
+      }
+
+      // Équipe qualifiée → chercher d'abord dans le match, puis le cache
+      if (category === 'MATCH_TEAM_QUALIFY') {
+        if (betItem.bet?.match) {
+          if (key === betItem.bet.match.home?.id) return betItem.bet.match.home?.name || 'Domicile';
+          if (key === betItem.bet.match.away?.id) return betItem.bet.match.away?.name || 'Extérieur';
+        }
+        return teamNames[key] || key;
+      }
+
+      // Fallback générique : joueur d'abord, équipe ensuite
+      return playerNames[key] || teamNames[key] || key;
+    }
+
+    // Labels standards (non-UUID)
+    const standardLabels: Record<string, string> = {
+      '1': 'Domicile',
+      'X': 'Nul',
+      '2': 'Extérieur',
+      'yes': 'Oui',
+      'no': 'Non',
+      'home': 'Domicile',
+      'away': 'Extérieur',
+      'over_0.5': 'Oui (plus de 0.5)',
+      'under_0.5': 'Non (moins de 0.5)',
+      'V1': 'Domicile',
+      'V2': 'Extérieur',
+      'N': 'Nul'
+    };
+
+    return standardLabels[key] ?? teamNames[key] ?? key;
+  };
+
   return (
     <div className="space-y-1">
-      {bet.selectedOptionsList.map((opt: any) => {
-        if (bet.bet?.category === 'MATCH_GOAL_SCORER') {
-          const player = findPlayerById(bet.bet.match, opt.key);
-          if (player) {
-            return (
-              <div key={opt.key} className="flex items-center justify-between bg-muted/10 rounded px-2 py-1">
-                <span className="font-medium">
-                  {player.firstname} {player.lastname}
-                </span>
-                <span className="text-primary font-semibold">{opt.value.toFixed(2)}</span>
-              </div>
-            );
-          }
-        }
-        
-        const labels: Record<string, string> = {
-          'V1': 'Domicile',
-          'V2': 'Extérieur',
-          'X': 'Nul',
-          'OUI': 'Oui',
-          'NON': 'Non',
-          'home': 'Domicile',
-          'away': 'Extérieur',
-          'over_0.5': 'Oui (plus de 0.5)',
-          'under_0.5': 'Non (moins de 0.5)'
-        };
-        
-        return (
-          <div key={opt.key} className="flex items-center justify-between bg-muted/10 rounded px-2 py-1">
-            <span className="font-medium">{labels[opt.key] || opt.key}</span>
-            <span className="text-primary font-semibold">{opt.value.toFixed(2)}</span>
-          </div>
-        );
-      })}
+      {bet.selectedOptionsList.map((opt: any) => (
+        <div key={opt.key} className="flex items-center justify-between bg-muted/10 rounded px-2 py-1">
+          <span className="font-medium">
+            {getOptionLabel(opt.key, bet)}
+          </span>
+          <span className="text-primary font-semibold">{opt.value.toFixed(2)}</span>
+        </div>
+      ))}
     </div>
   );
 };
@@ -181,6 +212,102 @@ interface ViewTournoiCouponDialogProps {
 }
 
 const ViewTournoiCouponDialog = ({ isOpen, onClose, coupon }: ViewTournoiCouponDialogProps) => {
+  const [teamNames, setTeamNames] = useState<Record<string, string>>({});
+  const [playerNames, setPlayerNames] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (coupon && isOpen) {
+      loadEntityNames();
+    }
+  }, [coupon, isOpen]);
+
+  const loadEntityNames = async () => {
+    if (!coupon) return;
+    
+    setLoading(true);
+    const teamIds = new Set<string>();
+    const playerIds = new Set<string>();
+
+    try {
+      coupon.tournoiCouponBets?.forEach(tcBet => {
+        const bet = tcBet.bet;
+        const category: string = bet?.category || '';
+        
+        // Collecter les IDs des équipes depuis le match
+        if (bet?.match) {
+          if (bet.match.home?.id) teamIds.add(bet.match.home.id);
+          else if (typeof bet.match.home === 'string') teamIds.add(bet.match.home);
+          
+          if (bet.match.away?.id) teamIds.add(bet.match.away.id);
+          else if (typeof bet.match.away === 'string') teamIds.add(bet.match.away);
+        }
+
+        // Collecter les IDs depuis les options sélectionnées selon la catégorie
+        Object.keys(tcBet.selectedOptions).forEach(key => {
+          if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key)) return;
+
+          if (
+            category === 'COMPETITION_TOP_SCORER' ||
+            category === 'COMPETITION_TOP_ASSIST' ||
+            category === 'MATCH_GOAL_SCORER'
+          ) {
+            // UUID dans ces catégories = joueur
+            playerIds.add(key);
+          } else if (category === 'COMPETITION_WINNER') {
+            // UUID dans cette catégorie = équipe
+            teamIds.add(key);
+          } else {
+            // Cas ambigus (MATCH_TEAM_QUALIFY, etc.) : tenter les deux
+            teamIds.add(key);
+            playerIds.add(key);
+          }
+        });
+
+        // Joueurs listés dans le match (MATCH_GOAL_SCORER)
+        if (category === 'MATCH_GOAL_SCORER') {
+          bet.match?.home?.joueurs?.forEach((j: any) => { if (j.id) playerIds.add(j.id); });
+          bet.match?.away?.joueurs?.forEach((j: any) => { if (j.id) playerIds.add(j.id); });
+        }
+      });
+
+      console.log('Team IDs to load:', Array.from(teamIds));
+      console.log('Player IDs to load:', Array.from(playerIds));
+
+      // Charger les équipes
+      const teamNamesMap: Record<string, string> = {};
+      await Promise.all(
+        Array.from(teamIds).map(async (id) => {
+          try {
+            const team = await teamService.getTeamById(id);
+            teamNamesMap[id] = team.name || id;
+          } catch {
+            teamNamesMap[id] = id;
+          }
+        })
+      );
+      setTeamNames(teamNamesMap);
+
+      // Charger les joueurs
+      const playerNamesMap: Record<string, string> = {};
+      await Promise.all(
+        Array.from(playerIds).map(async (id) => {
+          try {
+            const player = await playerService.getPlayerById(id);
+            playerNamesMap[id] = `${player.firstname} ${player.lastname}`.trim() || id;
+          } catch {
+            playerNamesMap[id] = id;
+          }
+        })
+      );
+      setPlayerNames(playerNamesMap);
+    } catch (error) {
+      console.error('Erreur lors du chargement des noms:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   if (!coupon) return null;
 
   const categoryLabels: Record<string, string> = {
@@ -189,7 +316,12 @@ const ViewTournoiCouponDialog = ({ isOpen, onClose, coupon }: ViewTournoiCouponD
     'MATCH_GOAL_SCORER': 'Buteur',
     'MATCH_TEAM_QUALIFY': 'Équipe qualifiée',
     'FIRST_HALF_RESULT': 'Résultat 1ère mi-temps',
-    'SECOND_HALF_RESULT': 'Résultat 2ème mi-temps'
+    'SECOND_HALF_RESULT': 'Résultat 2ème mi-temps',
+    'COMPETITION_WINNER': 'Vainqueur compétition',
+    'COMPETITION_TOP_SCORER': 'Meilleur buteur',
+    'COMPETITION_TOP_ASSIST': 'Meilleur passeur',
+    'YELLOW_CARD': 'Carton jaune',
+    'RED_CARD': 'Carton rouge'
   };
 
   return (
@@ -265,6 +397,7 @@ const ViewTournoiCouponDialog = ({ isOpen, onClose, coupon }: ViewTournoiCouponD
             <h3 className="font-semibold mb-3 flex items-center gap-2">
               <span className="w-1 h-5 bg-primary rounded-full" />
               Paris sélectionnés ({coupon.tournoiCouponBets.length})
+              {loading && <span className="text-xs text-muted-foreground">(Chargement des noms...)</span>}
             </h3>
 
             <div className="space-y-3">
@@ -272,7 +405,7 @@ const ViewTournoiCouponDialog = ({ isOpen, onClose, coupon }: ViewTournoiCouponD
                 const match = bet.bet?.match;
 
                 return (
-                  <div key={bet.id} className="border border-border rounded-lg overflow-hidden">
+                  <div key={bet.id || index} className="border border-border rounded-lg overflow-hidden">
                     {/* En-tête du bet */}
                     <div className="bg-muted/20 px-4 py-2 flex items-center justify-between">
                       <div className="flex items-center gap-3">
@@ -289,26 +422,48 @@ const ViewTournoiCouponDialog = ({ isOpen, onClose, coupon }: ViewTournoiCouponD
                       {/* Match avec logos */}
                       {match && (
                         <div className="flex items-start gap-2 text-sm">
-                          <span className="text-muted-foreground min-w-24">Match:</span>
-                          <MatchDisplay match={match} />
+                          <span className="text-muted-foreground min-w-24 flex items-center gap-1">
+                            <Trophy className="w-3.5 h-3.5" />
+                            Match:
+                          </span>
+                          <MatchDisplay match={match} teamNames={teamNames} />
                         </div>
                       )}
 
                       {/* Catégorie */}
                       <div className="flex items-start gap-2 text-sm">
-                        <span className="text-muted-foreground min-w-24">Catégorie:</span>
+                        <span className="text-muted-foreground min-w-24 flex items-center gap-1">
+                          <Target className="w-3.5 h-3.5" />
+                          Catégorie:
+                        </span>
                         <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20">
                           {categoryLabels[bet.bet?.category] || bet.bet?.category}
                         </Badge>
                       </div>
 
-                      {/* Options sélectionnées */}
+                      {/* Options sélectionnées avec noms */}
                       <div className="flex items-start gap-2 text-sm">
-                        <span className="text-muted-foreground min-w-24">Sélections:</span>
+                        <span className="text-muted-foreground min-w-24 flex items-center gap-1">
+                          <Users className="w-3.5 h-3.5" />
+                          Sélections:
+                        </span>
                         <div className="flex-1">
-                          <SelectedOptionsDisplay bet={bet} />
+                          <SelectedOptionsDisplay 
+                            bet={bet} 
+                            teamNames={teamNames}
+                            playerNames={playerNames}
+                          />
                         </div>
                       </div>
+
+                      {/* Détails supplémentaires si disponibles */}
+                      {bet.status !== BetStatus.PENDING && (
+                        <div className="mt-2 pt-2 border-t border-border">
+                          <span className="text-xs text-muted-foreground">
+                            Statut du pari: {bet.statusLabel}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
