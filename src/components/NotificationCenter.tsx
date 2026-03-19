@@ -47,23 +47,8 @@ export function NotificationCenter() {
     if (!user) return;
 
     fetchNotifications(true);
-    
-    const interval = setInterval(() => {
-      fetchNotifications(false);
-    }, 30000);
 
-    return () => clearInterval(interval);
   }, [user]);
-
-  const markAsRead = async (notificationId: string) => {
-    try {
-      setNotifications(prev => prev.map(n => n.id === notificationId ? { ...n, is_read: true } : n));
-      setUnreadCount(prev => Math.max(0, prev - 1));
-      await api.patch(`/notifications/${notificationId}`, { is_read: true });
-    } catch (error) {
-      // Silencieux
-    }
-  };
 
   const markAllAsRead = async () => {
     if (!user || unreadCount === 0) return;

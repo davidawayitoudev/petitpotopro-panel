@@ -54,7 +54,6 @@ const Tickets = () => {
       );
       setMyTickets(validTickets);
     } catch (error) {
-      console.error("Erreur récupération tickets:", error);
     } finally {
       setLoadingTickets(false);
     }
@@ -105,7 +104,6 @@ const Tickets = () => {
           toast({ title: "Succès", description: "Action terminée." });
           return;
         } catch (e) {
-          console.log("Partage annulé ou non supporté par le navigateur", e);
         }
       }
 
@@ -119,7 +117,6 @@ const Tickets = () => {
       }
       toast({ title: "Succès", description: "Téléchargement terminé !" });
     } catch (err) {
-      console.error(err);
       toast({ title: "Action requise", description: "Erreur de génération, réessayez.", variant: "destructive" });
     } finally {
       setLoading(false);
@@ -164,7 +161,6 @@ const Tickets = () => {
       toast({ title: "Succès", description: "Vos tickets ont été générés !" });
       
     } catch (error: any) {
-      console.error(error.response?.data);
       toast({
         title: "Erreur de paiement",
         description: error.response?.data?.message || "Impossible de générer le ticket.",

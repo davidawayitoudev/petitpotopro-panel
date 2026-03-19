@@ -17,9 +17,8 @@ api.interceptors.request.use(
     let token = localStorage.getItem('auth_token');
     
     // POUR TESTS: Si pas de token, utiliser un token de test
-    if (!token) {
-      console.warn('⚠️ Pas de token trouvé - Essai avec token de test');
-      // Vous pouvez remplacer ceci par un vrai token pour les tests
+    if (!token && import.meta.env.DEV) {
+      console.warn('⚠️ Mode DEV : Pas de token trouvé - Essai avec token de test');
       token = localStorage.getItem('test_token') || 'test-token-for-development';
     }
     

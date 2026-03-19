@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { api } from "@/lib/api";
 import { TrendingUp, Target, Activity, ShieldCheck } from "lucide-react";
 import Header from "@/components/Header";
@@ -12,6 +12,7 @@ export default function Bets() {
   const { balance } = useWallet();
   const [coupons, setCoupons] = useState<any[]>([]);
   const [allPlayers, setAllPlayers] = useState<any[]>([]);
+  const [allTeams, setAllTeams] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -42,15 +43,24 @@ export default function Bets() {
         // DÉGUISEMENT : On transforme les paris spéciaux pour que BettingHistory les comprenne !
         const tournoiCoupons = rawTournoiCoupons.map((c: any) => {
           const formattedBets = (c.tournoiCouponBets || []).map((tb: any) => {
-            const optionKey = tb.selectedOptions ? Object.keys(tb.selectedOptions)[0] : '';
-            const optionOdd = tb.selectedOptions ? Object.values(tb.selectedOptions)[0] : 1;
+            let parsedOptions = tb.selectedOptions || {};
+            if (typeof parsedOptions === 'string') {
+              try { parsedOptions = JSON.parse(parsedOptions); } catch (e) { parsedOptions = {}; }
+            }
+            
+            const optionKey = Object.keys(parsedOptions)[0] || '';
+            const optionOdd = Object.values(parsedOptions)[0] || 1;
             const cat = tb.bet?.category || '';
+            
+            const isWinner = cat === 'COMPETITION_WINNER';
+            
             return {
               id: tb.id || Math.random().toString(),
               type: optionKey, // Le nom de l'équipe ou du joueur choisi s'affichera ici
               odd: optionOdd,
+              category: cat,
               match: {
-                home: { name: cat === 'COMPETITION_WINNER' ? '🏆 Vainqueur' : '⚽ Buteur' },
+                home: { name: isWinner ? '🏆 Vainqueur' : '⚽ Buteur' },
                 away: { name: 'Golden Bet' },
                 etat: 'EN_COURS',
                 date: c.createdAt || c.created_at || c.Created_At || new Date().toISOString()
@@ -74,21 +84,25 @@ export default function Bets() {
 
         setCoupons(mergedCoupons);
       } catch (error) {
-        console.error("Erreur récupération historique:", error);
       } finally {
         setLoading(false);
       }
     };
 
-    const fetchPlayers = async () => {
+    const fetchPlayersAndTeams = async () => {
       try {
-        const res = await api.get('/players');
-        setAllPlayers(res.data || []);
+        const [pRes, tRes] = await Promise.all([
+          api.get('/players').catch(() => ({ data: [] })),
+          api.get('/teams').catch(() => ({ data: [] }))
+        ]);
+        
+        setAllPlayers(Array.isArray(pRes.data) ? pRes.data : pRes.data?.data || []);
+        setAllTeams(Array.isArray(tRes.data) ? tRes.data : tRes.data?.data || []);
       } catch (error) {}
     };
 
     fetchCoupons();
-    fetchPlayers();
+    fetchPlayersAndTeams();
   }, [user]);
 
   const allBets = coupons.map(c => {
@@ -176,7 +190,7 @@ export default function Bets() {
 
           {/* LISTE DES TICKETS (On passe les données en props !) */}
           <div>
-            <BettingHistory coupons={coupons} loading={loading} allPlayers={allPlayers} />
+            <BettingHistory coupons={coupons} loading={loading} allPlayers={allPlayers} allTeams={allTeams} />
           </div>
           
         </main>

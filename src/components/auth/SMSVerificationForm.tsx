@@ -67,7 +67,6 @@ export const SMSVerificationForm: React.FC<SMSVerificationFormProps> = ({
       }, 1000);
 
     } catch (error: any) {
-      console.error('Error sending OTP:', error);
       const errorMessage = error.response?.data?.message || `Erreur lors de l'envoi du code via ${channelToUse === 'whatsapp' ? 'WhatsApp' : 'SMS'}`;
       
       // Gérer le cas où un OTP existe déjà
@@ -123,7 +122,6 @@ export const SMSVerificationForm: React.FC<SMSVerificationFormProps> = ({
       onVerified(otp);
 
     } catch (error: any) {
-      console.error('Error verifying OTP:', error);
       const errorMessage = error.response?.data?.message || "Code OTP invalide ou expiré.";
       toast({
         variant: "destructive",

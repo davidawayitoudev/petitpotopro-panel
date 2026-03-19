@@ -1,13 +1,11 @@
 import React, { useState } from 'react';
-import { Clock, Trophy, TrendingUp, Star, Ticket, CheckCircle2 } from "lucide-react";
+import { Clock, Trophy, TrendingUp, Ticket, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
-import { useFavorites } from "@/hooks/useFavorites";
-import { formatTogoDate } from "@/lib/dateUtils";
 import { useComboBet } from "@/contexts/ComboBetContext";
 import { TeamAvatar } from './TeamAvatar';
 import { useToast } from "@/hooks/use-toast";
@@ -94,7 +92,6 @@ const MatchCard = ({
 }: MatchCardProps) => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { isFavorite, toggleFavorite, loading } = useFavorites();
   const { addSelection, selections, removeSelectionById } = useComboBet();
   const { toast } = useToast();
 
@@ -178,18 +175,10 @@ const MatchCard = ({
           </Badge>
         );
       case "finished":
-        let displayDate = startTime;
-        if (originalStartTime) {
-          try {
-            displayDate = formatTogoDate(originalStartTime, 'dd/MM/yyyy');
-          } catch (error) {
-            displayDate = startTime;
-          }
-        }
         return (
           <Badge variant="secondary" className="bg-muted text-orange-500 hover:bg-orange-500 hover:text-white transition-colors duration-200">
             <Trophy className="w-3 h-3 mr-1" />
-            {displayDate}
+            {startTime}
           </Badge>
         );
       default:
@@ -246,25 +235,6 @@ const MatchCard = ({
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground font-medium">{venue || "Terrain du Lycée Solidarité"}</span>
-              {status === "upcoming" && user && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className={`h-6 px-2 text-xs ${
-                    isFavorite(matchId) 
-                      ? 'text-yellow-600 hover:text-yellow-700' 
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleFavorite(matchId);
-                  }}
-                  disabled={loading}
-                >
-                  <Star className={`h-3 w-3 mr-1 ${isFavorite(matchId) ? 'fill-current' : ''}`} />
-                  {isFavorite(matchId) ? 'Favori' : 'Favoris'}
-                </Button>
-              )}
             </div>
             <div className="flex items-center gap-2">
               {getStatusBadge()}

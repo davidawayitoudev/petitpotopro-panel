@@ -24,7 +24,6 @@ const DeleteTicketModal = ({ isOpen, onClose, onConfirm, ticketInfo }: DeleteTic
       await onConfirm();
       onClose();
     } catch (error) {
-      console.error('Erreur:', error);
     } finally {
       setLoading(false);
     }

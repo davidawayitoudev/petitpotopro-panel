@@ -53,10 +53,8 @@ export default function Wallet() {
       await refreshWallet(); 
       
       // On essaie la route principale des transactions (ou une route spécifique à l'utilisateur si elle existe, ex: /transactions/user/${user.id})
-      console.log("Tentative de récupération des transactions...");
       const txRes = await api.get('/transactions').catch(() => api.get('/transactions/search'));
       
-      console.log("Transactions reçues :", txRes.data);
 
       let txData = [];
       if (Array.isArray(txRes.data)) {
@@ -66,7 +64,6 @@ export default function Wallet() {
       } else if (txRes.data && Array.isArray(txRes.data.transactions)) {
          txData = txRes.data.transactions;
       } else {
-         console.warn("Format inattendu pour les transactions. Le backend n'a pas renvoyé de tableau.");
          txData = []; // On ne crashe pas, on met un tableau vide
       }
       
@@ -78,7 +75,6 @@ export default function Wallet() {
       })).reverse()); // Reverse pour avoir les plus récents en haut
 
     } catch (error: any) {
-      console.error('ERREUR TRANSACTIONS:', error.response?.data || error.message);
       // On retire le toast rouge d'erreur pour la démo. 
       // Si la route n'existe pas, l'utilisateur verra simplement "Aucune transaction".
     } finally {
@@ -260,7 +256,7 @@ export default function Wallet() {
             <h2 className="font-bold text-gray-900 flex items-center gap-2">
               <History className="w-5 h-5 text-gray-400" /> Historique
             </h2>
-            <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">Récent</span>
+            <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">5 Dernières</span>
           </div>
 
           {loading ? (
@@ -279,7 +275,7 @@ export default function Wallet() {
             </div>
           ) : (
             <div className="space-y-3">
-              {transactions.map((transaction) => {
+              {transactions.slice(0, 5).map((transaction) => {
                 const colors = getTransactionColor(transaction.type);
                 const isPositive = ['topup', 'DEPOT', 'win'].includes(transaction.type);
 

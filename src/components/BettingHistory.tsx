@@ -8,13 +8,18 @@ import {
   Receipt, History, Info, CheckCircle2, XCircle, Layers
 } from 'lucide-react';
 import MatchEvents from '@/components/MatchEvents';
+import { Trash2 } from 'lucide-react';
+import { api } from '@/lib/api';
+import { useToast } from '@/hooks/use-toast';
 
 // 👈 NOUVEAU : On reçoit les coupons depuis Bets.tsx
-export function BettingHistory({ coupons = [], loading = false, allPlayers = [] }: { coupons?: any[], loading?: boolean, allPlayers?: any[] }) {
+export function BettingHistory({ coupons = [], loading = false, allPlayers = [], allTeams = [] }: { coupons?: any[], loading?: boolean, allPlayers?: any[], allTeams?: any[] }) {
   const [filter, setFilter] = useState<'all' | 'won' | 'lost' | 'pending'>('all');
   const [showFilters, setShowFilters] = useState(false);
   const [selectedBet, setSelectedBet] = useState<any | null>(null);
   const [viewMatchEvents, setViewMatchEvents] = useState<string | null>(null);
+  const [deletedBetIds, setDeletedBetIds] = useState<Set<string>>(new Set());
+  const { toast } = useToast();
 
   // Normalisation des données pour l'affichage avec la structure de David
   const allBets = coupons.map((coupon: any) => {
@@ -33,12 +38,17 @@ export function BettingHistory({ coupons = [], loading = false, allPlayers = [] 
       potentialWin: Number(coupon.gains) || 0,
       status: status,
       placedAt: coupon.createdAt || new Date().toISOString(),
+      isGoldenCard: coupon.isGoldenCard,
       selections: (coupon.couponBets || []).map((cb: any) => {
         
         // Trouver la prédiction (ex: "V1", "X")
-        const options = cb.selectedOptions || {};
-        const predictionKey = Object.keys(options)[0] || 'N/A';
-        const oddsValue = options[predictionKey] || 1;
+        let options = cb.selectedOptions;
+        if (typeof options === 'string') {
+          try { options = JSON.parse(options); } catch(e) { options = {}; }
+        }
+        
+        const predictionKey = (options ? Object.keys(options)[0] : null) || cb.type || 'N/A';
+        const oddsValue = (options ? Object.values(options)[0] : null) || cb.odd || 1;
         const category = cb.bet?.category || cb.category;
 
         // Extraction des infos du match
@@ -71,9 +81,27 @@ export function BettingHistory({ coupons = [], loading = false, allPlayers = [] 
   }).sort((a, b) => new Date(b.placedAt).getTime() - new Date(a.placedAt).getTime());
 
   const filteredBets = allBets.filter(bet => {
+    if (deletedBetIds.has(bet.id)) return false;
     if (filter === 'all') return true;
     return bet.status === filter;
   });
+
+  const handleDeleteBet = async (e: React.MouseEvent, id: string, isGoldenCard: boolean) => {
+    e.stopPropagation();
+    if (!window.confirm('Voulez-vous vraiment supprimer ce ticket de votre historique ?')) return;
+    
+    try {
+      if (isGoldenCard) {
+        await api.delete(`/tournoi-coupons/${id}`);
+      } else {
+        await api.delete(`/coupons/${id}`);
+      }
+      setDeletedBetIds(prev => new Set(prev).add(id));
+      toast({ title: "Succès", description: "Le ticket a été supprimé." });
+    } catch (error) {
+      toast({ title: "Erreur", description: "Impossible de supprimer ce ticket.", variant: "destructive" });
+    }
+  };
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -94,9 +122,18 @@ export function BettingHistory({ coupons = [], loading = false, allPlayers = [] 
   };
 
   const getPredictionLabel = (prediction: string, category?: string) => {
-    if (category === 'MATCH_GOAL_SCORER') {
-      const player = allPlayers.find((p: any) => p.id === prediction || p._id === prediction);
-      return player ? `${player.firstname || ''} ${player.lastname || ''}`.trim() : `Joueur #${prediction.slice(0, 4)}`;
+    const player = allPlayers.find((p: any) => p.id === prediction || p._id === prediction);
+    if (player) return `${player.firstname || ''} ${player.lastname || ''}`.trim();
+
+    const team = allTeams.find((t: any) => t.id === prediction || t._id === prediction);
+    if (team) return team.name;
+
+    if (category === 'MATCH_GOAL_SCORER' || category === 'COMPETITION_TOP_SCORER') {
+      return `Joueur #${prediction.slice(0, 4)}`;
+    }
+
+    if (category === 'COMPETITION_WINNER' || category === 'MATCH_TEAM_QUALIFY') {
+      return prediction;
     }
 
     switch (prediction) {
@@ -314,8 +351,42 @@ export function BettingHistory({ coupons = [], loading = false, allPlayers = [] 
                   Sélections ({selectedBet.selections.length})
                 </h3>
                 
-                {selectedBet.selections.map((line: any, idx: number) => (
-                  <div key={idx} className="bg-white p-4 rounded-2xl shadow-sm">
+                 {selectedBet.selections.map((line: any, idx: number) => {
+                let isWinner = line.category === 'COMPETITION_WINNER';
+                let isScorer = line.category === 'COMPETITION_TOP_SCORER';
+                
+                if (!line.category && selectedBet.isGoldenCard) {
+                  const isPlayer = allPlayers.some((p: any) => p.id === line.betType || p._id === line.betType);
+                  if (isPlayer) isScorer = true;
+                  else isWinner = true;
+                }
+
+                return selectedBet.isGoldenCard ? (
+                  <div key={idx} className="bg-white p-4 rounded-2xl shadow-sm border border-emerald-100 relative overflow-hidden mb-3">
+                    <div className="absolute -right-4 -top-4 opacity-5 text-6xl">
+                      {isWinner ? '🏆' : '⚽'}
+                    </div>
+                    <div className="flex justify-between items-center mb-3 relative z-10">
+                      <div className="flex items-center gap-3 font-bold text-sm text-gray-900">
+                        <div className="bg-emerald-50 w-10 h-10 rounded-full flex items-center justify-center text-emerald-600 text-lg shadow-inner">
+                          {isWinner ? '🏆' : '⚽'}
+                        </div>
+                        <span className="text-base">{isWinner ? 'Vainqueur du Tournoi' : 'Meilleur Buteur'}</span>
+                      </div>
+                    </div>
+                    <div className="flex justify-between items-center text-sm p-4 bg-gray-50 rounded-xl border border-gray-100 relative z-10">
+                      <span className="text-gray-500 font-medium">Votre choix :</span>
+                      <div className="flex items-center gap-3">
+                        <span className="font-black text-gray-900 text-base uppercase text-right">{getPredictionLabel(line.betType, line.category)}</span>
+                        <Badge className="font-mono bg-emerald-100 text-emerald-800 hover:bg-emerald-200 border-none text-sm px-2 py-0.5 shadow-sm">{Number(line.odds).toFixed(2)}</Badge>
+                      </div>
+                    </div>
+                    <div className="mt-3 pt-3 border-t border-gray-50 flex justify-between items-center text-[11px] font-bold text-gray-400 uppercase tracking-widest relative z-10">
+                      <span>{line.matchStatus === 'finished' ? 'Tournoi Terminé' : 'En Attente du résultat'}</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div key={idx} className="bg-white p-4 rounded-2xl shadow-sm mb-3">
                     <div className="flex justify-between items-start mb-2">
                       <div className="flex items-center gap-2 font-bold text-sm text-gray-900 flex-1">
                         {line.homeLogo ? (
@@ -357,7 +428,8 @@ export function BettingHistory({ coupons = [], loading = false, allPlayers = [] 
                       )}
                     </div>
                   </div>
-                ))}
+                );
+              })}
               </div>
             </div>
           )}

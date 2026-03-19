@@ -171,7 +171,6 @@ const Bracket = () => {
         setTournamentData({ eighths: eData, quarters: qData, semis: sData, final: fData });
         
       } catch (error: any) {
-        console.error("Erreur de chargement des poules", error);
         setErrorPoules(`Impossible de charger les phases de poule. (Détail pour le dev: Regardez la console)`);
       } finally {
         setLoadingPoules(false);
@@ -246,9 +245,9 @@ const Bracket = () => {
                       <tr>
                         <th className="px-4 py-2 font-bold w-6">#</th>
                         <th className="px-2 py-2 font-bold">Équipe</th>
-                        <th className="px-2 py-2 font-bold text-center">Pts</th>
-                        <th className="px-2 py-2 font-bold text-center">J</th>
-                        <th className="px-2 py-2 font-bold text-center">+/-</th>
+                      <th className="px-2 py-2 font-bold text-center">MJ</th>
+                      <th className="px-2 py-2 font-bold text-center">Diff</th>
+                      <th className="px-2 py-2 font-bold text-center text-green-700">Pts</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -266,9 +265,9 @@ const Bracket = () => {
                               <span className="truncate max-w-[100px] inline-block">{team.name}</span>
                             </div>
                           </td>
-                          <td className="px-2 py-3 font-black text-[#1a2c38] text-center">{team.pts}</td>
                           <td className="px-2 py-3 font-medium text-gray-500 text-center">{team.j}</td>
                           <td className="px-2 py-3 font-bold text-gray-600 text-center">{team.diff > 0 ? `+${team.diff}` : team.diff}</td>
+                        <td className="px-2 py-3 font-black text-green-700 text-center">{team.pts}</td>
                         </tr>
                       ))}
                     </tbody>

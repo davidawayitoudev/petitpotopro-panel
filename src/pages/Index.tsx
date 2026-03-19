@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { Loader2, Trophy, MonitorPlay, Ticket, Calendar, Network, History } from "lucide-react";
 import { Toaster } from "@/components/ui/toaster";
 import { GoldenCard } from "@/components/GoldenCard";
+import { useWebSocket } from '@/contexts/WebSocketContext';
 
 const Index = () => {
   const [initialMatches, setInitialMatches] = useState<any[]>([]);
@@ -17,6 +18,7 @@ const Index = () => {
   const [currentTime, setCurrentTime] = useState(Date.now());
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { lastMatchUpdate } = useWebSocket();
 
   // Parseur ultra-robuste pour gérer toutes les imbrications { odds: "{...}" } de l'API
   const parseOdds = (oddsData: any) => {
@@ -147,6 +149,26 @@ const Index = () => {
       penalties: match.scores?.penalties || match.penalties || (match.scores?.penaltiesHome != null ? { home: match.scores.penaltiesHome, away: match.scores.penaltiesAway } : undefined)
     };
   };
+
+  // Mettre à jour les matchs en temps réel à l'aide des WebSockets
+  useEffect(() => {
+    if (!lastMatchUpdate) return;
+    const updateData = lastMatchUpdate as any;
+    const updateId = updateData.id || updateData.matchId;
+
+    setInitialMatches(prev => prev.map(m => {
+      if (String(m.id) === String(updateId)) {
+        return {
+          ...m,
+          etat: updateData.etat ?? m.etat,
+          scores: updateData.scores ?? m.scores,
+          events: updateData.events ?? m.events,
+          minute: updateData.minute ?? m.minute
+        };
+      }
+      return m;
+    }));
+  }, [lastMatchUpdate]);
 
   useEffect(() => {
     const fetchMatches = async () => {

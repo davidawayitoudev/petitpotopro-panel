@@ -16,7 +16,6 @@ class TournoiCouponService {
     async getAllTournoiCoupons(): Promise<TournoiCouponDisplay[]> {
         try {
             const response = await tournoiCouponEndpoints.getAll();
-            console.log('API Response tournoi coupons:', response.data);
             
             const coupons = response.data.data || response.data;
             
@@ -24,7 +23,6 @@ class TournoiCouponService {
             // Les tournoiCouponBets et user sont déjà inclus dans la réponse
             return coupons.map((coupon: TournoiCoupon) => transformTournoiCouponForDisplay(coupon));
         } catch (error) {
-            console.error('Erreur chargement coupons de tournoi:', error);
             if (axios.isAxiosError(error)) {
                 throw new Error(error.response?.data?.message || 'Erreur lors du chargement des coupons de tournoi');
             }
@@ -41,7 +39,6 @@ class TournoiCouponService {
             const coupons = response.data.data || response.data;
             return coupons.map((coupon: TournoiCoupon) => transformTournoiCouponForDisplay(coupon));
         } catch (error) {
-            console.error('Erreur chargement coupons de tournoi en attente:', error);
             if (axios.isAxiosError(error)) {
                 throw new Error(error.response?.data?.message || 'Erreur lors du chargement');
             }
@@ -58,7 +55,6 @@ class TournoiCouponService {
             const coupon = response.data.data || response.data;
             return transformTournoiCouponForDisplay(coupon);
         } catch (error) {
-            console.error('Erreur chargement coupon de tournoi:', error);
             if (axios.isAxiosError(error)) {
                 throw new Error(error.response?.data?.message || 'Erreur lors du chargement');
             }
@@ -79,7 +75,6 @@ class TournoiCouponService {
             }
             return [transformTournoiCouponForDisplay(coupons)];
         } catch (error) {
-            console.error('Erreur recherche coupons de tournoi:', error);
             if (axios.isAxiosError(error)) {
                 throw new Error(error.response?.data?.message || 'Erreur lors de la recherche');
             }
@@ -113,13 +108,10 @@ class TournoiCouponService {
                 isPaid: false
             };
 
-            console.log('Creating tournoi coupon with payload:', payload);
             const response = await tournoiCouponEndpoints.create(payload);
-            console.log('Create response:', response.data);
             
             return response.data.data || response.data;
         } catch (error) {
-            console.error('Erreur création coupon de tournoi:', error);
             if (axios.isAxiosError(error)) {
                 throw new Error(error.response?.data?.message || 'Erreur lors de la création');
             }
@@ -132,13 +124,10 @@ class TournoiCouponService {
      */
     async updateTournoiCoupon(data: UpdateTournoiCouponDTO): Promise<TournoiCoupon> {
         try {
-            console.log('Updating tournoi coupon with data:', data);
             const response = await tournoiCouponEndpoints.update(data);
-            console.log('Update response:', response.data);
             
             return response.data.data || response.data;
         } catch (error) {
-            console.error('Erreur modification coupon de tournoi:', error);
             if (axios.isAxiosError(error)) {
                 throw new Error(error.response?.data?.message || 'Erreur lors de la modification');
             }
@@ -151,13 +140,10 @@ class TournoiCouponService {
      */
     async updateTournoiCouponStatus(id: string, etat: TournoiCouponState): Promise<TournoiCoupon> {
         try {
-            console.log('Updating tournoi coupon status:', { id, etat });
             const response = await tournoiCouponEndpoints.updateStatus({ id, etat });
-            console.log('Status update response:', response.data);
             
             return response.data.data || response.data;
         } catch (error) {
-            console.error('Erreur mise à jour statut coupon de tournoi:', error);
             if (axios.isAxiosError(error)) {
                 throw new Error(error.response?.data?.message || 'Erreur lors de la mise à jour');
             }
@@ -170,12 +156,9 @@ class TournoiCouponService {
      */
     async deleteTournoiCoupon(id: string): Promise<boolean> {
         try {
-            console.log('Deleting tournoi coupon:', id);
             const response = await tournoiCouponEndpoints.delete(id);
-            console.log('Delete response:', response.data);
             return response.data.data || response.data;
         } catch (error) {
-            console.error('Erreur suppression coupon de tournoi:', error);
             if (axios.isAxiosError(error)) {
                 throw new Error(error.response?.data?.message || 'Erreur lors de la suppression');
             }

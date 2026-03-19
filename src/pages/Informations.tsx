@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { api } from "@/lib/api";
 import Header from "@/components/Header";
 import { WalletProvider } from "@/contexts/WalletContext";
@@ -74,7 +74,6 @@ const TournamentHub = () => {
         }
 
       } catch (error) {
-        console.error('Erreur globale du Fetch:', error);
       } finally {
         setLoading(false);
       }
@@ -83,7 +82,10 @@ const TournamentHub = () => {
     fetchAllData();
   }, []);
 
-  const sortedTeams = [...teams].sort((a, b) => (b.points || 0) - (a.points || 0));
+  // OPTIMISATION: Le classement n'est recalculé que si les équipes sont re-fetchées
+  const sortedTeams = useMemo(() => {
+    return [...teams].sort((a, b) => (b.points || 0) - (a.points || 0));
+  }, [teams]);
 
   const refreshPlayers = async () => {
     try {
@@ -104,7 +106,6 @@ const TournamentHub = () => {
       const playersWithVotes = fetchedPlayers.map((p: any) => ({ ...p, votes: voteCounts[p.id || p._id] || p.votes || 0 }));
       setPlayers(playersWithVotes);
     } catch (error) {
-      console.error(error);
     }
   };
 
@@ -228,9 +229,9 @@ const TournamentHub = () => {
                     <div className="grid grid-cols-2 gap-3">
                       {arbitres.length > 0 ? arbitres.map((arb, idx) => (
                         <div key={arb.id || idx} className="bg-white p-3 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-3">
-                          <TeamAvatar logoUrl={arb.avatar} name={arb['nom de la Arbitre'] || arb.nom || 'Arbitre'} size="w-10 h-10" />
+                          <TeamAvatar logoUrl={arb.avatar} name={arb.name || arb['nom de la Arbitre'] || arb.nom || 'Arbitre'} size="w-10 h-10" />
                           <div className="flex flex-col">
-                            <span className="font-bold text-xs leading-tight">{arb['nom de la Arbitre'] || arb.nom || 'Arbitre inconnu'}</span>
+                            <span className="font-bold text-xs leading-tight">{arb.name || arb['nom de la Arbitre'] || arb.nom || 'Arbitre inconnu'}</span>
                             <span className="text-[10px] text-orange-500 font-bold uppercase">{arb.role || 'Principal'}</span>
                           </div>
                         </div>

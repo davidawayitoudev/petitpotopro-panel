@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Trophy, X, Loader2, Target } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -40,35 +40,35 @@ export const GoldenCard = () => {
     return parsed;
   };
 
-  const winnerBet = specialBets.find(b => b.category === 'COMPETITION_WINNER');
-  const scorerBet = specialBets.find(b => b.category === 'COMPETITION_TOP_SCORER');
-  const selectedTeam = teams.find(t => t.name === winner);
-  const selectedPlayer = players.find(p => `${p.firstname || ''} ${p.lastname || ''}`.trim() === scorer);
+  // OPTIMISATION: Tous les calculs de cotes et parsing ne se font qu'au changement pertinent
+  const { winnerOdd, scorerOdd, calculatedOdds, gains, winnerBet, scorerBet, selectedTeam, selectedPlayer } = useMemo(() => {
+    const wb = specialBets.find(b => b.category === 'COMPETITION_WINNER');
+    const sb = specialBets.find(b => b.category === 'COMPETITION_TOP_SCORER');
+    const sTeam = teams.find(t => t.name === winner);
+    const sPlayer = players.find(p => `${p.firstname || ''} ${p.lastname || ''}`.trim() === scorer);
 
-  // Calcul dynamique des cotes en fonction des sélections
-  let winnerOdd = 0;
-  if (winnerBet && winner) {
-    const wOdds = parseOdds(winnerBet.odds);
-    // Cherche la cote par le nom (ex: "Senegal") ou par l'ID de l'équipe
-    winnerOdd = Number(wOdds[winner]) || (selectedTeam && Number(wOdds[selectedTeam.id])) || 1;
-  }
+    let wOdd = 0;
+    if (wb && winner) {
+      const wOdds = parseOdds(wb.odds);
+      wOdd = Number(wOdds[winner]) || (sTeam && Number(wOdds[sTeam.id])) || 1;
+    }
 
-  let scorerOdd = 0;
-  if (scorerBet && scorer) {
-    const sOdds = parseOdds(scorerBet.odds);
-    // Cherche la cote par le nom complet ou par l'ID du joueur
-    scorerOdd = Number(sOdds[scorer]) || (selectedPlayer && Number(sOdds[selectedPlayer.id])) || 1;
-  }
+    let scOdd = 0;
+    if (sb && scorer) {
+      const sOdds = parseOdds(sb.odds);
+      scOdd = Number(sOdds[scorer]) || (sPlayer && Number(sOdds[sPlayer.id])) || 1;
+    }
 
-  // La cote globale s'adapte : produit des deux ou juste la cote du pari sélectionné
-  let calculatedOdds = 1;
-  let hasSelection = false;
-  if (winner) { calculatedOdds *= winnerOdd; hasSelection = true; }
-  if (scorer) { calculatedOdds *= scorerOdd; hasSelection = true; }
-  if (!hasSelection) calculatedOdds = 0;
-  else calculatedOdds = Number(calculatedOdds.toFixed(2));
+    let calcOdds = 1;
+    let hasSel = false;
+    if (winner) { calcOdds *= wOdd; hasSel = true; }
+    if (scorer) { calcOdds *= scOdd; hasSel = true; }
+    if (!hasSel) calcOdds = 0;
+    else calcOdds = Number(calcOdds.toFixed(2));
 
-  const gains = amount ? (Number(amount) * calculatedOdds).toFixed(2) : 0;
+    const potentialGains = amount ? (Number(amount) * calcOdds).toFixed(2) : 0;
+    return { winnerOdd: wOdd, scorerOdd: scOdd, calculatedOdds: calcOdds, gains: potentialGains, winnerBet: wb, scorerBet: sb, selectedTeam: sTeam, selectedPlayer: sPlayer };
+  }, [winner, scorer, specialBets, teams, players, amount]);
 
   // Chargement des équipes et joueurs depuis l'API à l'ouverture du Bottom Sheet
   useEffect(() => {
@@ -168,8 +168,6 @@ export const GoldenCard = () => {
         isPaid: false
       });
 
-      await refreshWallet(); 
-
       toast({
         title: "Pari validé ! 🏆",
         description: "Votre pari spécial tournoi a été enregistré avec succès."
@@ -179,8 +177,9 @@ export const GoldenCard = () => {
       setWinner('');
       setScorer('');
       setAmount('');
+      
+      refreshWallet(); // Mise à jour du solde en arrière-plan sans bloquer l'interface !
     } catch (error: any) {
-      console.error('🔥 DÉTAIL DE L\'ERREUR API:', error.response?.data || error.message);
       
       const responseData = error.response?.data;
       let displayMsg = "Erreur inconnue du serveur.";
