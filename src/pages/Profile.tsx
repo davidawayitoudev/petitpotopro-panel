@@ -116,14 +116,12 @@ const Profile = () => {
 
     try {
       const formData = new FormData();
-      formData.append('id', user.id);
+      formData.append('id', String(user.id));
       formData.append('oldpass', currentPassword);
       formData.append('newpass', newPassword);
       formData.append('confirm', confirmPassword);
 
-      await api.post('/users/change-pass', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      await api.post('/users/change-pass', formData);
 
       setCurrentPassword('');
       setNewPassword('');

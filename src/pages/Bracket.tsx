@@ -5,32 +5,82 @@ import { TeamAvatar } from '@/components/TeamAvatar';
 import { api } from '@/lib/api'; 
 import { useNavigate } from 'react-router-dom';
 
+const TrophyConfetti = () => {
+  const colors = ['#eab308', '#ef4444', '#3b82f6', '#22c55e', '#a855f7', '#ec4899'];
+  return (
+    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full pointer-events-none z-0">
+      <style>{`
+        @keyframes confetti-pop {
+          0% { transform: translate(0, 0) scale(0) rotate(0deg); opacity: 0; }
+          15% { transform: translate(calc(var(--tx) * 0.15), calc(var(--ty) * 0.15)) scale(1) rotate(45deg); opacity: 1; }
+          100% { transform: translate(var(--tx), var(--ty)) scale(0.5) rotate(720deg); opacity: 0; }
+        }
+        .confetti-particle {
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          animation: confetti-pop 2.5s infinite cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+      `}</style>
+      {[...Array(24)].map((_, i) => {
+        const angle = i * 15 * (Math.PI / 180);
+        const distance = i % 2 === 0 ? 90 : 140;
+        const tx = Math.cos(angle) * distance;
+        const ty = Math.sin(angle) * distance - 30; // Légère inclinaison vers le haut
+        
+        return (
+          <div
+            key={i}
+            className="confetti-particle"
+            style={{
+              width: i % 3 === 0 ? '8px' : '6px',
+              height: i % 3 === 0 ? '8px' : '12px',
+              backgroundColor: colors[i % colors.length],
+              borderRadius: i % 3 === 0 ? '50%' : '2px',
+              animationDelay: `${(i % 5) * 0.4}s`,
+              '--tx': `${tx}px`,
+              '--ty': `${ty}px`
+            } as React.CSSProperties}
+          />
+        );
+      })}
+    </div>
+  );
+};
 
 const MatchBox = ({ match, onClick }: { match: any, onClick?: () => void }) => {
   return (
     <div 
-      className={`bg-white rounded-xl shadow-sm border border-gray-200 w-48 overflow-hidden shrink-0 relative ${match.isReal ? 'cursor-pointer hover:border-[#1e9647] hover:shadow-md transition-all' : ''}`}
+      className={`bg-white rounded-xl shadow-sm border border-gray-200 w-48 h-[104px] flex flex-col overflow-hidden shrink-0 relative z-10 ${match.isReal ? 'cursor-pointer hover:border-[#1e9647] hover:shadow-md transition-all' : ''}`}
       onClick={match.isReal ? onClick : undefined}
     >
-      <div className="bg-gray-50 px-3 py-1.5 border-b border-gray-100 flex justify-between items-center">
+      <div className="bg-gray-50 px-3 py-1 border-b border-gray-100 flex justify-between items-center shrink-0">
         <span className="text-[9px] font-bold text-gray-500 uppercase tracking-widest">{match.time}</span>
       </div>
       
-      <div className="flex flex-col">
-        <div className={`flex items-center justify-between p-2 border-b border-gray-50 ${match.winner === 1 ? 'bg-green-50/50' : ''}`}>
+      <div className="flex flex-col flex-1">
+        <div className={`flex items-center justify-between px-2 py-1.5 flex-1 border-b border-gray-50 ${match.winner === 1 ? 'bg-green-50/50' : ''}`}>
           <div className="flex items-center gap-2">
-            <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[8px] ${match.winner === 1 ? 'bg-[#1e9647] text-white' : 'bg-gray-100'}`}>⚽</div>
-            <span className={`text-xs ${match.winner === 1 ? 'font-black text-gray-900' : 'font-medium text-gray-600'}`}>{match.team1}</span>
+            {match.team1 === "À définir" ? (
+              <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[8px] ${match.winner === 1 ? 'bg-[#1e9647] text-white' : 'bg-gray-100'}`}>⚽</div>
+            ) : (
+              <TeamAvatar logoUrl={match.logo1} name={match.team1} size="w-5 h-5" textSize="text-[8px]" />
+            )}
+            <span className={`text-xs truncate max-w-[100px] ${match.winner === 1 ? 'font-black text-gray-900' : 'font-medium text-gray-600'}`}>{match.team1}</span>
           </div>
           <span className={`text-sm font-bold ${match.winner === 1 ? 'text-[#1e9647]' : 'text-gray-400'}`}>
             {match.score1 !== null ? match.score1 : '-'}
           </span>
         </div>
 
-        <div className={`flex items-center justify-between p-2 ${match.winner === 2 ? 'bg-green-50/50' : ''}`}>
+        <div className={`flex items-center justify-between px-2 py-1.5 flex-1 ${match.winner === 2 ? 'bg-green-50/50' : ''}`}>
           <div className="flex items-center gap-2">
-            <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[8px] ${match.winner === 2 ? 'bg-[#1e9647] text-white' : 'bg-gray-100'}`}>⚽</div>
-            <span className={`text-xs ${match.winner === 2 ? 'font-black text-gray-900' : 'font-medium text-gray-600'}`}>{match.team2}</span>
+            {match.team2 === "À définir" ? (
+              <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[8px] ${match.winner === 2 ? 'bg-[#1e9647] text-white' : 'bg-gray-100'}`}>⚽</div>
+            ) : (
+              <TeamAvatar logoUrl={match.logo2} name={match.team2} size="w-5 h-5" textSize="text-[8px]" />
+            )}
+            <span className={`text-xs truncate max-w-[100px] ${match.winner === 2 ? 'font-black text-gray-900' : 'font-medium text-gray-600'}`}>{match.team2}</span>
           </div>
           <span className={`text-sm font-bold ${match.winner === 2 ? 'text-[#1e9647]' : 'text-gray-400'}`}>
             {match.score2 !== null ? match.score2 : '-'}
@@ -49,10 +99,10 @@ const Bracket = () => {
   const [errorPoules, setErrorPoules] = useState<string | null>(null);
   
   const [tournamentData, setTournamentData] = useState({
-    eighths: Array.from({ length: 8 }).map((_, i) => ({ id: `e${i}`, team1: "À définir", team2: "À définir", score1: null, score2: null, winner: null, time: "Bientôt", isReal: false })),
-    quarters: Array.from({ length: 4 }).map((_, i) => ({ id: `q${i}`, team1: "À définir", team2: "À définir", score1: null, score2: null, winner: null, time: "Bientôt", isReal: false })),
-    semis: Array.from({ length: 2 }).map((_, i) => ({ id: `s${i}`, team1: "À définir", team2: "À définir", score1: null, score2: null, winner: null, time: "Bientôt", isReal: false })),
-    final: [{ id: "f1", team1: "À définir", team2: "À définir", score1: null, score2: null, winner: null, time: "Bientôt", isReal: false }]
+    eighths: Array.from({ length: 8 }).map((_, i) => ({ id: `e${i}`, team1: "À définir", team2: "À définir", logo1: null, logo2: null, score1: null, score2: null, winner: null, time: "Bientôt", isReal: false })),
+    quarters: Array.from({ length: 4 }).map((_, i) => ({ id: `q${i}`, team1: "À définir", team2: "À définir", logo1: null, logo2: null, score1: null, score2: null, winner: null, time: "Bientôt", isReal: false })),
+    semis: Array.from({ length: 2 }).map((_, i) => ({ id: `s${i}`, team1: "À définir", team2: "À définir", logo1: null, logo2: null, score1: null, score2: null, winner: null, time: "Bientôt", isReal: false })),
+    final: [{ id: "f1", team1: "À définir", team2: "À définir", logo1: null, logo2: null, score1: null, score2: null, winner: null, time: "Bientôt", isReal: false }]
   });
 
   const navigate = useNavigate();
@@ -126,7 +176,7 @@ const Bracket = () => {
         const allMatchs = matchsRes.data || (matchsRes.data?.data ? matchsRes.data.data : []);
         
         const formatMatchBox = (m: any, defaultLabel: string) => {
-          if (!m) return { id: Math.random().toString(), team1: defaultLabel, team2: defaultLabel, score1: null, score2: null, winner: null, time: "Bientôt", isReal: false };
+          if (!m) return { id: Math.random().toString(), team1: defaultLabel, team2: defaultLabel, logo1: null, logo2: null, score1: null, score2: null, winner: null, time: "Bientôt", isReal: false };
           
           let winner = null;
           const homeId = m.home?.id || m.home;
@@ -150,6 +200,8 @@ const Bracket = () => {
             id: m.id,
             team1: m.home?.name || m.home?.nom || defaultLabel,
             team2: m.away?.name || m.away?.nom || defaultLabel,
+            logo1: m.home?.logo || null,
+            logo2: m.away?.logo || null,
             score1: m.scores?.home !== undefined ? m.scores.home : null,
             score2: m.scores?.away !== undefined ? m.scores.away : null,
             winner,
@@ -282,69 +334,97 @@ const Bracket = () => {
       {/* VUE 2 : L'ARBRE (FAUSSES DONNÉES EN ATTENDANT LA SUITE) */}
       {activeTab === 'tableau' && (
         <div className="relative z-20 animate-in fade-in slide-in-from-bottom-4 duration-500">
+          {(() => {
+            const finalMatch = tournamentData.final[0];
+            let championName = "À définir";
+            if (finalMatch.winner === 1) championName = finalMatch.team1;
+            else if (finalMatch.winner === 2) championName = finalMatch.team2;
+            let championLogo = null;
+            if (finalMatch.winner === 1) {
+              championName = finalMatch.team1;
+              championLogo = finalMatch.logo1;
+            } else if (finalMatch.winner === 2) {
+              championName = finalMatch.team2;
+              championLogo = finalMatch.logo2;
+            }
+            
+            return (
+              <>
           <div className="flex justify-center mb-2 px-4">
             <div className="bg-white/80 backdrop-blur-md px-4 py-1.5 rounded-full shadow-sm text-[10px] font-bold text-gray-500 uppercase flex items-center gap-2 border border-gray-100">
               <ChevronLeft className="w-3 h-3" /> Glissez pour voir la finale <ChevronRight className="w-3 h-3" />
             </div>
           </div>
 
-          <div className="overflow-x-auto pb-32 px-4 pt-4 no-scrollbar">
+          <div className="overflow-x-auto pb-32 px-4 pt-12 no-scrollbar">
             <div className="flex gap-12 min-w-max pb-8 items-start">
               
               {/* Colonne 0 : Huitièmes de Finale */}
-              <div className="flex flex-col gap-4 relative">
-                <h3 className="text-center font-black text-gray-400 uppercase tracking-widest text-xs mb-2 absolute -top-8 w-full">Huitièmes</h3>
+              <div className="flex flex-col gap-[16px] relative">
+                <h3 className="text-center font-black text-gray-400 uppercase tracking-widest text-xs absolute -top-[32px] w-full">Huitièmes</h3>
                 {tournamentData.eighths.map((match, idx) => (
                   <div key={match.id} className="relative">
                     <MatchBox match={match} onClick={() => navigateToMatch(match)} />
-                    <div className={`absolute -right-6 w-6 border-t-2 border-gray-300 ${idx % 2 === 0 ? 'top-1/2 border-r-2 h-[calc(50%+0.5rem)] rounded-tr-lg' : 'bottom-1/2 border-r-2 h-[calc(50%+0.5rem)] rounded-br-lg'}`}></div>
+                    <div className={`absolute -right-6 w-6 border-gray-300 z-0 ${idx % 2 === 0 ? 'top-[50%] border-r-2 border-t-2 h-[60px] rounded-tr-lg' : 'bottom-[50%] border-r-2 border-b-2 h-[60px] rounded-br-lg'}`}></div>
                   </div>
                 ))}
               </div>
 
               {/* Colonne 1 : Quarts de Finale */}
-              <div className="flex flex-col gap-[7rem] relative mt-12">
-                <h3 className="text-center font-black text-gray-400 uppercase tracking-widest text-xs mb-2 absolute -top-20 w-full">Quarts</h3>
+              <div className="flex flex-col gap-[136px] relative mt-[60px]">
+                <h3 className="text-center font-black text-gray-400 uppercase tracking-widest text-xs absolute -top-[92px] w-full">Quarts</h3>
                 {tournamentData.quarters.map((match, idx) => (
                   <div key={match.id} className="relative">
-                    <div className="absolute -left-6 top-1/2 w-6 border-t-2 border-gray-300"></div>
+                    <div className="absolute -left-6 top-[50%] w-6 border-t-2 border-gray-300 z-0"></div>
                     <MatchBox match={match} onClick={() => navigateToMatch(match)} />
-                    <div className={`absolute -right-6 w-6 border-t-2 border-gray-300 ${idx % 2 === 0 ? 'top-1/2 border-r-2 h-[calc(50%+3.5rem)] rounded-tr-lg' : 'bottom-1/2 border-r-2 h-[calc(50%+3.5rem)] rounded-br-lg'}`}></div>
+                    <div className={`absolute -right-6 w-6 border-gray-300 z-0 ${idx % 2 === 0 ? 'top-[50%] border-r-2 border-t-2 h-[120px] rounded-tr-lg' : 'bottom-[50%] border-r-2 border-b-2 h-[120px] rounded-br-lg'}`}></div>
                   </div>
                 ))}
               </div>
 
               {/* Colonne 2 : Demi-Finales */}
-              <div className="flex flex-col gap-[19rem] relative mt-[9rem]">
-                <h3 className="text-center font-black text-blue-500 uppercase tracking-widest text-xs mb-2 absolute -top-[11rem] w-full">Demi-Finales</h3>
+              <div className="flex flex-col gap-[376px] relative mt-[180px]">
+                <h3 className="text-center font-black text-blue-500 uppercase tracking-widest text-xs absolute -top-[212px] w-full">Demi-Finales</h3>
                 {tournamentData.semis.map((match, idx) => (
                   <div key={match.id} className="relative">
-                    <div className="absolute -left-6 top-1/2 w-6 border-t-2 border-gray-300"></div>
+                    <div className="absolute -left-6 top-[50%] w-6 border-t-2 border-gray-300 z-0"></div>
                     <MatchBox match={match} onClick={() => navigateToMatch(match)} />
-                    <div className={`absolute -right-6 w-6 border-t-2 border-blue-300 ${idx % 2 === 0 ? 'top-1/2 border-r-2 h-[calc(50%+9.5rem)] rounded-tr-lg' : 'bottom-1/2 border-r-2 h-[calc(50%+9.5rem)] rounded-br-lg'}`}></div>
+                    <div className={`absolute -right-6 w-6 border-blue-300 z-0 ${idx % 2 === 0 ? 'top-[50%] border-r-2 border-t-2 h-[240px] rounded-tr-lg' : 'bottom-[50%] border-r-2 border-b-2 h-[240px] rounded-br-lg'}`}></div>
                   </div>
                 ))}
               </div>
 
               {/* Colonne 3 : La Finale */}
-              <div className="flex flex-col relative mt-[21rem]">
-                <h3 className="text-center font-black text-yellow-500 uppercase tracking-widest text-xs mb-2 absolute -top-[23rem] w-full">La Finale</h3>
-                <div className="relative scale-110 shadow-xl shadow-yellow-500/20 rounded-xl">
-                   <div className="absolute -left-6 top-1/2 w-6 border-t-2 border-blue-300"></div>
+              <div className="flex flex-col relative mt-[420px]">
+                <h3 className="text-center font-black text-yellow-500 uppercase tracking-widest text-xs absolute -top-[452px] w-full">La Finale</h3>
+                <div className="relative shadow-xl shadow-yellow-500/20 rounded-xl">
+                   <div className="absolute -left-6 top-[50%] w-6 border-t-2 border-blue-300 z-0"></div>
+                   <div className="absolute -right-6 top-[50%] w-6 border-t-2 border-yellow-400 z-0"></div>
                   <MatchBox match={tournamentData.final[0]} onClick={() => navigateToMatch(tournamentData.final[0])} />
                 </div>
               </div>
 
               {/* Le Trophée (Vainqueur) */}
-              <div className="flex flex-col items-center justify-center ml-4 mt-[21rem]">
-                <div className="w-20 h-20 bg-gradient-to-br from-yellow-300 to-yellow-600 rounded-full flex items-center justify-center shadow-lg shadow-yellow-500/40 mb-3 border-4 border-white animate-pulse">
-                  <Trophy className="w-10 h-10 text-white" />
+              <div className="flex flex-col items-center justify-center ml-2 mt-[412px] h-[120px] relative">
+                <TrophyConfetti />
+                <div className="w-24 h-24 bg-gradient-to-br from-yellow-300 to-yellow-600 rounded-full flex items-center justify-center shadow-lg shadow-yellow-500/40 border-4 border-white animate-pulse relative z-10">
+                  <Trophy className="w-12 h-12 text-white" />
                 </div>
-                <span className="font-black text-gray-900 uppercase tracking-widest text-sm bg-yellow-100 px-3 py-1 rounded-full text-yellow-800">Champion</span>
+                <div className="flex items-center gap-2 bg-yellow-100 px-4 py-1.5 rounded-full border border-yellow-300 shadow-sm relative z-20 -mt-3 max-w-[200px]">
+                  {championName !== "À définir" && (
+                    <TeamAvatar logoUrl={championLogo} name={championName} size="w-5 h-5 shrink-0" textSize="text-[8px]" />
+                  )}
+                  <span className="font-black text-yellow-800 uppercase tracking-widest text-[11px] truncate">
+                    {championName !== "À définir" ? championName : "Champion"}
+                  </span>
+                </div>
               </div>
 
             </div>
           </div>
+              </>
+            );
+          })()}
         </div>
       )}
     </div>

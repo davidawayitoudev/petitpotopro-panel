@@ -33,13 +33,19 @@ const TournamentHub = () => {
         ]);
 
         if (resInfos.status === 'fulfilled' && resInfos.value.data) {
-          const mappedInfos = resInfos.value.data.map((info: any) => ({
-            id: info.id,
-            title: info['titre de la Info'] || 'Sans titre',
-            content: info['description de la Info'] || '',
-            image_url: info.image,
-            created_at: info.createdAt || new Date().toISOString()
-          }));
+          const infosData = Array.isArray(resInfos.value.data) ? resInfos.value.data : (resInfos.value.data?.data || []);
+          
+          const mappedInfos = infosData.map((info: any) => {
+            // Recherche agressive de la clé de description au cas où la casse changerait
+            const descKey = Object.keys(info).find(k => k.toLowerCase().includes('desc'));
+            return {
+              id: info.id,
+              title: info.title || info.titre || info['titre de la Info'] || info['titre de la info'] || 'Sans titre',
+              content: info.content || info.description || info['description de la Info'] || info['description de la info'] || (descKey ? info[descKey] : ''),
+              image_url: info.image_url || info.image,
+              created_at: info.created_at || info.createdAt || new Date().toISOString()
+            };
+          });
           setInformations(mappedInfos);
         }
 

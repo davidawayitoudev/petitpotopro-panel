@@ -425,9 +425,6 @@ const handleSelection = (market: string, label: string, odds: number, category: 
     );
   };
 
-  if (loading) return <div className="min-h-screen flex items-center justify-center bg-gray-50"><Loader2 className="w-10 h-10 animate-spin text-green-600" /></div>;
-  if (!match) return <div className="min-h-screen flex flex-col items-center justify-center p-4"><Button onClick={() => navigate(-1)}><ArrowLeft className="mr-2 w-4 h-4" /> Retour</Button></div>;
-
   // OPTIMISATION: Le tableau des événements ne se recalcule que si les événements ou les joueurs changent
   const processedEvents = useMemo(() => {
     if (!match?.events) return [];
@@ -477,6 +474,10 @@ const handleSelection = (market: string, label: string, odds: number, category: 
       redCardBet: match?.bets?.find((b: any) => b.category === 'RED_CARD'),
     };
   }, [match?.bets]);
+
+  // ✅ Les retours anticipés doivent toujours être placés APRÈS tous les hooks (useMemo, useEffect, etc.)
+  if (loading) return <div className="min-h-screen flex items-center justify-center bg-gray-50"><Loader2 className="w-10 h-10 animate-spin text-green-600" /></div>;
+  if (!match) return <div className="min-h-screen flex flex-col items-center justify-center p-4"><Button onClick={() => navigate(-1)}><ArrowLeft className="mr-2 w-4 h-4" /> Retour</Button></div>;
 
   const isHomeQualified = match.teamQualify && (match.teamQualify === match.homeTeamId || match.teamQualify === match.homeTeam);
   const isAwayQualified = match.teamQualify && (match.teamQualify === match.awayTeamId || match.teamQualify === match.awayTeam);
