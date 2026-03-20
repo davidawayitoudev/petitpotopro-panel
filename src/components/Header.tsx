@@ -1,98 +1,171 @@
-import { Menu, Wallet, ChevronDown, User, Info, Trophy, LogOut } from "lucide-react";
+import React, { useState } from 'react';
+import { useNavigate, useLocation } from "react-router-dom";
+import { useWallet } from "@/contexts/WalletContext";
+import { Plus, Search, User, ArrowLeft, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { useAuth } from "@/contexts/AuthContext";
-import { useNavigate } from "react-router-dom";
-import { NotificationCenter } from "./NotificationCenter";
-import { WalletDisplay } from "./WalletDisplay";
-import { SecurityStatusIndicator } from "./SecurityStatusIndicator";
-const Header = () => {
-  const {
-    user,
-    userProfile,
-    signOut
-  } = useAuth();
+import { Input } from "@/components/ui/input";
+import { NotificationCenter } from "@/components/NotificationCenter";
+import { cn } from "@/lib/utils";
+
+interface HeaderProps {
+  showBack?: boolean;
+  title?: React.ReactNode;
+  subtitle?: string;
+  rightActions?: React.ReactNode;
+  className?: string;
+  transparent?: boolean;
+  onBack?: () => void;
+  onSearch?: (query: string) => void;
+}
+
+const Header = ({ 
+  showBack = false, 
+  title, 
+  subtitle, 
+  rightActions, 
+  className,
+  transparent = false,
+  onBack,
+  onSearch
+}: HeaderProps) => {
   const navigate = useNavigate();
-  const handleSignOut = async () => {
-    await signOut();
-    navigate('/auth');
+  const location = useLocation();
+  const { balance } = useWallet();
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  
+  const path = location.pathname;
+  
+  // Masquer le header sur les pages d'administration et d'authentification si pas de props spécifiques
+  if (!title && !showBack && (path.startsWith('/admin') || path.startsWith('/auth'))) {
+    return null;
+  }
+
+  // Configuration de l'affichage par défaut selon la route (si pas de props override)
+  const isDefaultHeader = !title && !showBack && !rightActions;
+  
+  const showWallet = isDefaultHeader && ['/', '/paris', '/wallet'].includes(path);
+  const showSearch = isDefaultHeader && path === '/';
+  const showProfileIcon = isDefaultHeader && ['/', '/paris', '/wallet'].includes(path);
+  const showNotif = isDefaultHeader && ['/', '/paris', '/wallet', '/profile'].includes(path);
+
+  const handleBack = () => {
+    if (onBack) {
+      onBack();
+    } else {
+      navigate(-1);
+    }
   };
-  return <header className="bg-gradient-to-r from-primary to-primary-hover text-primary-foreground shadow-lg sticky top-0 z-50">
-      <div className="container mx-auto px-4 py-3">
-        <div className="flex items-center justify-between">
-          {/* Logo */}
-          <div className="flex items-center gap-2 cursor-pointer" onClick={() => navigate('/')}>
-            <img src="/lovable-uploads/2f0cd80f-d8e7-418e-b3d9-1999906915b2.png" alt="Zemoz Petitpoto Logo" className="w-8 h-8 object-contain" />
-            <h1 className="font-bold text-base text-left">PetitPoto</h1>
+
+  return (
+    <>
+      <header className={cn(
+        "fixed top-0 left-0 right-0 z-50 px-4 py-3 flex items-center justify-between h-[60px] transition-all duration-200",
+        transparent 
+          ? "bg-white/80 backdrop-blur-sm shadow-sm text-gray-900" 
+          : "bg-[#1a2c38] text-white shadow-md",
+        className
+      )}>
+        {isSearchOpen ? (
+          <div className="flex items-center w-full gap-2 animate-in fade-in duration-200">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-white/50 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Input 
+                autoFocus
+                className="w-full bg-white/10 border-transparent text-white placeholder:text-white/50 pl-9 h-10 rounded-full focus-visible:ring-0 focus-visible:bg-white/20"
+                placeholder="Rechercher une équipe, une ligue..."
+                onChange={(e) => onSearch?.(e.target.value)}
+              />
+            </div>
+            <Button 
+              variant="ghost" 
+              size="icon" 
+              onClick={() => {
+                setIsSearchOpen(false);
+                onSearch?.(""); // Clear search on close
+              }}
+              className="text-white hover:bg-white/10 rounded-full shrink-0"
+            >
+              <X className="w-5 h-5" />
+            </Button>
           </div>
-
-          {/* User Actions - only show when authenticated */}
-          {user ? <div className="flex items-center gap-2 md:gap-3">
-              {/* Security Status */}
-              <SecurityStatusIndicator />
-              
-              {/* Wallet Display - hide on small screens */}
-              <div className="hidden sm:block">
-                <WalletDisplay />
-              </div>
-              
-              <NotificationCenter />
-
-              {/* User Menu */}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="text-primary-foreground hover:bg-primary-hover flex items-center gap-2 px-2 md:px-3">
-                    <Menu className="h-5 w-5" />
-                    <ChevronDown className="h-4 w-4 hidden sm:block" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48 bg-background border border-border z-50">
-                  {/* Show wallet on mobile in menu */}
-                  <div className="sm:hidden">
-                    <div className="px-3 py-2 border-b border-border">
-                      <div className="flex flex-col items-center space-y-2 text-center">
-                        <WalletDisplay />
-                      </div>
-                    </div>
+        ) : (
+          <>
+            {/* Section Gauche */}
+            <div className="flex items-center flex-1 justify-start">
+              {showBack ? (
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
+                  onClick={handleBack}
+                  className={cn("rounded-full", transparent ? "hover:bg-gray-100" : "text-white hover:bg-white/10")}
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                </Button>
+              ) : showWallet ? (
+                <div className="flex items-center gap-2 bg-[#2c4a5c] px-3 py-1.5 rounded-full cursor-pointer hover:bg-[#3d5e70] transition-colors" onClick={() => navigate('/wallet')}>
+                  <span className="font-bold text-sm">{balance.toLocaleString()} F</span>
+                  <div className="bg-green-500 rounded-full p-0.5">
+                    <Plus className="w-3 h-3 text-white" />
                   </div>
-                  
-                  <DropdownMenuItem onClick={() => navigate('/wallet')}>
-                    <Wallet className="mr-2 h-4 w-4" />
-                    Wallet
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => navigate('/paris')}>
-                    <Trophy className="mr-2 h-4 w-4" />
-                    Paris
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => navigate('/informations')}>
-                    <Info className="mr-2 h-4 w-4" />
-                    Informations
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => navigate('/profile')}>
-                    <User className="mr-2 h-4 w-4" />
-                    Profile
-                  </DropdownMenuItem>
-                  
-                  {userProfile?.is_admin && (
-                    <DropdownMenuItem onClick={() => window.open('https://petitpoto.pro/admin', '_blank')}>
-                      <User className="mr-2 h-4 w-4" />
-                      Adm panel
-                    </DropdownMenuItem>
+                </div>
+              ) : null}
+            </div>
+
+            {/* Section Centre (Logo ou Titre) */}
+            <div className="absolute left-1/2 transform -translate-x-1/2 text-center">
+              {title ? (
+                <div>
+                  <div className={cn("font-bold truncate max-w-[200px]", subtitle ? "text-sm" : "text-lg")}>
+                    {title}
+                  </div>
+                  {subtitle && (
+                    <p className="text-xs text-muted-foreground">{subtitle}</p>
+                  )}
+                </div>
+              ) : (
+                <div className="font-black text-xl tracking-tighter cursor-pointer" onClick={() => navigate('/')}>
+                  PetitPoto
+                </div>
+              )}
+            </div>
+
+            {/* Section Droite (Icônes ou Actions) */}
+            <div className="flex items-center flex-1 justify-end gap-1">
+              {rightActions ? (
+                rightActions
+              ) : (
+                <>
+                  {showSearch && (
+                    <Button 
+                      variant="ghost" 
+                      size="icon" 
+                      className="text-white hover:bg-white/10 rounded-full h-9 w-9"
+                      onClick={() => setIsSearchOpen(true)}
+                    >
+                      <Search className="w-5 h-5" />
+                    </Button>
                   )}
                   
-                  <DropdownMenuSeparator />
-                  
-                  <DropdownMenuItem onClick={handleSignOut} className="text-destructive focus:text-destructive">
-                    <LogOut className="mr-2 h-4 w-4" />
-                    Se déconnecter
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div> : <Button onClick={() => navigate('/auth')} className="bg-accent hover:bg-accent/90 text-accent-foreground px-3 md:px-4 text-sm md:text-base">
-              Se connecter
-            </Button>}
-        </div>
-      </div>
-    </header>;
+                  {showProfileIcon && (
+                    <Button variant="ghost" size="icon" className="text-white hover:bg-white/10 rounded-full h-9 w-9" onClick={() => navigate('/profile')}>
+                      <User className="w-5 h-5" />
+                    </Button>
+                  )}
+
+                  {showNotif && (
+                    <div className="text-white [&_button]:text-white [&_button]:hover:bg-white/10 [&_button]:rounded-full [&_button]:h-9 [&_button]:w-9">
+                      <NotificationCenter />
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </>
+        )}
+      </header>
+      {/* Spacer pour compenser le header fixe */}
+      <div className="h-[60px]" />
+    </>
+  );
 };
 export default Header;

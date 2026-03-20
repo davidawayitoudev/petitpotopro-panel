@@ -1,0 +1,535 @@
+// AdminPlayers.tsx (version avec formulaires complets)
+import { useState, useEffect } from "react";
+import { 
+  Search, Plus, Edit, Trash2, Users, 
+  Shield, Goal, Award, ChevronLeft, ChevronRight,
+  TrendingUp, Phone, UserCircle, Loader2,
+  Eye
+} from "lucide-react";
+import playerService from "@/api/services/playerService";
+import { PlayerDisplay } from "@/data/models/Player";
+import PlayerForm from "./components/players/PlayerForm";
+import DeletePlayerModal from "./components/players/DeletePlayerModal";
+import { toast } from "sonner";
+
+const AdminPlayers = () => {
+  const [search, setSearch] = useState("");
+  const [teamFilter, setTeamFilter] = useState("Toutes équipes");
+  const [sortBy, setSortBy] = useState<"goals" | "assists" | "name">("goals");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [selectedPlayer, setSelectedPlayer] = useState<PlayerDisplay | null>(null);
+  const [showPlayerDetails, setShowPlayerDetails] = useState(false);
+  
+  // États pour les modals
+  const [showForm, setShowForm] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [formTitle, setFormTitle] = useState("");
+  
+  // États pour les données API
+  const [players, setPlayers] = useState<PlayerDisplay[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [stats, setStats] = useState({
+    totalPlayers: 0,
+    totalGoals: 0,
+    totalAssists: 0,
+    topScorer: null as PlayerDisplay | null,
+  });
+
+  const itemsPerPage = 10;
+
+  // Charger les joueurs depuis l'API
+  useEffect(() => {
+    loadPlayers();
+  }, []);
+
+  const loadPlayers = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await playerService.getAllPlayers();
+      setPlayers(data);
+      
+      // Calculer les statistiques
+      const globalStats = playerService.calculateGlobalStats(data);
+      setStats(globalStats);
+    } catch (err) {
+      setError('Erreur lors du chargement des joueurs');
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handlers CRUD
+  const handleCreate = () => {
+    setSelectedPlayer(null);
+    setFormTitle("Nouveau joueur");
+    setShowForm(true);
+  };
+
+  const handleEdit = (player: PlayerDisplay) => {
+    setSelectedPlayer(player);
+    setFormTitle("Modifier le joueur");
+    setShowForm(true);
+  };
+
+  const handleView = (player: PlayerDisplay) => {
+    setSelectedPlayer(player);
+    setShowPlayerDetails(true);
+  };
+
+  const handleDelete = (player: PlayerDisplay) => {
+    setSelectedPlayer(player);
+    setShowDeleteModal(true);
+  };
+
+  const handleFormSubmit = async (formData: FormData) => {
+    try {
+      if (selectedPlayer) {
+        // Modification - l'ID est dans l'URL, pas dans le FormData
+        await playerService.updatePlayer(selectedPlayer.id, formData);
+        toast.success('Joueur modifié avec succès');
+      } else {
+        // Création
+        await playerService.createPlayer(formData);
+        toast.success('Joueur créé avec succès');
+      }
+      await loadPlayers();
+      setShowForm(false);
+    } catch (error: any) {
+      toast.error(error.message || 'Erreur lors de l\'opération');
+      console.error(error);
+    }
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (selectedPlayer) {
+      try {
+        await playerService.deletePlayer(selectedPlayer.id);
+        await loadPlayers();
+        setShowDeleteModal(false);
+        toast.success('Joueur supprimé avec succès');
+      } catch (error) {
+        toast.error('Erreur lors de la suppression');
+        console.error(error);
+      }
+    }
+  };
+
+  // Extraire les équipes uniques pour le filtre
+  const uniqueTeams = ['Toutes équipes', ...new Set(players.map(p => p.team?.name || 'Sans équipe'))];
+
+  // Filtrage et tri
+  const filteredPlayers = players
+    .filter(player => {
+      const playerTeamName = player.team?.name || 'Sans équipe';
+      if (teamFilter !== "Toutes équipes" && playerTeamName !== teamFilter) return false;
+      if (search) {
+        const query = search.toLowerCase();
+        return (
+          player.firstname.toLowerCase().includes(query) ||
+          player.lastname.toLowerCase().includes(query) ||
+          (player.team?.name || '').toLowerCase().includes(query) ||
+          player.phone.includes(query)
+        );
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      if (sortBy === "goals") return b.buts - a.buts;
+      if (sortBy === "assists") return b.passes - a.passes;
+      return a.lastname.localeCompare(b.lastname);
+    });
+
+  // Pagination
+  const totalPages = Math.ceil(filteredPlayers.length / itemsPerPage);
+  const paginatedPlayers = filteredPlayers.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
+
+  // Réinitialiser la page quand les filtres changent
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, teamFilter, sortBy]);
+
+  // Loading state
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center">
+          <Loader2 className="w-12 h-12 text-[#006B3F] animate-spin mx-auto mb-4" />
+          <p className="text-gray-500">Chargement des joueurs...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Error state
+  if (error) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center">
+          <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <Shield className="w-8 h-8 text-red-600" />
+          </div>
+          <p className="text-red-600 font-medium mb-2">{error}</p>
+          <button 
+            onClick={loadPlayers}
+            className="px-4 py-2 bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors"
+          >
+            Réessayer
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6 p-6">
+      {/* En-tête */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div 
+            className="w-12 h-12 rounded-xl flex items-center justify-center shadow-lg"
+            style={{
+              background: "linear-gradient(145deg, #006B3F 0%, #00a85a 100%)",
+              boxShadow: "0 8px 16px -4px rgba(0, 107, 63, 0.3)"
+            }}
+          >
+            <UserCircle className="w-6 h-6 text-white" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-[#1E293B] tracking-tight">Gestion des Joueurs</h1>
+            <p className="text-sm text-gray-500 mt-0.5">{filteredPlayers.length} joueurs sur {stats.totalPlayers}</p>
+          </div>
+        </div>
+        
+        <button 
+          onClick={handleCreate}
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white font-medium text-sm transition-all duration-200"
+          style={{
+            background: "linear-gradient(135deg, #006B3F 0%, #00925a 100%)",
+            boxShadow: "0 4px 12px rgba(0, 107, 63, 0.3)"
+          }}
+        >
+          <Plus className="w-4 h-4" />
+          Nouveau joueur
+        </button>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+          <div className="flex items-start justify-between">
+            <div>
+              <p className="text-sm text-gray-500 mb-1">Total joueurs</p>
+              <p className="text-2xl font-bold text-[#1E293B]">{stats.totalPlayers}</p>
+            </div>
+            <div className="w-10 h-10 rounded-lg bg-[#006B3F]/10 flex items-center justify-center">
+              <Users className="w-5 h-5 text-[#006B3F]" />
+            </div>
+          </div>
+        </div>
+        <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+          <div className="flex items-start justify-between">
+            <div>
+              <p className="text-sm text-gray-500 mb-1">Total buts</p>
+              <p className="text-2xl font-bold text-[#1E293B]">{stats.totalGoals}</p>
+            </div>
+            <div className="w-10 h-10 rounded-lg bg-[#FFCB00]/10 flex items-center justify-center">
+              <Goal className="w-5 h-5 text-[#FFCB00]" />
+            </div>
+          </div>
+        </div>
+        <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+          <div className="flex items-start justify-between">
+            <div>
+              <p className="text-sm text-gray-500 mb-1">Total passes</p>
+              <p className="text-2xl font-bold text-[#1E293B]">{stats.totalAssists}</p>
+            </div>
+            <div className="w-10 h-10 rounded-lg bg-green-50 flex items-center justify-center">
+              <TrendingUp className="w-5 h-5 text-green-600" />
+            </div>
+          </div>
+        </div>
+        <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+          <div className="flex items-start justify-between">
+            <div>
+              <p className="text-sm text-gray-500 mb-1">Meilleur buteur</p>
+              <p className="text-lg font-bold text-[#1E293B] truncate max-w-[150px]">
+                {stats.topScorer ? `${stats.topScorer.firstname} ${stats.topScorer.lastname}` : 'N/A'}
+              </p>
+            </div>
+            <div className="w-10 h-10 rounded-lg bg-purple-50 flex items-center justify-center">
+              <Award className="w-5 h-5 text-purple-600" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Filtres et recherche */}
+      <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-center gap-3 flex-wrap">
+            <select
+              value={teamFilter}
+              onChange={(e) => setTeamFilter(e.target.value)}
+              className="px-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-[#006B3F]"
+            >
+              {uniqueTeams.map(t => (
+                <option key={t} value={t}>{t}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Rechercher un joueur..."
+                className="w-64 pl-9 pr-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-[#006B3F] focus:ring-2 focus:ring-[#006B3F]/10"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as "goals" | "assists" | "name")}
+              className="px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-[#006B3F]"
+            >
+              <option value="goals">Trier par buts</option>
+              <option value="assists">Trier par passes</option>
+              <option value="name">Trier par nom</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* Message si aucun joueur trouvé */}
+      {filteredPlayers.length === 0 ? (
+        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-8 text-center">
+          <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <Users className="w-8 h-8 text-gray-400" />
+          </div>
+          <h3 className="text-lg font-medium text-[#1E293B] mb-2">Aucun joueur trouvé</h3>
+          <p className="text-sm text-gray-500 mb-4">
+            Aucun joueur ne correspond aux critères de recherche.
+          </p>
+          <button
+            onClick={() => {
+              setSearch("");
+              setTeamFilter("Toutes équipes");
+            }}
+            className="px-4 py-2 bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors"
+          >
+            Réinitialiser les filtres
+          </button>
+        </div>
+      ) : (
+        <>
+          {/* Tableau des joueurs */}
+          <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[900px]">
+                <thead className="bg-gray-50/50">
+                  <tr>
+                    <th className="text-left py-4 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Joueur</th>
+                    <th className="text-left py-4 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Équipe</th>
+                    <th className="text-center py-4 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Buts</th>
+                    <th className="text-center py-4 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Passes</th>
+                    <th className="text-left py-4 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Téléphone</th>
+                    <th className="text-left py-4 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Âge</th>
+                    <th className="text-right py-4 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider pr-6">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {paginatedPlayers.map((player) => (
+                    <tr key={player.id} className="hover:bg-gray-50/50 transition-colors">
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-full bg-[#006B3F]/10 flex items-center justify-center">
+                            <span className="text-xs font-bold text-[#006B3F]">
+                              {player.firstname[0]}{player.lastname[0]}
+                            </span>
+                          </div>
+                          <div>
+                            <p className="font-semibold text-[#1E293B]">{player.firstname} {player.lastname}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="text-sm font-medium text-[#1E293B]">{player.team?.name || 'Sans équipe'}</span>
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        <span className="text-lg font-bold text-[#006B3F]">{player.buts}</span>
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        <span className="text-lg font-bold text-[#FFCB00]">{player.passes}</span>
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="text-sm text-gray-600 flex items-center gap-1">
+                          <Phone className="w-3 h-3 text-gray-400" />
+                          {player.phone}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="text-sm text-gray-600">{player.age} ans</span>
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <button 
+                            onClick={() => handleView(player)}
+                            className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-[#006B3F] transition-colors"
+                            title="Voir les détails"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                          <button 
+                            onClick={() => handleEdit(player)}
+                            className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-[#006B3F] transition-colors"
+                            title="Modifier"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                          </button>
+                          <button 
+                            onClick={() => handleDelete(player)}
+                            className="p-1.5 rounded-lg hover:bg-red-50 text-gray-500 hover:text-red-600 transition-colors"
+                            title="Supprimer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white rounded-xl border border-gray-100 shadow-sm px-4 py-3">
+              <p className="text-xs text-gray-500">
+                Affichage <span className="font-medium text-[#1E293B]">{(currentPage - 1) * itemsPerPage + 1}</span> à{' '}
+                <span className="font-medium text-[#1E293B]">
+                  {Math.min(currentPage * itemsPerPage, filteredPlayers.length)}
+                </span>{' '}
+                sur <span className="font-medium text-[#1E293B]">{filteredPlayers.length}</span> joueurs
+              </p>
+              <div className="flex items-center gap-1 sm:gap-2">
+                <button
+                  onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                  disabled={currentPage === 1}
+                  className="p-1.5 sm:p-2 rounded-lg border border-gray-200 text-gray-500 hover:border-[#006B3F] hover:text-[#006B3F] transition-colors disabled:opacity-50"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                </button>
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+                  <button
+                    key={page}
+                    onClick={() => setCurrentPage(page)}
+                    className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg text-xs sm:text-sm font-medium transition-colors ${
+                      currentPage === page
+                        ? 'bg-[#006B3F] text-white'
+                        : 'text-gray-600 hover:bg-gray-100'
+                    }`}
+                  >
+                    {page}
+                  </button>
+                ))}
+                <button
+                  onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                  disabled={currentPage === totalPages}
+                  className="p-1.5 sm:p-2 rounded-lg border border-gray-200 text-gray-500 hover:border-[#006B3F] hover:text-[#006B3F] transition-colors disabled:opacity-50"
+                >
+                  <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Modals */}
+      <PlayerForm
+        isOpen={showForm}
+        onClose={() => setShowForm(false)}
+        onSubmit={handleFormSubmit}
+        initialData={selectedPlayer}
+        title={formTitle}
+      />
+
+      <DeletePlayerModal
+        isOpen={showDeleteModal}
+        onClose={() => setShowDeleteModal(false)}
+        onConfirm={handleDeleteConfirm}
+        playerName={selectedPlayer ? `${selectedPlayer.firstname} ${selectedPlayer.lastname}` : ''}
+      />
+
+      {/* Modal détails joueur */}
+      {showPlayerDetails && selectedPlayer && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl max-w-md w-full p-5">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-[#006B3F]/10 to-[#00925a]/10 flex items-center justify-center text-[#006B3F] font-bold text-2xl border border-gray-200">
+                {selectedPlayer.firstname[0]}{selectedPlayer.lastname[0]}
+              </div>
+              <div>
+                <h2 className="text-xl font-bold text-[#1E293B]">{selectedPlayer.firstname} {selectedPlayer.lastname}</h2>
+                <p className="text-sm text-gray-500">{selectedPlayer.age} ans</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 mb-4">
+              <div className="bg-gray-50 rounded-lg p-3">
+                <p className="text-xs text-gray-500 mb-1">Équipe</p>
+                <p className="text-sm font-bold text-[#006B3F]">{selectedPlayer.team?.name || 'Sans équipe'}</p>
+              </div>
+              <div className="bg-gray-50 rounded-lg p-3">
+                <p className="text-xs text-gray-500 mb-1">Téléphone</p>
+                <p className="text-sm font-medium text-[#1E293B]">{selectedPlayer.phone}</p>
+              </div>
+              <div className="bg-gray-50 rounded-lg p-3">
+                <p className="text-xs text-gray-500 mb-1">Buts</p>
+                <p className="text-lg font-bold text-[#006B3F]">{selectedPlayer.buts}</p>
+              </div>
+              <div className="bg-gray-50 rounded-lg p-3">
+                <p className="text-xs text-gray-500 mb-1">Passes</p>
+                <p className="text-lg font-bold text-[#FFCB00]">{selectedPlayer.passes}</p>
+              </div>
+              <div className="bg-gray-50 rounded-lg p-3 col-span-2">
+                <p className="text-xs text-gray-500 mb-1">Total contributions</p>
+                <p className="text-lg font-bold text-[#1E293B]">{selectedPlayer.buts + selectedPlayer.passes}</p>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button 
+                onClick={() => setShowPlayerDetails(false)}
+                className="px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+              >
+                Fermer
+              </button>
+              <button 
+                onClick={() => {
+                  setShowPlayerDetails(false);
+                  handleEdit(selectedPlayer);
+                }}
+                className="px-3 py-1.5 text-sm bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors"
+              >
+                Modifier
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default AdminPlayers;

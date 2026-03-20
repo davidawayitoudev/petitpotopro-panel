@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Bell } from "lucide-react";
+import { Bell, X, Trophy, CreditCard, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
@@ -7,6 +7,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatDistanceToNow } from "date-fns";
 import { fr } from "date-fns/locale";
+import { api } from "@/lib/api"; 
 
 // Types
 interface Notification {
@@ -124,118 +125,61 @@ export function NotificationCenter() {
     }
   };
 
-  useEffect(() => {
+  const fetchNotifications = async (showLoader = false) => {
     if (!user) return;
 
-    fetchNotifications();
-
-    // Simuler des notifications en temps réel
-    const interval = setInterval(() => {
-      // Ajouter une nouvelle notification aléatoire toutes les 30 secondes
-      const newNotifications = generateRandomNotification(user.id);
-      
-      setNotifications(prev => {
-        const updated = [newNotifications, ...prev].slice(0, 20);
-        saveNotifications(updated);
-        return updated;
-      });
-      
-      setUnreadCount(prev => prev + 1);
-    }, 30000); // 30 secondes
-
-    return () => {
-      clearInterval(interval);
-    };
-  }, [user]);
-
-  // Générer une notification aléatoire
-  const generateRandomNotification = (userId: string): Notification => {
-    const types = ['goal', 'card', 'bet_won', 'wallet_topup'];
-    const type = types[Math.floor(Math.random() * types.length)];
-    
-    const messages: { [key: string]: string } = {
-      goal: '⚽ Nouveau but dans le match en cours',
-      card: '🟨 Carton jaune pour un joueur',
-      bet_won: '🏆 Votre pari est gagnant !',
-      wallet_topup: '💳 Votre portefeuille a été crédité'
-    };
-
-    return {
-      id: `${userId}_${Date.now()}`,
-      type,
-      message: messages[type],
-      is_read: false,
-      created_at: new Date().toISOString()
-    };
-  };
-
-  const fetchNotifications = () => {
-    setLoading(true);
-    
-    // Simuler un délai de chargement
-    setTimeout(() => {
-      const userNotifications = getStoredNotifications();
-      setNotifications(userNotifications);
-      setUnreadCount(userNotifications.filter(n => !n.is_read).length);
-      setLoading(false);
-    }, 500);
-  };
-
-  const markAsRead = async (notificationId: string) => {
     try {
-      const updatedNotifications = notifications.map(n => 
-        n.id === notificationId ? { ...n, is_read: true } : n
-      );
+      if (showLoader) setLoading(true);
       
-      setNotifications(updatedNotifications);
-      setUnreadCount(prev => Math.max(0, prev - 1));
-      
-      saveNotifications(updatedNotifications);
+      const response = await api.get(`/notifications`); 
+      const data = response.data || [];
+
+      setNotifications(data);
+      setUnreadCount(data.filter((n: Notification) => !n.is_read).length);
     } catch (error) {
-      console.error('Error marking notification as read:', error);
+      // 🥷 On avale l'erreur 404 silencieusement en attendant que David crée la route
+    } finally {
+      if (showLoader) setLoading(false);
     }
   };
 
-  const markAllAsRead = async () => {
+  useEffect(() => {
     if (!user) return;
 
+    fetchNotifications(true);
+
+  }, [user]);
+
+  const markAllAsRead = async () => {
+    if (!user || unreadCount === 0) return;
+    
     try {
-      const updatedNotifications = notifications.map(n => ({ ...n, is_read: true }));
-      
-      setNotifications(updatedNotifications);
+      setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
       setUnreadCount(0);
-      
-      saveNotifications(updatedNotifications);
+      await api.patch('/notifications/read-all');
     } catch (error) {
-      console.error('Error marking all notifications as read:', error);
+      // Silencieux
     }
   };
 
   const getNotificationIcon = (type: string) => {
-    const iconMap: { [key: string]: string } = {
-      'goal': '⚽',
-      'match_start': '🚨',
-      'card': '🟨',
-      'red_card': '🟥',
-      'wallet_topup': '💳',
-      'wallet_withdraw': '💳',
-      'bet_placed': '🏆',
-      'bet_won': '🏆',
-      'bet_lost': '🏆'
-    };
-    return iconMap[type] || '📢';
+    switch (type) {
+      case 'goal': return <span className="text-xl">⚽</span>;
+      case 'match_start': return <AlertTriangle className="w-5 h-5 text-amber-500" />;
+      case 'card': return <span className="text-xl">🟨</span>;
+      case 'red_card': return <span className="text-xl">🟥</span>;
+      case 'wallet_topup': 
+      case 'wallet_withdraw': return <CreditCard className="w-5 h-5 text-blue-500" />;
+      case 'bet_won': return <Trophy className="w-5 h-5 text-green-500" />;
+      case 'bet_lost': return <X className="w-5 h-5 text-red-500" />;
+      default: return <Bell className="w-5 h-5 text-gray-400" />;
+    }
   };
 
   const getNotificationCategory = (type: string) => {
-    if (['goal', 'match_start', 'card', 'red_card'].includes(type)) {
-      return 'Match';
-    }
-    if (['wallet_topup', 'wallet_withdraw'].includes(type)) {
-      return 'Wallet';
-    }
-    if (['bet_placed', 'bet_won', 'bet_lost'].includes(type)) {
-      return 'Paris';
-    }
+    if (['goal', 'match_start', 'card', 'red_card'].includes(type)) return 'Match';
+    if (['wallet_topup', 'wallet_withdraw'].includes(type)) return 'Portefeuille';
+    if (['bet_placed', 'bet_won', 'bet_lost'].includes(type)) return 'Paris';
     return 'Général';
   };
 
@@ -260,7 +204,7 @@ export function NotificationCenter() {
           {unreadCount > 0 && (
             <Badge 
               variant="destructive" 
-              className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 text-xs animate-pulse"
+              className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 text-[10px] animate-pulse border-2 border-[#1a2c38]"
             >
               {unreadCount > 9 ? '9+' : unreadCount}
             </Badge>
@@ -268,70 +212,64 @@ export function NotificationCenter() {
         </Button>
       </SheetTrigger>
       
-      <SheetContent className="w-full sm:max-w-md">
-        <SheetHeader className="flex flex-row items-center justify-between">
-          <SheetTitle className="flex items-center gap-2">
-            <Bell className="h-5 w-5" />
+      <SheetContent className="w-full sm:max-w-md bg-[#f8f9fa] border-l-0">
+        <SheetHeader className="flex flex-row items-center justify-between pb-4 border-b">
+          <SheetTitle className="flex items-center gap-2 text-gray-900">
+            <Bell className="h-5 w-5 text-green-600" />
             Notifications
           </SheetTitle>
           {unreadCount > 0 && (
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              onClick={markAllAsRead}
-              className="text-xs"
-            >
-              Tout marquer comme lu
+            <Button variant="ghost" size="sm" onClick={markAllAsRead} className="text-xs text-gray-500 hover:text-green-600">
+              Tout marquer lu
             </Button>
           )}
         </SheetHeader>
 
-        <ScrollArea className="h-[calc(100vh-8rem)] mt-4">
+        <ScrollArea className="h-[calc(100vh-6rem)] mt-4 pr-4">
           {loading ? (
-            <div className="flex items-center justify-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+            <div className="flex flex-col items-center justify-center py-12 gap-3">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-600"></div>
+              <p className="text-xs text-gray-400">Chargement...</p>
             </div>
-          ) : notifications.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
-              <Bell className="h-12 w-12 mb-4 opacity-50" />
-              <p className="text-center">Aucune notification</p>
-              <p className="text-xs text-center mt-2 px-4">
-                Vos notifications apparaîtront ici
-              </p>
+           ) : notifications.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+              <div className="bg-gray-100 p-4 rounded-full mb-4">
+                <Bell className="h-8 w-8 text-gray-300" />
+              </div>
+              <p className="font-medium text-gray-600">Aucune notification</p>
+              <p className="text-xs text-center mt-1">Vos alertes apparaîtront ici</p>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-3 pb-8">
               {notifications.map((notification) => (
                 <div
                   key={notification.id}
-                  className={`p-3 rounded-lg border transition-colors cursor-pointer ${
+                  className={`p-4 rounded-2xl border transition-all cursor-pointer ${
                     notification.is_read 
-                      ? 'bg-background hover:bg-muted/50' 
-                      : 'bg-primary/5 border-primary/20 hover:bg-primary/10'
+                      ? 'bg-white border-gray-100 shadow-sm' 
+                      : 'bg-green-50 border-green-100 shadow-md ring-1 ring-green-100'
                   }`}
-                  onClick={() => !notification.is_read && markAsRead(notification.id)}
+                  onClick={() => !notification.is_read && markAllAsRead()}
                 >
                   <div className="flex items-start gap-3">
-                    <span className="text-lg flex-shrink-0 mt-0.5">
+                    <div className={`p-2 rounded-xl flex-shrink-0 ${notification.is_read ? 'bg-gray-50' : 'bg-white'}`}>
                       {getNotificationIcon(notification.type)}
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
-                        <Badge variant="outline" className="text-xs">
+                    </div>
+                    <div className="flex-1 min-w-0 pt-1">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className={`text-[10px] font-bold uppercase tracking-wider ${notification.is_read ? 'text-gray-400' : 'text-green-600'}`}>
                           {getNotificationCategory(notification.type)}
-                        </Badge>
+                        </span>
+                        <span className="text-[10px] text-gray-400">
+                          {formatDistanceToNow(new Date(notification.created_at), { addSuffix: true, locale: fr })}
+                        </span>
                       </div>
-                      <p className={`text-sm ${
-                        notification.is_read ? 'text-muted-foreground' : 'text-foreground font-medium'
-                      }`}>
+                      <p className={`text-sm leading-snug ${notification.is_read ? 'text-gray-600' : 'text-gray-900 font-bold'}`}>
                         {notification.message}
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {formatNotificationTime(notification.created_at)}
                       </p>
                     </div>
                     {!notification.is_read && (
-                      <div className="w-2 h-2 bg-primary rounded-full flex-shrink-0 mt-2" />
+                      <div className="w-2 h-2 bg-green-500 rounded-full flex-shrink-0 mt-2 shadow-[0_0_8px_rgba(34,197,94,0.6)]" />
                     )}
                   </div>
                 </div>

@@ -1,25 +1,36 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useAuth } from './AuthContext';
+import { api } from '@/lib/api';
 import { useWallet } from './WalletContext';
 import { useToast } from '@/hooks/use-toast';
 // import { addAdminLog } from '@/components/admin/AdminLogs';
 
 export interface ComboBetSelection {
+  id: string; 
   matchId: string;
+  betId?: string; 
   homeTeam: string;
   awayTeam: string;
-  prediction: '1' | 'X' | '2';
+  prediction: string;
   odds: number;
   startTime: string;
+  homeTeamLogo?: string;
+  awayTeamLogo?: string;
+  homeScore?: number;
+  awayScore?: number;
+  status?: string;
+  leagueName?: string;
 }
 
 interface ComboBetContextType {
   selections: ComboBetSelection[];
   addSelection: (selection: ComboBetSelection) => void;
   removeSelection: (matchId: string) => void;
+  removeSelectionById: (selectionId: string) => void;
   clearSelections: () => void;
+  loadSelections: (newSelections: ComboBetSelection[]) => void;
   isSelected: (matchId: string) => boolean;
-  getSelectedPrediction: (matchId: string) => '1' | 'X' | '2' | null;
+  getSelectedPrediction: (matchId: string) => string | null;
   getTotalOdds: () => number;
   getPotentialWin: (amount: number) => number;
   placeComboBet: (amount: number) => Promise<boolean>;
@@ -60,52 +71,34 @@ export function ComboBetProvider({ children }: { children: React.ReactNode }) {
   const [maxSelections, setMaxSelections] = useState(0);
   const [userBets, setUserBets] = useState<ComboBetHistory[]>([]);
   const { user } = useAuth();
-  const { refreshWallet } = useWallet();
+  
+  const { refreshWallet, balance } = useWallet(); 
   const { toast } = useToast();
 
-  // Charger les sélections depuis localStorage
   useEffect(() => {
     const saved = localStorage.getItem(SELECTIONS_STORAGE_KEY);
     if (saved) {
       try {
         setSelections(JSON.parse(saved));
       } catch (error) {
-        console.error('Error loading combo bet selections:', error);
       }
     }
   }, []);
 
-  // Sauvegarder les sélections dans localStorage
   useEffect(() => {
     localStorage.setItem(SELECTIONS_STORAGE_KEY, JSON.stringify(selections));
   }, [selections]);
 
-  // Charger l'historique des paris pour l'utilisateur connecté
   useEffect(() => {
-    if (user) {
-      loadUserBets();
-    }
-  }, [user]);
-
-  // Calculer le nombre maximum de sélections (nombre de matchs à venir)
-  useEffect(() => {
-    const getUpcomingMatchesCount = () => {
+    const fetchMaxSelections = async () => {
       try {
-        const stored = localStorage.getItem(MATCHES_STORAGE_KEY);
-        if (stored) {
-          const matches = JSON.parse(stored);
-          const upcomingCount = matches.filter((m: any) => m.status === 'upcoming').length;
-          setMaxSelections(upcomingCount);
-        } else {
-          setMaxSelections(DEFAULT_MATCHES.length);
-        }
+        const response = await api.get('/matchs', { params: { status: 'upcoming' } });
+        const upcomingMatches = response.data.filter((match: any) => match.status === 'upcoming');
+        setMaxSelections(upcomingMatches.length);
       } catch (error) {
-        console.error('Error counting upcoming matches:', error);
-        setMaxSelections(DEFAULT_MATCHES.length);
       }
     };
-
-    getUpcomingMatchesCount();
+    fetchMaxSelections();
   }, []);
 
   const loadUserBets = () => {
@@ -123,181 +116,89 @@ export function ComboBetProvider({ children }: { children: React.ReactNode }) {
 
   const addSelection = (selection: ComboBetSelection) => {
     setSelections(prev => {
-      const existing = prev.find(s => s.matchId === selection.matchId);
-      if (existing) {
-        // Remplacer la sélection existante
-        return prev.map(s => s.matchId === selection.matchId ? selection : s);
+      const existingIndex = prev.findIndex(s => s.id === selection.id);
+      if (existingIndex >= 0) {
+        const newSelections = [...prev];
+        newSelections[existingIndex] = selection;
+        return newSelections;
       }
       return [...prev, selection];
     });
   };
 
-  const removeSelection = (matchId: string) => {
-    setSelections(prev => prev.filter(s => s.matchId !== matchId));
-  };
-
-  const clearSelections = () => {
-    setSelections([]);
-    localStorage.removeItem(SELECTIONS_STORAGE_KEY);
-  };
-
-  const isSelected = (matchId: string) => {
-    return selections.some(s => s.matchId === matchId);
-  };
-
-  const getSelectedPrediction = (matchId: string): '1' | 'X' | '2' | null => {
-    const selection = selections.find(s => s.matchId === matchId);
-    return selection ? selection.prediction : null;
-  };
-
-  const getTotalOdds = () => {
-    return selections.reduce((total, selection) => total * selection.odds, 1);
-  };
-
-  const getPotentialWin = (amount: number) => {
-    if (selections.length === 0) return 0;
-    return Math.round(amount * getTotalOdds());
-  };
-
-  const checkMatchesAvailability = (matchIds: string[]): { available: boolean; unavailableMatches: string[] } => {
-    try {
-      const stored = localStorage.getItem(MATCHES_STORAGE_KEY);
-      let matches = stored ? JSON.parse(stored) : DEFAULT_MATCHES;
-      
-      const unavailableMatches = matchIds.filter(id => {
-        const match = matches.find((m: any) => m.id === id);
-        return !match || match.status !== 'upcoming';
-      });
-
-      return {
-        available: unavailableMatches.length === 0,
-        unavailableMatches
-      };
-    } catch (error) {
-      console.error('Error checking matches availability:', error);
-      return { available: false, unavailableMatches: matchIds };
-    }
-  };
+  const removeSelection = (matchId: string) => setSelections(prev => prev.filter(s => s.matchId !== matchId));
+  const removeSelectionById = (selectionId: string) => setSelections(prev => prev.filter(s => s.id !== selectionId));
+  const clearSelections = () => { setSelections([]); localStorage.removeItem(STORAGE_KEY); };
+  const loadSelections = (newSelections: ComboBetSelection[]) => setSelections(newSelections);
+  const isSelected = (matchId: string) => selections.some(s => s.matchId === matchId);
+  const getSelectedPrediction = (matchId: string) => selections.find(s => s.matchId === matchId)?.prediction || null;
+  const getTotalOdds = () => selections.reduce((total, selection) => total * selection.odds, 1);
+  const getPotentialWin = (amount: number) => selections.length === 0 ? 0 : Math.round(amount * getTotalOdds());
 
   const placeComboBet = async (amount: number): Promise<boolean> => {
     if (!user) {
-      toast({
-        title: "Erreur",
-        description: "Vous devez être connecté pour parier",
-        variant: "destructive",
-      });
+      toast({ title: "Erreur", description: "Vous devez être connecté pour parier", variant: "destructive" });
       return false;
     }
-
-    if (selections.length < 2) {
-      toast({
-        title: "Erreur",
-        description: "Vous devez sélectionner au moins 2 matchs pour un pari combiné",
-        variant: "destructive",
-      });
+    if (selections.length < 1) {
+      toast({ title: "Erreur", description: "Votre coupon est vide", variant: "destructive" });
       return false;
     }
-
-    if (amount < 100 || amount > 50000) {
-      toast({
-        title: "Erreur",
-        description: "Le montant doit être entre 100 et 50 000 FCFA",
-        variant: "destructive",
-      });
+    if (amount < 90 || amount > 4890000) {
+      toast({ title: "Erreur", description: "Le montant doit être entre 90 et 4 890 000 FCFA", variant: "destructive" });
+      return false;
+    }
+    if (balance < amount) {
+      toast({ title: "Solde insuffisant", description: `Votre solde est de ${balance.toLocaleString()} F.`, variant: "destructive" });
       return false;
     }
 
     try {
-      // Simuler un délai de traitement
-      await new Promise(resolve => setTimeout(resolve, 1000));
-
-      // Vérifier que tous les matchs sont disponibles
-      const matchIds = selections.map(s => s.matchId);
-      const { available, unavailableMatches } = checkMatchesAvailability(matchIds);
-
-      if (!available) {
-        toast({
-          title: "Erreur",
-          description: `Certains matchs ne sont plus disponibles : ${unavailableMatches.join(', ')}`,
-          variant: "destructive",
-        });
-        return false;
-      }
-
-      // Vérifier le solde du portefeuille
-      const wallets = JSON.parse(localStorage.getItem('admin_wallets') || '[]');
-      const userWallet = wallets.find((w: any) => w.id === user.id);
-
-      if (!userWallet || userWallet.balance < amount) {
-        toast({
-          title: "Solde insuffisant",
-          description: "Votre solde est insuffisant pour placer ce pari combiné",
-          variant: "destructive"
-        });
-        return false;
-      }
-
-      // Mettre à jour le solde du portefeuille
-      const updatedWallets = wallets.map((w: any) => 
-        w.id === user.id 
-          ? { ...w, balance: w.balance - amount, updated_at: new Date().toISOString() }
-          : w
-      );
-      localStorage.setItem('admin_wallets', JSON.stringify(updatedWallets));
-
-      // Calculer le gain potentiel
-      const totalOdds = getTotalOdds();
-      const potentialWin = Math.round(amount * totalOdds);
-
-      // Créer le pari combiné
-      const newBet: ComboBetHistory = {
-        id: `bet_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        user_id: user.id,
-        amount,
-        total_odds: totalOdds,
-        potential_win: potentialWin,
-        status: 'pending',
-        selections: [...selections],
-        created_at: new Date().toISOString()
+      const mapPredictionToType = (p: string): string => {
+        const rawVal = p.includes(':') ? p.split(':')[1].trim() : p;
+        if (rawVal === '1' || rawVal === 'V1') return 'V1';
+        if (rawVal === 'X' || rawVal === 'Nul' || rawVal === 'Match Nul') return 'X';
+        if (rawVal === '2' || rawVal === 'V2') return 'V2';
+        return rawVal;
       };
 
-      // Sauvegarder dans l'historique
-      const existingBets = JSON.parse(localStorage.getItem(BETS_HISTORY_STORAGE_KEY) || '[]');
-      const updatedBets = [newBet, ...existingBets];
-      localStorage.setItem(BETS_HISTORY_STORAGE_KEY, JSON.stringify(updatedBets));
+      // 1. Calculs globaux du Coupon (la facture)
+      const totalOdds = Number(getTotalOdds().toFixed(2));
+      const potentialWin = getPotentialWin(amount);
 
-      // Créer une transaction
-      const transactions = JSON.parse(localStorage.getItem('admin_transactions') || '[]');
-      const newTransaction = {
-        id: `trans_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        user_id: user.id,
-        amount: -amount,
-        type: 'bet',
-        description: `Pari combiné (${selections.length} sélections) - ${selections.map(s => `${s.homeTeam} vs ${s.awayTeam}`).join(', ')}`,
-        created_at: new Date().toISOString()
-      };
-      transactions.unshift(newTransaction);
-      localStorage.setItem('admin_transactions', JSON.stringify(transactions));
-
-      // Ajouter un log admin
-      // addAdminLog({
-      //   admin_user_id: 'system',
-      //   action: 'Pari combiné placé',
-      //   details: {
-      //     user_id: user.id,
-      //     amount,
-      //     selections_count: selections.length,
-      //     total_odds: totalOdds,
-      //     potential_win: potentialWin
-      //   }
-      // });
-
-      toast({
-        title: "Pari combiné placé !",
-        description: `Votre pari combiné de ${amount.toLocaleString('fr-FR')} FCFA a été placé avec succès. Gain potentiel : ${potentialWin.toLocaleString('fr-FR')} FCFA`,
+      // 2. Création de la liste des CouponBets (les articles de la facture)
+      const couponBets = selections.map(s => {
+        const predictionType = mapPredictionToType(s.prediction);
+        return {
+          bet: s.betId || s.matchId,
+          selectedOptions: {
+            [predictionType]: Number(s.odds)
+          }
+        };
       });
 
-      // Rafraîchir le portefeuille
+      // 3. Assemblage du payload final exactement comme le JSON de David
+      const couponPayload = {
+        user: user.id, 
+        amount: amount,
+        couponBets: couponBets, 
+        totalOdds: totalOdds,
+        gains: potentialWin,
+        etat: "PENDING"
+      };
+
+      // 4. Envoi à l'API unique !
+      await api.post('/coupons', couponPayload);
+      
+      const isSimple = selections.length === 1;
+      toast({ 
+        title: isSimple ? "Pari placé !" : "Pari combiné placé !", 
+        description: `Votre ticket a été validé avec succès.`, 
+        className: "bg-white border-green-500" 
+      });
+
+      // 5. Action commune en cas de succès
+      clearSelections();
       await refreshWallet();
       
       // Vider les sélections
@@ -309,11 +210,10 @@ export function ComboBetProvider({ children }: { children: React.ReactNode }) {
       return true;
 
     } catch (error: any) {
-      console.error('Error placing combo bet:', error);
-      
+      const errorMessage = error.response?.data?.message || "Erreur interne du serveur.";
       toast({
-        title: "Erreur",
-        description: error?.message || "Une erreur est survenue lors du placement du pari",
+        title: "Erreur de pari",
+        description: Array.isArray(errorMessage) ? errorMessage.join(', ') : errorMessage,
         variant: "destructive",
       });
       return false;
@@ -326,18 +226,9 @@ export function ComboBetProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <ComboBetContext.Provider value={{
-      selections,
-      addSelection,
-      removeSelection,
-      clearSelections,
-      isSelected,
-      getSelectedPrediction,
-      getTotalOdds,
-      getPotentialWin,
-      placeComboBet,
-      maxSelections,
-      userBets,
-      getUserBets
+      selections, addSelection, removeSelection, removeSelectionById, clearSelections,
+      loadSelections, isSelected, getSelectedPrediction, getTotalOdds, getPotentialWin,
+      placeComboBet, maxSelections
     }}>
       {children}
     </ComboBetContext.Provider>
@@ -346,8 +237,6 @@ export function ComboBetProvider({ children }: { children: React.ReactNode }) {
 
 export function useComboBet() {
   const context = useContext(ComboBetContext);
-  if (context === undefined) {
-    throw new Error('useComboBet must be used within a ComboBetProvider');
-  }
+  if (context === undefined) throw new Error('useComboBet must be used within a ComboBetProvider');
   return context;
 }

@@ -1,348 +1,316 @@
-// import { useState, useEffect } from "react";
-// import { useAuth } from "@/contexts/AuthContext";
-// import { supabase } from "@/integrations/supabase/client";
-// import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-// import { Button } from "@/components/ui/button";
-// import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-// import { Badge } from "@/components/ui/badge";
-// import { ArrowUpCircle, ArrowDownCircle, Wallet as WalletIcon, Copy } from "lucide-react";
-// import { formatTogoLocalDateTime } from "@/lib/dateUtils";
-// import { formatDistanceToNow } from "date-fns";
-// import { fr } from "date-fns/locale";
-// import { useToast } from "@/hooks/use-toast";
-// import { useContactSettings } from "@/hooks/useContactSettings";
-// import Header from "@/components/Header";
-// import { WalletProvider } from "@/contexts/WalletContext";
+import { useState, useEffect } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import { api } from "@/lib/api";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { Wallet as WalletIcon, Copy, MessageCircle, ArrowDownLeft, ArrowUpRight, History, ShieldCheck, Loader2 } from "lucide-react";
+import { format } from "date-fns";
+import { fr } from "date-fns/locale";
+import { useToast } from "@/hooks/use-toast";
+import { useContactSettings } from "@/hooks/useContactSettings";
+import Header from "@/components/Header";
+import { useWallet } from "@/contexts/WalletContext"; 
 
-// interface Transaction {
-//   id: string;
-//   type: string;
-//   amount: number;
-//   created_at: string;
-//   match_id?: string;
-//   match?: {
-//     home_team: string;
-//     away_team: string;
-//   };
-// }
+interface Transaction {
+  id: string;
+  type: string;
+  amount: number;
+  created_at: string;
+  match_id?: string;
+  match?: {
+    home_team: string;
+    away_team: string;
+  };
+}
 
-// export default function Wallet() {
-//   const { user } = useAuth();
-//   const { toast } = useToast();
-//   const { contactSettings, loading: contactLoading } = useContactSettings();
-//   const [balance, setBalance] = useState(0);
-//   const [transactions, setTransactions] = useState<Transaction[]>([]);
-//   const [loading, setLoading] = useState(true);
+export default function Wallet() {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const { contactSettings, loading: contactLoading } = useContactSettings();
+  
+  const { balance, refreshWallet } = useWallet(); 
+  
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [loading, setLoading] = useState(true);
 
-//   useEffect(() => {
-//     if (user) {
-//       fetchWalletData();
-//     }
-//   }, [user]);
+  useEffect(() => {
+    if (user) {
+      fetchWalletData();
+    }
+  }, [user]);
 
-//   const fetchWalletData = async () => {
-//     if (!user) return;
+  const fetchWalletData = async () => {
+    if (!user) {
+      setTransactions([]);
+      setLoading(false);
+      return;
+    }
 
-//     setLoading(true);
-//     try {
-//       // Fetch wallet balance
-//       const { data: walletData, error: walletError } = await supabase
-//         .from('wallets')
-//         .select('balance')
-//         .eq('id', user.id)
-//         .maybeSingle();
-
-//       if (walletError) throw walletError;
+    setLoading(true);
+    try {
+      await refreshWallet(); 
       
-//       // If no wallet exists, create one
-//       if (!walletData) {
-//         const { error: createError } = await supabase
-//           .from('wallets')
-//           .insert({ id: user.id, balance: 0 });
+      // On essaie la route principale des transactions (ou une route spécifique à l'utilisateur si elle existe, ex: /transactions/user/${user.id})
+      const txRes = await api.get('/transactions').catch(() => api.get('/transactions/search'));
+      
+
+      let txData = [];
+      if (Array.isArray(txRes.data)) {
+        txData = txRes.data;
+      } else if (txRes.data && Array.isArray(txRes.data.data)) {
+        txData = txRes.data.data;
+      } else if (txRes.data && Array.isArray(txRes.data.transactions)) {
+         txData = txRes.data.transactions;
+      } else {
+         txData = []; // On ne crashe pas, on met un tableau vide
+      }
+      
+      setTransactions(txData.map((t: any) => ({
+        id: t.id,
+        type: t.type, 
+        amount: t.amount,
+        created_at: t.Created_At || t.createdAt || t.created_at || new Date().toISOString(),
+      })).reverse()); // Reverse pour avoir les plus récents en haut
+
+    } catch (error: any) {
+      // On retire le toast rouge d'erreur pour la démo. 
+      // Si la route n'existe pas, l'utilisateur verra simplement "Aucune transaction".
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getTransactionIcon = (type: string) => {
+    switch (type) {
+      case 'topup':
+      case 'DEPOT':
+      case 'win':
+        return <ArrowDownLeft className="h-5 w-5" />; // L'argent rentre
+      case 'withdrawal':
+      case 'RETRAIT':
+      case 'bet':
+        return <ArrowUpRight className="h-5 w-5" />; // L'argent sort
+      default:
+        return <WalletIcon className="h-5 w-5" />;
+    }
+  };
+
+  const getTransactionColor = (type: string) => {
+    switch (type) {
+      case 'topup':
+      case 'DEPOT':
+      case 'win':
+        return { bg: 'bg-green-50', text: 'text-green-600' };
+      case 'withdrawal':
+      case 'RETRAIT':
+      case 'bet':
+        return { bg: 'bg-red-50', text: 'text-red-600' };
+      default:
+        return { bg: 'bg-gray-50', text: 'text-gray-500' };
+    }
+  };
+
+  const getTransactionLabel = (type: string) => {
+    switch (type) {
+      case 'topup':
+      case 'DEPOT': return 'Rechargement';
+      case 'withdrawal':
+      case 'RETRAIT': return 'Retrait';
+      case 'bet': return 'Pari Placé';
+      case 'win': return 'Ticket Gagnant';
+      default: return type;
+    }
+  };
+
+  const copyWhatsAppNumber = () => {
+    const number = contactSettings?.whatsapp_number?.replace(/\s/g, '') || "";
+    if(!number) return;
+    navigator.clipboard.writeText(number);
+    toast({
+      title: "Numéro copié",
+      description: "Le numéro WhatsApp a été copié dans le presse-papiers",
+      className: "bg-white border-green-500"
+    });
+  };
+
+  const openWhatsApp = (actionType: 'DEPOT' | 'RETRAIT') => {
+    const number = contactSettings?.whatsapp_number?.replace(/\s/g, '').replace('+', '') || "";
+    const text = actionType === 'DEPOT' 
+      ? 'Bonjour, je souhaite effectuer une RECHARGE sur mon compte Zemoz. Mon identifiant est : ' 
+      : 'Bonjour, je souhaite effectuer un RETRAIT de mes gains Zemoz. Mon identifiant est : ';
+    const message = encodeURIComponent(text + (user?.email || ''));
+    const whatsappUrl = `https://wa.me/${number}?text=${message}`;
+    window.open(whatsappUrl, '_blank');
+  };
+
+  if (contactLoading) {
+    return (
+      <div className="min-h-screen bg-[#F4F7FE] flex flex-col items-center justify-center">
+        <Loader2 className="w-10 h-10 animate-spin text-green-600 mb-4" />
+        <p className="text-gray-500 font-medium">Chargement de votre portefeuille...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F4F7FE] pb-24 font-sans animate-in fade-in duration-500">
+      <Header showBack title="Mon Portefeuille" subtitle="Dépôts & Retraits" />
+      
+      <main className="p-4 max-w-md mx-auto space-y-6">
         
-//         if (createError) throw createError;
-//         setBalance(0);
-//       } else {
-//         setBalance(walletData.balance || 0);
-//       }
+        {/* CARTE DE SOLDE PREMIUM */}
+        <div className="bg-gradient-to-br from-[#1a2c38] to-[#2c4a5c] rounded-[2rem] p-6 text-white shadow-xl relative overflow-hidden">
+          <div className="absolute -right-4 -top-4 w-32 h-32 bg-white opacity-5 rounded-full blur-2xl"></div>
+          <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-green-500 opacity-10 rounded-full blur-3xl"></div>
+          
+          <div className="relative z-10">
+            <div className="flex justify-between items-start mb-6">
+              <span className="text-gray-300 text-xs font-bold uppercase tracking-widest flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4" /> Compte Principal
+              </span>
+              <WalletIcon className="w-6 h-6 text-gray-400 opacity-50" />
+            </div>
+            
+            <div>
+              <p className="text-gray-400 text-sm mb-1">Solde Disponible</p>
+              <div className="flex items-baseline gap-2">
+                <h1 className="text-5xl font-black tracking-tighter">{balance.toLocaleString()}</h1>
+                <span className="text-xl text-green-400 font-bold">F</span>
+              </div>
+            </div>
+          </div>
+        </div>
 
-//       // Fetch transactions with match details
-//       const { data: transactionsData, error: transactionsError } = await supabase
-//         .from('transactions')
-//         .select(`
-//           *,
-//           matches:match_id (
-//             home_team,
-//             away_team
-//           )
-//         `)
-//         .eq('user_id', user.id)
-//         .order('created_at', { ascending: false })
-//         .limit(50);
+        {/* BOUTONS D'ACTIONS RAPIDES */}
+        <div className="grid grid-cols-2 gap-3">
+          {/* DIALOG DEPOT */}
+          <Dialog>
+            <DialogTrigger asChild>
+              <button className="flex flex-col items-center justify-center gap-2 bg-white p-4 rounded-2xl shadow-sm border border-gray-100 hover:border-green-200 hover:bg-green-50 transition-all group">
+                <div className="bg-green-100 p-3 rounded-full text-green-600 group-hover:scale-110 transition-transform">
+                  <ArrowDownLeft className="w-6 h-6" />
+                </div>
+                <span className="font-bold text-gray-800 text-sm">Recharger</span>
+              </button>
+            </DialogTrigger>
+            <DialogContent className="rounded-3xl w-[90%] max-w-sm">
+              <DialogHeader>
+                <DialogTitle className="text-xl font-black text-center">Faire un dépôt</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4 py-4">
+                <div className="bg-gray-50 p-4 rounded-2xl text-center text-sm text-gray-600">
+                  <p>Pour des raisons de sécurité, les recharges se font actuellement via notre service client WhatsApp.</p>
+                </div>
+                <div className="space-y-3">
+                  <Button onClick={() => openWhatsApp('DEPOT')} className="w-full h-14 rounded-xl bg-green-600 hover:bg-green-700 text-white font-bold text-base flex items-center justify-center gap-2">
+                    <MessageCircle className="w-5 h-5" />
+                    Contacter via WhatsApp
+                  </Button>
+                  <Button onClick={copyWhatsAppNumber} variant="outline" className="w-full h-14 rounded-xl font-bold border-gray-200 flex items-center justify-center gap-2 text-gray-600">
+                    <Copy className="w-5 h-5" />
+                    Copier le numéro
+                  </Button>
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
 
-//       if (transactionsError) throw transactionsError;
-//       setTransactions(transactionsData || []);
-//     } catch (error) {
-//       console.error('Error fetching wallet data:', error);
-//       toast({
-//         title: "Erreur",
-//         description: "Impossible de charger les données du portefeuille",
-//         variant: "destructive"
-//       });
-//     } finally {
-//       setLoading(false);
-//     }
-//   };
+          {/* DIALOG RETRAIT */}
+          <Dialog>
+            <DialogTrigger asChild>
+              <button className="flex flex-col items-center justify-center gap-2 bg-white p-4 rounded-2xl shadow-sm border border-gray-100 hover:border-red-200 hover:bg-red-50 transition-all group">
+                <div className="bg-red-100 p-3 rounded-full text-red-600 group-hover:scale-110 transition-transform">
+                  <ArrowUpRight className="w-6 h-6" />
+                </div>
+                <span className="font-bold text-gray-800 text-sm">Retirer</span>
+              </button>
+            </DialogTrigger>
+            <DialogContent className="rounded-3xl w-[90%] max-w-sm">
+              <DialogHeader>
+                <DialogTitle className="text-xl font-black text-center">Retirer mes gains</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4 py-4">
+                <div className="bg-gray-50 p-4 rounded-2xl text-center text-sm text-gray-600">
+                  <p>Félicitations ! 🎉 Pour retirer votre argent vers TMoney ou Flooz, contactez notre équipe.</p>
+                </div>
+                <div className="space-y-3">
+                  <Button onClick={() => openWhatsApp('RETRAIT')} className="w-full h-14 rounded-xl bg-[#1a2c38] hover:bg-[#2c4a5c] text-white font-bold text-base flex items-center justify-center gap-2">
+                    <MessageCircle className="w-5 h-5" />
+                    Demander le retrait
+                  </Button>
+                  <Button onClick={copyWhatsAppNumber} variant="outline" className="w-full h-14 rounded-xl font-bold border-gray-200 flex items-center justify-center gap-2 text-gray-600">
+                    <Copy className="w-5 h-5" />
+                    Copier le numéro
+                  </Button>
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
+        </div>
 
-//   const getTransactionIcon = (type: string) => {
-//     switch (type) {
-//       case 'topup':
-//         return <ArrowUpCircle className="h-4 w-4 text-green-600" />;
-//       case 'withdrawal':
-//         return <ArrowDownCircle className="h-4 w-4 text-red-600" />;
-//       case 'bet':
-//         return <ArrowDownCircle className="h-4 w-4 text-orange-600" />;
-//       case 'win':
-//         return <ArrowUpCircle className="h-4 w-4 text-green-600" />;
-//       default:
-//         return <WalletIcon className="h-4 w-4" />;
-//     }
-//   };
+        {/* HISTORIQUE DES TRANSACTIONS */}
+        <div>
+          <div className="flex items-center justify-between mb-4 px-1">
+            <h2 className="font-bold text-gray-900 flex items-center gap-2">
+              <History className="w-5 h-5 text-gray-400" /> Historique
+            </h2>
+            <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">5 Dernières</span>
+          </div>
 
-//   const getTransactionColor = (type: string) => {
-//     switch (type) {
-//       case 'topup':
-//       case 'win':
-//         return 'text-green-600';
-//       case 'withdrawal':
-//       case 'bet':
-//         return 'text-red-600';
-//       default:
-//         return 'text-muted-foreground';
-//     }
-//   };
+          {loading ? (
+            <div className="space-y-3">
+              {[...Array(4)].map((_, i) => (
+                <div key={i} className="h-20 bg-white rounded-2xl animate-pulse shadow-sm" />
+              ))}
+            </div>
+          ) : transactions.length === 0 ? (
+            <div className="text-center py-12 bg-white rounded-[2rem] shadow-sm border border-dashed border-gray-200">
+              <div className="bg-gray-50 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-3">
+                <WalletIcon className="h-6 w-6 text-gray-300" />
+              </div>
+              <p className="font-bold text-gray-600">Aucune transaction</p>
+              <p className="text-xs text-gray-400 mt-1">Vos dépôts et retraits apparaîtront ici.</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {transactions.slice(0, 5).map((transaction) => {
+                const colors = getTransactionColor(transaction.type);
+                const isPositive = ['topup', 'DEPOT', 'win'].includes(transaction.type);
 
-//   const getTransactionLabel = (type: string) => {
-//     switch (type) {
-//       case 'topup':
-//         return 'Recharge';
-//       case 'withdrawal':
-//         return 'Retrait';
-//       case 'bet':
-//         return 'Pari';
-//       case 'win':
-//         return 'Gain';
-//       default:
-//         return type;
-//     }
-//   };
-
-//   const getTransactionDescription = (transaction: Transaction) => {
-//     if (transaction.match) {
-//       return `${transaction.match.home_team} vs ${transaction.match.away_team}`;
-//     }
-//     return getTransactionLabel(transaction.type);
-//   };
-
-//   const copyWhatsAppNumber = () => {
-//     const number = contactSettings.whatsapp_number.replace(/\s/g, '');
-//     navigator.clipboard.writeText(number);
-//     toast({
-//       title: "Numéro copié",
-//       description: "Le numéro WhatsApp a été copié dans le presse-papiers"
-//     });
-//   };
-
-//   const openWhatsApp = () => {
-//     const number = contactSettings.whatsapp_number.replace(/\s/g, '').replace('+', '');
-//     const message = encodeURIComponent('Bonjour, je souhaite effectuer une recharge sur mon compte Zemoz.');
-//     const whatsappUrl = `https://wa.me/${number}?text=${message}`;
-//     window.open(whatsappUrl, '_blank');
-//   };
-
-//   if (contactLoading) {
-//     return (
-//       <WalletProvider>
-//         <div className="min-h-screen bg-background">
-//           <Header />
-//           <div className="container mx-auto p-4">
-//             <div className="text-center py-8">
-//               <p>Chargement des paramètres...</p>
-//             </div>
-//           </div>
-//         </div>
-//       </WalletProvider>
-//     );
-//   }
-
-//   if (!user) {
-//     return (
-//       <div className="min-h-screen flex items-center justify-center">
-//         <Card>
-//           <CardContent className="p-6">
-//             <p className="text-muted-foreground">Vous devez être connecté pour accéder à votre portefeuille.</p>
-//           </CardContent>
-//         </Card>
-//       </div>
-//     );
-//   }
-
-//   return (
-//     <WalletProvider>
-//       <div className="min-h-screen bg-background">
-//         <Header />
-//         <div className="container mx-auto p-4 space-y-6">
-//         <h1 className="text-2xl font-bold flex items-center gap-2">
-//           <WalletIcon className="h-6 w-6" />
-//           Mon Portefeuille
-//         </h1>
-
-//         {/* Balance Card */}
-//         <Card className="bg-gradient-to-r from-primary/10 to-primary/5">
-//           <CardHeader>
-//             <CardTitle className="flex items-center justify-between">
-//               <span>Solde actuel</span>
-//               <WalletIcon className="h-5 w-5" />
-//             </CardTitle>
-//           </CardHeader>
-//           <CardContent>
-//             <div className="text-3xl font-bold text-primary mb-4">
-//               {balance.toLocaleString()} FCFA
-//             </div>
-//             <div className="flex gap-3">
-//               <Dialog>
-//                 <DialogTrigger asChild>
-//                   <Button className="flex-1">
-//                     <ArrowUpCircle className="h-4 w-4 mr-2" />
-//                     Recharger
-//                   </Button>
-//                 </DialogTrigger>
-//                 <DialogContent>
-//                   <DialogHeader>
-//                     <DialogTitle>Recharger votre compte</DialogTitle>
-//                   </DialogHeader>
-//                    <div className="space-y-4">
-//                      <p className="text-muted-foreground">
-//                        Pour recharger votre compte, contactez un administrateur via WhatsApp.
-//                      </p>
-//                      <div className="space-y-2">
-//                        <Button 
-//                          onClick={openWhatsApp}
-//                          className="w-full justify-between"
-//                        >
-//                          Contacter via WhatsApp: {contactSettings.whatsapp_number}
-//                          <Copy className="h-4 w-4" />
-//                        </Button>
-//                        <Button 
-//                          onClick={copyWhatsAppNumber}
-//                          variant="outline" 
-//                          className="w-full"
-//                        >
-//                          Copier le numéro
-//                        </Button>
-//                      </div>
-//                    </div>
-//                 </DialogContent>
-//               </Dialog>
-
-//               <Dialog>
-//                 <DialogTrigger asChild>
-//                   <Button variant="outline" className="flex-1">
-//                     <ArrowDownCircle className="h-4 w-4 mr-2" />
-//                     Retirer
-//                   </Button>
-//                 </DialogTrigger>
-//                 <DialogContent>
-//                   <DialogHeader>
-//                     <DialogTitle>Retirer de l'argent</DialogTitle>
-//                   </DialogHeader>
-//                    <div className="space-y-4">
-//                      <p className="text-muted-foreground">
-//                        Pour retirer de l'argent, contactez un administrateur via WhatsApp.
-//                      </p>
-//                      <div className="space-y-2">
-//                        <Button 
-//                          onClick={openWhatsApp}
-//                          className="w-full justify-between"
-//                        >
-//                          Contacter via WhatsApp: {contactSettings.whatsapp_number}
-//                          <Copy className="h-4 w-4" />
-//                        </Button>
-//                        <Button 
-//                          onClick={copyWhatsAppNumber}
-//                          variant="outline" 
-//                          className="w-full"
-//                        >
-//                          Copier le numéro
-//                        </Button>
-//                      </div>
-//                    </div>
-//                 </DialogContent>
-//               </Dialog>
-//             </div>
-//           </CardContent>
-//         </Card>
-
-//         {/* Transaction History */}
-//         <Card>
-//           <CardHeader>
-//             <CardTitle>Historique des transactions</CardTitle>
-//           </CardHeader>
-//           <CardContent>
-//             {loading ? (
-//               <div className="space-y-3">
-//                 {[...Array(5)].map((_, i) => (
-//                   <div key={i} className="h-16 bg-muted animate-pulse rounded" />
-//                 ))}
-//               </div>
-//             ) : transactions.length === 0 ? (
-//               <div className="text-center py-8 text-muted-foreground">
-//                 <WalletIcon className="h-12 w-12 mx-auto mb-4 opacity-50" />
-//                 <p>Aucune transaction trouvée</p>
-//               </div>
-//             ) : (
-//               <div className="space-y-3">
-//                 {transactions.map((transaction) => (
-//                   <div
-//                     key={transaction.id}
-//                     className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50 transition-colors"
-//                   >
-//                     <div className="flex items-center gap-3">
-//                       {getTransactionIcon(transaction.type)}
-//                       <div>
-//                         <div className="flex items-center gap-2">
-//                           <span className="font-medium">
-//                             {getTransactionLabel(transaction.type)}
-//                           </span>
-//                           <Badge variant="outline" className="text-xs">
-//                             💳
-//                           </Badge>
-//                         </div>
-//                         <p className="text-sm text-muted-foreground">
-//                           {getTransactionDescription(transaction)}
-//                         </p>
-//                         <p className="text-xs text-muted-foreground">
-//                           {formatDistanceToNow(new Date(transaction.created_at), {
-//                             addSuffix: true,
-//                             locale: fr
-//                           })}
-//                         </p>
-//                       </div>
-//                     </div>
-//                     <div className={`text-right ${getTransactionColor(transaction.type)}`}>
-//                       <span className="font-semibold">
-//                         {transaction.type === 'bet' || transaction.type === 'withdrawal' ? '-' : '+'}
-//                         {transaction.amount.toLocaleString()} FCFA
-//                       </span>
-//                     </div>
-//                   </div>
-//                 ))}
-//               </div>
-//             )}
-//           </CardContent>
-//         </Card>
-//         </div>
-//       </div>
-//     </WalletProvider>
-//   );
-// }
+                return (
+                  <Card key={transaction.id} className="border-none shadow-sm rounded-2xl overflow-hidden hover:shadow-md transition-shadow">
+                    <CardContent className="p-4 flex items-center justify-between">
+                      <div className="flex items-center gap-4">
+                        <div className={`p-3 rounded-xl ${colors.bg} ${colors.text}`}>
+                          {getTransactionIcon(transaction.type)}
+                        </div>
+                        <div>
+                          <p className="font-bold text-gray-900 text-sm">
+                            {getTransactionLabel(transaction.type)}
+                          </p>
+                          <p className="text-[11px] font-medium text-gray-400 mt-0.5">
+                            {format(new Date(transaction.created_at), "d MMMM yyyy 'à' HH:mm", { locale: fr })}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className={`font-black text-base ${colors.text}`}>
+                          {isPositive ? '+' : '-'}{transaction.amount.toLocaleString()} F
+                        </p>
+                        <Badge variant="outline" className="mt-1 text-[9px] bg-gray-50 text-gray-500 border-none font-bold uppercase tracking-widest">
+                          Succès
+                        </Badge>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}

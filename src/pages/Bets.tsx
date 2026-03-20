@@ -1,482 +1,199 @@
-// import { useState, useEffect } from "react";
-// import { useAuth } from "@/contexts/AuthContext";
-// import { supabase } from "@/integrations/supabase/client";
-// import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-// import { Badge } from "@/components/ui/badge";
-// import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-// import { Trophy, TrendingUp, Target, Clock, Layers } from "lucide-react";
-// import { formatDistanceToNow } from "date-fns";
-// import { fr } from "date-fns/locale";
-// import { useToast } from "@/hooks/use-toast";
-// import Header from "@/components/Header";
-// import { WalletProvider } from "@/contexts/WalletContext";
+import React, { useState, useEffect, useMemo } from "react";
+import { api } from "@/lib/api";
+import { TrendingUp, Target, Activity, ShieldCheck } from "lucide-react";
+import Header from "@/components/Header";
+import { useWallet } from "@/contexts/WalletContext";
+import { useAuth } from "@/contexts/AuthContext";
+import { BettingHistory } from "@/components/BettingHistory";
+import { Badge } from "@/components/ui/badge"; 
 
-// interface ComboBet {
-//   id: string;
-//   amount: number;
-//   total_odds: number;
-//   potential_win: number;
-//   status: string;
-//   created_at: string;
-//   combo_bet_lines: Array<{
-//     id: string;
-//     prediction: string;
-//     odds: number;
-//     matches: {
-//       id: string;
-//       home_team: string;
-//       away_team: string;
-//       status: string;
-//       home_score?: number;
-//       away_score?: number;
-//     };
-//   }>;
-// }
+export default function Bets() {
+  const { user } = useAuth();
+  const { balance } = useWallet();
+  const [coupons, setCoupons] = useState<any[]>([]);
+  const [allPlayers, setAllPlayers] = useState<any[]>([]);
+  const [allTeams, setAllTeams] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
-// export default function Bets() {
-//   const { user } = useAuth();
-//   const { toast } = useToast();
-//   const [comboBets, setComboBets] = useState<ComboBet[]>([]);
-//   const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    const fetchCoupons = async () => {
+      if (!user?.id) {
+        setLoading(false);
+        return;
+      }
+      try {
+        // On récupère à la fois les paris normaux et les paris spéciaux (Tournoi Coupons)
+        const [regularRes, tournoiRes] = await Promise.allSettled([
+          api.get(`/users/coupons/${user.id}`),
+          api.get(`/tournoi-coupons/search`, { params: { user: user.id } }).catch(() => api.get('/tournoi-coupons'))
+        ]);
 
-//   useEffect(() => {
-//     if (user) {
-//       fetchComboBets();
-//     }
-//   }, [user]);
+        const regularCoupons = regularRes.status === 'fulfilled' ? (regularRes.value.data || []) : [];
+        
+        let rawTournoiCoupons = [];
+        if (tournoiRes.status === 'fulfilled') {
+          const tData = Array.isArray(tournoiRes.value.data) ? tournoiRes.value.data : (tournoiRes.value.data?.data || []);
+          // Filtrage local blindé au cas où l'API renvoie tous les tickets
+          rawTournoiCoupons = tData.filter((c: any) => {
+            const uId = c.user?.id || c.user || c.userId || c['user id'];
+            return uId === user.id;
+          });
+        }
 
-//   const fetchComboBets = async () => {
-//     if (!user) return;
+        // DÉGUISEMENT : On transforme les paris spéciaux pour que BettingHistory les comprenne !
+        const tournoiCoupons = rawTournoiCoupons.map((c: any) => {
+          const formattedBets = (c.tournoiCouponBets || []).map((tb: any) => {
+            let parsedOptions = tb.selectedOptions || {};
+            if (typeof parsedOptions === 'string') {
+              try { parsedOptions = JSON.parse(parsedOptions); } catch (e) { parsedOptions = {}; }
+            }
+            
+            const optionKey = Object.keys(parsedOptions)[0] || '';
+            const optionOdd = Object.values(parsedOptions)[0] || 1;
+            const cat = tb.bet?.category || '';
+            
+            const isWinner = cat === 'COMPETITION_WINNER';
+            
+            return {
+              id: tb.id || Math.random().toString(),
+              type: optionKey, // Le nom de l'équipe ou du joueur choisi s'affichera ici
+              odd: optionOdd,
+              category: cat,
+              match: {
+                home: { name: isWinner ? '🏆 Vainqueur' : '⚽ Buteur' },
+                away: { name: 'Golden Bet' },
+                etat: 'EN_COURS',
+                date: c.createdAt || c.created_at || c.Created_At || new Date().toISOString()
+              }
+            };
+          });
 
-//     setLoading(true);
-//     try {
-//       const { data, error } = await supabase
-//         .from('combo_bets')
-//         .select(`
-//           *,
-//           combo_bet_lines (
-//             id,
-//             prediction,
-//             odds,
-//             matches:match_id (
-//               id,
-//               home_team,
-//               away_team,
-//               status,
-//               home_score,
-//               away_score
-//             )
-//           )
-//         `)
-//         .eq('user_id', user.id)
-//         .order('created_at', { ascending: false });
+          return {
+            ...c,
+            couponBets: formattedBets, // Le composant Historique lit "couponBets", donc on le nourrit !
+            isGoldenCard: true
+          };
+        });
 
-//       if (error) throw error;
-      
-//       setComboBets(data || []);
-//     } catch (error) {
-//       console.error('Error fetching combo bets:', error);
-//       toast({
-//         title: "Erreur",
-//         description: "Impossible de charger vos paris combinés",
-//         variant: "destructive"
-//       });
-//     } finally {
-//       setLoading(false);
-//     }
-//   };
+        // On fusionne les deux listes et on les trie du plus récent au plus ancien
+        const mergedCoupons = [...regularCoupons, ...tournoiCoupons].sort((a: any, b: any) => {
+          const dateA = new Date(a.createdAt || a.created_at || a.Created_At || 0).getTime();
+          const dateB = new Date(b.createdAt || b.created_at || b.Created_At || 0).getTime();
+          return dateB - dateA;
+        });
 
-//   const pendingBets = comboBets.filter(bet => bet.status === 'pending');
-//   const wonBets = comboBets.filter(bet => bet.status === 'won');
-//   const lostBets = comboBets.filter(bet => bet.status === 'lost');
-//   const settledBets = comboBets.filter(bet => bet.status !== 'pending');
+        setCoupons(mergedCoupons);
+      } catch (error) {
+      } finally {
+        setLoading(false);
+      }
+    };
 
-//   // Calculs économiques
-//   const totalPotentialWinnings = pendingBets.reduce((sum, bet) => sum + (bet.potential_win || bet.amount * bet.total_odds), 0);
-//   const totalStaked = pendingBets.reduce((sum, bet) => sum + bet.amount, 0);
-//   const totalWinnings = wonBets.reduce((sum, bet) => sum + (bet.potential_win || bet.amount * bet.total_odds), 0);
-//   const totalLost = lostBets.reduce((sum, bet) => sum + bet.amount, 0);
-//   const netProfit = totalWinnings - totalLost;
+    const fetchPlayersAndTeams = async () => {
+      try {
+        const [pRes, tRes] = await Promise.all([
+          api.get('/players').catch(() => ({ data: [] })),
+          api.get('/teams').catch(() => ({ data: [] }))
+        ]);
+        
+        setAllPlayers(Array.isArray(pRes.data) ? pRes.data : pRes.data?.data || []);
+        setAllTeams(Array.isArray(tRes.data) ? tRes.data : tRes.data?.data || []);
+      } catch (error) {}
+    };
 
-//   // Statistiques globales
-//   const totalBetsAmount = comboBets.reduce((sum, bet) => sum + bet.amount, 0);
-//   const winRate = comboBets.length > 0 ? ((wonBets.length / (wonBets.length + lostBets.length)) * 100) || 0 : 0;
+    fetchCoupons();
+    fetchPlayersAndTeams();
+  }, [user]);
 
-//   const getPredictionLabel = (prediction: string) => {
-//     switch (prediction) {
-//       case '1':
-//         return 'Victoire domicile';
-//       case '2':
-//         return 'Victoire extérieur';
-//       case 'X':
-//         return 'Match nul';
-//       default:
-//         return prediction;
-//     }
-//   };
+  const allBets = coupons.map(c => {
+    // On prend en compte les différentes manières d'écrire l'état et les gains selon si c'est un pari normal ou un tournoi
+    const etat = (c.etat || c.state || 'PENDING').toUpperCase();
+    let status = 'pending';
+    if (etat === 'GAGNER' || etat === 'WON' || c.isWon) status = 'won';
+    if (etat === 'PERDU' || etat === 'LOST') status = 'lost';
 
-//   const getResultBadge = (result: string) => {
-//     switch (result) {
-//       case 'won':
-//         return <Badge className="bg-green-100 text-green-800 hover:bg-green-100">✅ Gagné</Badge>;
-//       case 'lost':
-//         return <Badge variant="destructive">❌ Perdu</Badge>;
-//       case 'pending':
-//         return <Badge variant="secondary">⏳ En attente</Badge>;
-//       default:
-//         return <Badge variant="outline">{result}</Badge>;
-//     }
-//   };
+    return {
+      amount: Number(c.amount) || 0,
+      potentialWin: Number(c.gains || c.potentialGain) || 0,
+      status: status
+    };
+  });
 
-//   const getMatchScore = (match: ComboBet['combo_bet_lines'][0]['matches']) => {
-//     if (match.status === 'upcoming') {
-//       return 'À venir';
-//     }
-//     if (match.home_score !== null && match.away_score !== null) {
-//       return `${match.home_score} - ${match.away_score}`;
-//     }
-//     return match.status;
-//   };
+  const wonBets = allBets.filter(bet => bet.status === 'won');
+  const lostBets = allBets.filter(bet => bet.status === 'lost');
 
-//   if (!user) {
-//     return (
-//       <div className="min-h-screen flex items-center justify-center">
-//         <Card>
-//           <CardContent className="p-6">
-//             <p className="text-muted-foreground">Vous devez être connecté pour voir vos paris.</p>
-//           </CardContent>
-//         </Card>
-//       </div>
-//     );
-//   }
+  // Calculs économiques
+  const totalStaked = allBets.reduce((sum, bet) => sum + bet.amount, 0);
+  const totalWinnings = wonBets.reduce((sum, bet) => sum + bet.potentialWin, 0);
+  const totalLost = lostBets.reduce((sum, bet) => sum + bet.amount, 0);
+  
+  // Formule ROI
+  const realNetProfit = totalWinnings - totalStaked;
+  const roi = totalStaked > 0 ? ((realNetProfit / totalStaked) * 100).toFixed(1) : '0.0';
 
-//   return (
-//     <WalletProvider>
-//       <div className="min-h-screen bg-background">
-//         <Header />
-//         <div className="container mx-auto p-4 space-y-6">
-//           <h1 className="text-2xl font-bold flex items-center gap-2">
-//             <Layers className="h-6 w-6" />
-//             Mes Paris Combinés
-//           </h1>
+  return (
+      <div className="min-h-screen bg-[#F4F7FE] pb-24 font-sans animate-in fade-in duration-500">
+        <Header showBack title="Mes Paris" subtitle="Historique & Statistiques" />
+        
+        <main className="p-4 max-w-md mx-auto space-y-6">
+          
+          {/* CARTE DE STATISTIQUES PREMIUM */}
+          <div className="bg-gradient-to-br from-[#1a2c38] to-[#2c4a5c] rounded-[2rem] p-6 text-white shadow-xl relative overflow-hidden">
+            <div className="absolute -right-4 -top-4 w-32 h-32 bg-white opacity-5 rounded-full blur-2xl"></div>
+            <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-blue-500 opacity-10 rounded-full blur-3xl"></div>
 
-//           {/* Statistics Cards */}
-//           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-//             <Card>
-//               <CardHeader className="pb-2">
-//                 <CardTitle className="text-sm font-medium flex items-center gap-2">
-//                   <TrendingUp className="h-4 w-4" />
-//                   Gains potentiels
-//                 </CardTitle>
-//               </CardHeader>
-//               <CardContent>
-//                 <div className="text-2xl font-bold text-green-600">
-//                   {totalPotentialWinnings.toLocaleString()} FCFA
-//                 </div>
-//                 <p className="text-xs text-muted-foreground">
-//                   {pendingBets.length} paris en cours
-//                 </p>
-//               </CardContent>
-//             </Card>
+            <div className="relative z-10">
+              <div className="flex justify-between items-center mb-6">
+                <span className="text-gray-300 text-xs font-bold uppercase tracking-widest flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-blue-400" /> Bilan Global
+                </span>
+              </div>
 
-//             <Card>
-//               <CardHeader className="pb-2">
-//                 <CardTitle className="text-sm font-medium flex items-center gap-2">
-//                   <Target className="h-4 w-4" />
-//                   Misé en cours
-//                 </CardTitle>
-//               </CardHeader>
-//               <CardContent>
-//                 <div className="text-2xl font-bold text-orange-600">
-//                   {totalStaked.toLocaleString()} FCFA
-//                 </div>
-//                 <p className="text-xs text-muted-foreground">
-//                   Total des mises actives
-//                 </p>
-//               </CardContent>
-//             </Card>
+              <div className="mb-6">
+                <p className="text-gray-400 text-sm mb-1 font-medium">Solde Actuel</p>
+                <div className="flex items-baseline gap-2">
+                  <h1 className="text-4xl font-black tracking-tighter">{balance.toLocaleString()}</h1>
+                  <span className="text-xl text-blue-400 font-bold">F</span>
+                </div>
+              </div>
 
-//             <Card>
-//               <CardHeader className="pb-2">
-//                 <CardTitle className="text-sm font-medium flex items-center gap-2">
-//                   <Trophy className="h-4 w-4" />
-//                   Bénéfice Net
-//                 </CardTitle>
-//               </CardHeader>
-//               <CardContent>
-//                 <div className={`text-2xl font-bold ${netProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-//                   {(netProfit >= 0 ? '+' : '')}{netProfit.toLocaleString()} FCFA
-//                 </div>
-//                 <p className="text-xs text-muted-foreground">
-//                   {wonBets.length}G / {lostBets.length}P
-//                 </p>
-//               </CardContent>
-//             </Card>
+              {/* GRID DES STATS */}
+              <div className="grid grid-cols-3 gap-4 pt-5 border-t border-white/10">
+                <div className="space-y-1.5">
+                  <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider flex items-center gap-1">
+                    <Target className="w-3 h-3 text-gray-300" /> Misé
+                  </p>
+                  <p className="text-white font-bold text-sm">{totalStaked.toLocaleString()} F</p>
+                </div>
+                
+                <div className="space-y-1.5">
+                  <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider flex items-center gap-1">
+                    <Activity className="w-3 h-3 text-red-400" /> Perdu
+                  </p>
+                  <p className="text-red-400 font-bold text-sm">{totalLost.toLocaleString()} F</p>
+                </div>
+                
+                <div className="space-y-1.5">
+                  <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider flex items-center gap-1">
+                    <TrendingUp className={`w-3 h-3 ${parseFloat(roi) >= 0 ? 'text-green-400' : 'text-red-400'}`} /> ROI
+                  </p>
+                  <Badge 
+                    variant="outline" 
+                    className={`font-black text-xs border-none px-2 py-0.5 ${parseFloat(roi) >= 0 ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}
+                  >
+                    {parseFloat(roi) > 0 ? '+' : ''}{roi}%
+                  </Badge>
+                </div>
+              </div>
+            </div>
+          </div>
 
-//             <Card>
-//               <CardHeader className="pb-2">
-//                 <CardTitle className="text-sm font-medium flex items-center gap-2">
-//                   <Layers className="h-4 w-4" />
-//                   Statistiques
-//                 </CardTitle>
-//               </CardHeader>
-//               <CardContent>
-//                 <div className="text-2xl font-bold text-blue-600">
-//                   {winRate.toFixed(1)}%
-//                 </div>
-//                 <p className="text-xs text-muted-foreground">
-//                   Taux de réussite • {comboBets.length} paris
-//                 </p>
-//               </CardContent>
-//             </Card>
-//           </div>
-
-//           {/* Summary Card */}
-//           <Card className="bg-gradient-to-r from-blue-50 to-purple-50">
-//             <CardContent className="p-4">
-//               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
-//                 <div>
-//                   <div className="text-sm text-muted-foreground">Total Misé</div>
-//                   <div className="text-lg font-bold">{totalBetsAmount.toLocaleString()} FCFA</div>
-//                 </div>
-//                 <div>
-//                   <div className="text-sm text-muted-foreground">Total Gagné</div>
-//                   <div className="text-lg font-bold text-green-600">{totalWinnings.toLocaleString()} FCFA</div>
-//                 </div>
-//                 <div>
-//                   <div className="text-sm text-muted-foreground">Total Perdu</div>
-//                   <div className="text-lg font-bold text-red-600">{totalLost.toLocaleString()} FCFA</div>
-//                 </div>
-//                 <div>
-//                   <div className="text-sm text-muted-foreground">ROI</div>
-//                   <div className={`text-lg font-bold ${netProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-//                     {totalBetsAmount > 0 ? ((netProfit / totalBetsAmount) * 100).toFixed(1) : '0.0'}%
-//                   </div>
-//                 </div>
-//               </div>
-//             </CardContent>
-//           </Card>
-
-//           {/* Bets Tabs */}
-//           <Tabs defaultValue="pending" className="w-full">
-//             <TabsList className="grid w-full grid-cols-3">
-//               <TabsTrigger value="pending">
-//                 <Clock className="h-4 w-4 mr-2" />
-//                 En cours ({pendingBets.length})
-//               </TabsTrigger>
-//               <TabsTrigger value="won">
-//                 <Trophy className="h-4 w-4 mr-2" />
-//                 Gagnés ({wonBets.length})
-//               </TabsTrigger>
-//               <TabsTrigger value="lost">
-//                 <Target className="h-4 w-4 mr-2" />
-//                 Perdus ({lostBets.length})
-//               </TabsTrigger>
-//             </TabsList>
-
-//             <TabsContent value="pending" className="space-y-4">
-//               {loading ? (
-//                 <div className="space-y-3">
-//                   {[...Array(3)].map((_, i) => (
-//                     <div key={i} className="h-32 bg-muted animate-pulse rounded" />
-//                   ))}
-//                 </div>
-//               ) : pendingBets.length === 0 ? (
-//                 <Card>
-//                   <CardContent className="p-8 text-center">
-//                     <Clock className="h-12 w-12 mx-auto mb-4 text-muted-foreground opacity-50" />
-//                     <p className="text-muted-foreground">Aucun pari combiné en cours</p>
-//                     <p className="text-sm text-muted-foreground mt-2">
-//                       Placez votre premier pari combiné !
-//                     </p>
-//                   </CardContent>
-//                 </Card>
-//               ) : (
-//                 pendingBets.map((bet) => (
-//                   <Card key={bet.id} className="hover:shadow-md transition-shadow border-l-4 border-l-orange-400">
-//                     <CardContent className="p-4">
-//                       <div className="flex items-start justify-between mb-4">
-//                         <div className="flex items-center gap-2">
-//                           <Layers className="h-5 w-5 text-orange-600" />
-//                           <span className="font-semibold">Pari Combiné #{bet.id.slice(-6)}</span>
-//                           {getResultBadge(bet.status)}
-//                         </div>
-//                         <div className="text-right">
-//                           <div className="text-sm text-muted-foreground">Mise</div>
-//                           <div className="font-semibold">{bet.amount.toLocaleString()} FCFA</div>
-//                           <div className="text-sm text-muted-foreground mt-1">Cote totale: {bet.total_odds.toFixed(2)}</div>
-//                           <div className="font-semibold text-green-600">
-//                             Gain: {(bet.potential_win || bet.amount * bet.total_odds).toLocaleString()} FCFA
-//                           </div>
-//                         </div>
-//                       </div>
-                      
-//                       <div className="space-y-3">
-//                         {bet.combo_bet_lines.map((line, index) => (
-//                           <div key={line.id} className="bg-gray-50 p-3 rounded-lg">
-//                             <div className="flex items-center justify-between">
-//                               <div>
-//                                 <div className="font-medium text-sm">
-//                                   {line.matches.home_team} vs {line.matches.away_team}
-//                                 </div>
-//                                 <div className="text-xs text-muted-foreground mt-1">
-//                                   {getPredictionLabel(line.prediction)} • Cote: {line.odds} • {getMatchScore(line.matches)}
-//                                 </div>
-//                               </div>
-//                               <Badge variant="outline" className="text-xs">
-//                                 Match {index + 1}
-//                               </Badge>
-//                             </div>
-//                           </div>
-//                         ))}
-//                       </div>
-                      
-//                       <p className="text-xs text-muted-foreground mt-3">
-//                         Placé {formatDistanceToNow(new Date(bet.created_at), {
-//                           addSuffix: true,
-//                           locale: fr
-//                         })}
-//                       </p>
-//                     </CardContent>
-//                   </Card>
-//                 ))
-//               )}
-//             </TabsContent>
-
-//             <TabsContent value="won" className="space-y-4">
-//               {loading ? (
-//                 <div className="space-y-3">
-//                   {[...Array(3)].map((_, i) => (
-//                     <div key={i} className="h-32 bg-muted animate-pulse rounded" />
-//                   ))}
-//                 </div>
-//               ) : wonBets.length === 0 ? (
-//                 <Card>
-//                   <CardContent className="p-8 text-center">
-//                     <Trophy className="h-12 w-12 mx-auto mb-4 text-muted-foreground opacity-50" />
-//                     <p className="text-muted-foreground">Aucun pari combiné gagné</p>
-//                   </CardContent>
-//                 </Card>
-//               ) : (
-//                 wonBets.map((bet) => (
-//                   <Card key={bet.id} className="hover:shadow-md transition-shadow border-l-4 border-l-green-400">
-//                     <CardContent className="p-4">
-//                       <div className="flex items-start justify-between mb-4">
-//                         <div className="flex items-center gap-2">
-//                           <Layers className="h-5 w-5 text-green-600" />
-//                           <span className="font-semibold">Pari Combiné #{bet.id.slice(-6)}</span>
-//                           {getResultBadge(bet.status)}
-//                         </div>
-//                         <div className="text-right">
-//                           <div className="text-sm text-muted-foreground">Mise</div>
-//                           <div className="font-semibold">{bet.amount.toLocaleString()} FCFA</div>
-//                           <div className="text-sm text-muted-foreground mt-1">Cote totale: {bet.total_odds.toFixed(2)}</div>
-//                           <div className="font-semibold text-green-600">
-//                             +{(bet.potential_win || bet.amount * bet.total_odds).toLocaleString()} FCFA
-//                           </div>
-//                         </div>
-//                       </div>
-                      
-//                       <div className="space-y-3">
-//                         {bet.combo_bet_lines.map((line, index) => (
-//                           <div key={line.id} className="bg-green-50 p-3 rounded-lg">
-//                             <div className="flex items-center justify-between">
-//                               <div>
-//                                 <div className="font-medium text-sm">
-//                                   {line.matches.home_team} vs {line.matches.away_team}
-//                                 </div>
-//                                 <div className="text-xs text-muted-foreground mt-1">
-//                                   {getPredictionLabel(line.prediction)} • Cote: {line.odds} • {getMatchScore(line.matches)}
-//                                 </div>
-//                               </div>
-//                               <Badge variant="outline" className="text-xs bg-green-100">
-//                                 ✅ Match {index + 1}
-//                               </Badge>
-//                             </div>
-//                           </div>
-//                         ))}
-//                       </div>
-                      
-//                       <p className="text-xs text-muted-foreground mt-3">
-//                         Placé {formatDistanceToNow(new Date(bet.created_at), {
-//                           addSuffix: true,
-//                           locale: fr
-//                         })}
-//                       </p>
-//                     </CardContent>
-//                   </Card>
-//                 ))
-//               )}
-//             </TabsContent>
-
-//             <TabsContent value="lost" className="space-y-4">
-//               {loading ? (
-//                 <div className="space-y-3">
-//                   {[...Array(3)].map((_, i) => (
-//                     <div key={i} className="h-32 bg-muted animate-pulse rounded" />
-//                   ))}
-//                 </div>
-//               ) : lostBets.length === 0 ? (
-//                 <Card>
-//                   <CardContent className="p-8 text-center">
-//                     <Target className="h-12 w-12 mx-auto mb-4 text-muted-foreground opacity-50" />
-//                     <p className="text-muted-foreground">Aucun pari combiné perdu</p>
-//                   </CardContent>
-//                 </Card>
-//               ) : (
-//                 lostBets.map((bet) => (
-//                   <Card key={bet.id} className="hover:shadow-md transition-shadow border-l-4 border-l-red-400">
-//                     <CardContent className="p-4">
-//                       <div className="flex items-start justify-between mb-4">
-//                         <div className="flex items-center gap-2">
-//                           <Layers className="h-5 w-5 text-red-600" />
-//                           <span className="font-semibold">Pari Combiné #{bet.id.slice(-6)}</span>
-//                           {getResultBadge(bet.status)}
-//                         </div>
-//                         <div className="text-right">
-//                           <div className="text-sm text-muted-foreground">Mise</div>
-//                           <div className="font-semibold">{bet.amount.toLocaleString()} FCFA</div>
-//                           <div className="text-sm text-muted-foreground mt-1">Cote totale: {bet.total_odds.toFixed(2)}</div>
-//                           <div className="font-semibold text-red-600">
-//                             -{bet.amount.toLocaleString()} FCFA
-//                           </div>
-//                         </div>
-//                       </div>
-                      
-//                       <div className="space-y-3">
-//                         {bet.combo_bet_lines.map((line, index) => (
-//                           <div key={line.id} className="bg-red-50 p-3 rounded-lg">
-//                             <div className="flex items-center justify-between">
-//                               <div>
-//                                 <div className="font-medium text-sm">
-//                                   {line.matches.home_team} vs {line.matches.away_team}
-//                                 </div>
-//                                 <div className="text-xs text-muted-foreground mt-1">
-//                                   {getPredictionLabel(line.prediction)} • Cote: {line.odds} • {getMatchScore(line.matches)}
-//                                 </div>
-//                               </div>
-//                               <Badge variant="outline" className="text-xs bg-red-100">
-//                                 ❌ Match {index + 1}
-//                               </Badge>
-//                             </div>
-//                           </div>
-//                         ))}
-//                       </div>
-                      
-//                       <p className="text-xs text-muted-foreground mt-3">
-//                         Placé {formatDistanceToNow(new Date(bet.created_at), {
-//                           addSuffix: true,
-//                           locale: fr
-//                         })}
-//                       </p>
-//                     </CardContent>
-//                   </Card>
-//                 ))
-//               )}
-//             </TabsContent>
-//           </Tabs>
-//         </div>
-//       </div>
-//     </WalletProvider>
-//   );
-// }
+          {/* LISTE DES TICKETS (On passe les données en props !) */}
+          <div>
+            <BettingHistory coupons={coupons} loading={loading} allPlayers={allPlayers} allTeams={allTeams} />
+          </div>
+          
+        </main>
+      </div>
+  );
+}

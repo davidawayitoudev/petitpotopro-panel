@@ -49,21 +49,15 @@ export function useFavorites() {
     if (!user) return;
 
     try {
-      setLoading(true);
-      
-      // Simuler un délai de chargement
-      await new Promise(resolve => setTimeout(resolve, 300));
-      
-      const allFavorites = getAllFavorites();
-      const userFavorites = allFavorites
-        .filter(item => item.user_id === user.id)
-        .map(item => item.match_id);
-      
-      setFavorites(userFavorites);
+      const { data, error } = await supabase
+        .from('favorite_matches')
+        .select('match_id')
+        .eq('user_id', user.id);
+
+      if (error) throw error;
+      setFavorites((data || []).map(item => item.match_id));
     } catch (error) {
-      console.error('Error fetching favorites:', error);
-    } finally {
-      setLoading(false);
+      // 🥷 Échec silencieux
     }
   };
 
@@ -118,7 +112,6 @@ export function useFavorites() {
 
       return true;
     } catch (error: any) {
-      console.error('Error adding to favorites:', error);
       toast({
         title: "Erreur",
         description: "Impossible d'ajouter aux favoris",
@@ -157,7 +150,6 @@ export function useFavorites() {
 
       return true;
     } catch (error) {
-      console.error('Error removing from favorites:', error);
       toast({
         title: "Erreur",
         description: "Impossible de retirer des favoris",

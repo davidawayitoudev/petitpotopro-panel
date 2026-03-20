@@ -139,7 +139,6 @@ export const PhoneAuth: React.FC<PhoneAuthProps> = ({ onSuccess }) => {
       }, 1000);
 
     } catch (error) {
-      console.error('Error sending OTP:', error);
       toast({
         variant: "destructive",
         title: "Erreur d'envoi",
@@ -223,7 +222,6 @@ export const PhoneAuth: React.FC<PhoneAuthProps> = ({ onSuccess }) => {
       onSuccess(fullPhoneNumber);
 
     } catch (error) {
-      console.error('Error verifying OTP:', error);
       toast({
         variant: "destructive",
         title: "Erreur",

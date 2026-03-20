@@ -5,6 +5,7 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { CheckCircle, AlertCircle, Loader2, User, Mail, Calendar, MapPin } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { api } from '@/lib/api'; // Importer notre nouveau client API
 
 interface PersonalInfoFormProps {
   phoneNumber: string;
@@ -105,64 +106,42 @@ export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({
 
     setLoading(true);
 
+    // Le payload doit correspondre à votre DTO `UserRegisterDTO`
     const userData = {
-      firstName: formData.firstName.trim(),
-      lastName: formData.lastName.trim(),
-      username: formData.firstName.trim() + '_' + formData.lastName.trim(), // Generate username
-      age: parseInt(formData.age),
-      address: formData.email.trim() || 'Non spécifiée', // Use email as address for now
-      password
+      firstname: formData.firstName.trim(),
+      lastname: formData.lastName.trim(),
+      email: formData.email.trim() || null,
+      phone: phoneNumber,
+      password: password,
+      confirmPass: password, // L'API attend une confirmation
+      sex: 'MALE', // Valeur par défaut requise par l'API (ou ajouter un champ dans le formulaire)
+      country: 'Togo', // Valeur par défaut
+      avatar: '', // Chaîne vide pour l'instant
     };
 
     try {
-      console.log('Creating account with phone number:', phoneNumber);
-      console.log('User data:', userData);
-      console.log('Verified OTP:', verifiedOtp);
-
-      // Simuler un délai d'appel API
-      await new Promise(resolve => setTimeout(resolve, 1500));
-
-      // Simulation de vérification OTP
-      if (!verifiedOtp || verifiedOtp.length < 4) {
-        throw new Error('Code OTP invalide ou manquant');
-      }
-
-      // Simuler 10% de chance d'erreur
-      if (Math.random() < 0.1) {
-        throw new Error('Erreur simulée de création de compte');
-      }
-
-      // Vérifier si le numéro existe déjà (simulation)
-      const existingUser = mockUserDatabase.find(u => u.phoneNumber === phoneNumber);
-      if (existingUser) {
-        throw new Error('Un compte avec ce numéro de téléphone existe déjà');
-      }
-
-      // Ajouter l'utilisateur à la base de données mockée
-      mockUserDatabase.push({
-        phoneNumber,
-        password,
-        firstName: userData.firstName,
-        lastName: userData.lastName,
-        age: userData.age,
-        email: formData.email || undefined
-      });
-
-      console.log('User created successfully:', {
-        phoneNumber,
-        ...userData,
-        otpVerified: true
-      });
-
-      // Simulation de succès
-      toast({
-        title: "Compte créé avec succès!",
-        description: "Vous pouvez maintenant vous connecter avec votre numéro de téléphone."
-      });
+      console.log('Creating account with data:', userData);
       
-      onSuccess();
-      
-    } catch (error) {
+      // Remplacer l'appel de la fonction Supabase par un appel à l'API
+      // L'OTP a déjà été vérifié à l'étape précédente avec /auth/verifyOtp
+      const { data } = await api.post('/users/register', userData);
+
+      console.log('Response from /users/register:', { data });
+
+      if (data && data.id) { // Une réponse réussie contient un utilisateur avec un ID
+        toast({
+          title: "Compte créé avec succès!",
+          description: "Vous pouvez maintenant vous connecter avec votre numéro de téléphone."
+        });
+        onSuccess();
+      } else {
+        toast({
+          variant: "destructive",
+          title: "Erreur de création",
+          description: data?.message || "Erreur lors de la création du compte."
+        });
+      }
+    } catch (error: any) {
       console.error('Account creation error:', error);
       
       let errorMessage = "Une erreur inattendue s'est produite. Veuillez réessayer.";
@@ -174,7 +153,7 @@ export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({
       toast({
         variant: "destructive",
         title: "Erreur d'inscription",
-        description: errorMessage
+        description: error.response?.data?.message || "Une erreur inattendue s'est produite.",
       });
     } finally {
       setLoading(false);

@@ -1,314 +1,356 @@
+import React, { useState, useEffect } from "react";
+import Header from "@/components/Header";
+import MatchCard from "@/components/MatchCard";
+import { useAuth } from "@/contexts/AuthContext";
+import { Button } from "@/components/ui/button";
+import { useNavigate } from "react-router-dom";
+import { api } from '@/lib/api';
+import { Loader2, Trophy, MonitorPlay, Ticket, Calendar, Network, History } from "lucide-react";
+import { Toaster } from "@/components/ui/toaster";
+import { GoldenCard } from "@/components/GoldenCard";
+import { useWebSocket } from '@/contexts/WebSocketContext';
 
-// import { useState, useEffect } from "react";
-// import Header from "@/components/Header";
-// import MatchCard from "@/components/MatchCard";
-// import MatchFilters from "@/components/MatchFilters";
-// import { type Match } from "@/data/mockMatches";
-// import { WalletDisplay } from "@/components/WalletDisplay";
-// import { BettingHistory } from "@/components/BettingHistory";
-// import { WalletProvider } from "@/contexts/WalletContext";
-// import { Toaster } from "@/components/ui/toaster";
-// import { useAuth } from "@/contexts/AuthContext";
-// import { Button } from "@/components/ui/button";
-// import { useNavigate } from "react-router-dom";
-// import { useNotificationSimulator } from "@/hooks/useNotificationSimulator";
-// import { supabase } from "@/integrations/supabase/client";
-// import { useFavorites } from "@/hooks/useFavorites";
-// import { useRealtimeMatches } from "@/hooks/useRealtimeMatches";
-// import { Loader2, Activity } from "lucide-react";
-// import { useToast } from "@/hooks/use-toast";
-// import { FloatingComboBet } from "@/components/FloatingComboBet";
+const Index = () => {
+  const [initialMatches, setInitialMatches] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [currentTime, setCurrentTime] = useState(Date.now());
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const { lastMatchUpdate } = useWebSocket();
 
-// const Index = () => {
-//   const [activeFilter, setActiveFilter] = useState<"all" | "live" | "upcoming" | "finished">("all");
-//   const [initialMatches, setInitialMatches] = useState<any[]>([]);
-//   const [loading, setLoading] = useState(true);
-//   const [error, setError] = useState<string | null>(null);
-//   const { user, signOut } = useAuth();
-//   const navigate = useNavigate();
-//   const { favorites } = useFavorites();
-//   const { toast } = useToast();
-  
-//   // Utiliser le hook real-time
-//   const { 
-//     matches: realtimeMatches, 
-//     realtimeConnected, 
-//     reconnectAttempts,
-//     reconnectToRealtime 
-//   } = useRealtimeMatches(initialMatches);
-  
-//   // Simulate real-time notifications for demo
-//   useNotificationSimulator();
+  // Parseur ultra-robuste pour gérer toutes les imbrications { odds: "{...}" } de l'API
+  const parseOdds = (oddsData: any) => {
+    if (!oddsData) return {};
+    let parsed = oddsData;
+    if (typeof parsed === 'string') {
+      try { parsed = JSON.parse(parsed); } catch (e) { return {}; }
+    }
+    if (parsed?.odds) {
+      parsed = parsed.odds;
+      if (typeof parsed === 'string') {
+        try { parsed = JSON.parse(parsed); } catch (e) { return {}; }
+      }
+    }
+    return parsed;
+  };
 
-//   // Transform Supabase data to Match interface
-//   const transformMatch = (match: any): Match => {
-//     const matchDate = new Date(match.start_time);
-//     let startTime = '';
+  const getOddValue = (oddsObj: any, keys: string[]) => {
+    if (!oddsObj) return 0;
+    for (const key of keys) {
+      if (oddsObj[key] !== undefined && oddsObj[key] !== null) {
+        const val = Number(oddsObj[key]);
+        if (!isNaN(val) && val > 0) return val;
+      }
+    }
+    return 0;
+  };
+
+  const transformMatch = (match: any): any => {
+    const matchDate = new Date(match.date);
+    let startTime = '';
     
-//     if (match.status === 'upcoming') {
-//       startTime = matchDate.toLocaleString('fr-FR', {
-//         day: '2-digit',
-//         month: '2-digit',
-//         hour: '2-digit',
-//         minute: '2-digit'
-//       });
-//     } else if (match.status === 'finished') {
-//       startTime = matchDate.toLocaleDateString('fr-FR', {
-//         day: '2-digit',
-//         month: '2-digit'
-//       });
-//     } else {
-//       startTime = matchDate.toLocaleTimeString('fr-FR', {
-//         hour: '2-digit',
-//         minute: '2-digit'
-//       });
-//     }
+    const statusMap: Record<string, "upcoming" | "live" | "finished"> = {
+      'A_VENIR': 'upcoming',
+      'EN_COURS': 'live',
+      'MI_TEMPS': 'live',
+      'PAUSE': 'live',
+      'TERMINER': 'finished'
+    };
+    const status = statusMap[match.etat] || 'upcoming';
 
-//     return {
-//       id: match.id,
-//       homeTeam: match.home_team_rel?.name || match.home_team,
-//       awayTeam: match.away_team_rel?.name || match.away_team,
-//       homeTeamLogo: match.home_team_rel?.logo_url,
-//       awayTeamLogo: match.away_team_rel?.logo_url,
-//       homeScore: match.home_score,
-//       awayScore: match.away_score,
-//       status: match.status as "upcoming" | "live" | "finished",
-//       startTime,
-//       minute: match.minute,
-//       leagueName: match.league_name || "Championnat National",
-//       odds: match.odds_home && match.odds_draw && match.odds_away ? {
-//         home: Number(match.odds_home),
-//         draw: Number(match.odds_draw),
-//         away: Number(match.odds_away)
-//       } : undefined,
-//       originalStartTime: match.start_time
-//     };
-//   };
+    let displayStatus = 'LIVE';
+    let isPaused = false;
+    const pauseState = match.halfPauseState || match.half_pause_state;
+    
+    if (status === 'live') {
+      if (match.isTirAuxButs) displayStatus = 'Tirs au but';
+      else if (match.isProlongation) displayStatus = 'Prolongation';
+      else if (pauseState === 'SECOND_HALF') displayStatus = '2ème MT';
+      else if (pauseState === 'HALF_TIME' || match.etat === 'MI_TEMPS' || match.etat === 'PAUSE') { displayStatus = 'Pause'; isPaused = true; }
+      else displayStatus = '1ère MT'; // Remplacement du fallback par défaut
+    } else if (status === 'finished') {
+      displayStatus = 'Terminé';
+    }
 
-//   // Fetch initial matches from Supabase
-//   useEffect(() => {
-//     const fetchMatches = async () => {
-//       try {
-//         setLoading(true);
-//         setError(null);
+    if (status === 'upcoming') {
+      startTime = matchDate.toLocaleString('fr-FR', {
+        day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
+      });
+    } else if (status === 'finished') {
+      startTime = matchDate.toLocaleDateString('fr-FR', {
+        day: '2-digit', month: '2-digit'
+      });
+    } else {
+      startTime = matchDate.toLocaleTimeString('fr-FR', {
+        hour: '2-digit', minute: '2-digit'
+      });
+    }
+
+    const computeMinute = () => {
+      if (typeof match.minute === 'number' && match.minute > 0) return match.minute;
+      if (status === 'live') {
+        if (match.isTirAuxButs) return 120;
+        if (isPaused) return 45;
         
-//         const { data, error } = await supabase
-//           .from('matches')
-//           .select(`
-//             *,
-//             home_team_rel:teams!matches_home_team_id_fkey(name, logo_url),
-//             away_team_rel:teams!matches_away_team_id_fkey(name, logo_url)
-//           `)
-//           .order('start_time', { ascending: true });
-
-//         if (error) {
-//           console.error('Error fetching matches:', error);
-//           setError('Impossible de charger les matchs. Veuillez réessayer.');
-//           return;
-//         }
-
-//         // Set initial matches for real-time hook
-//         setInitialMatches(data || []);
-//       } catch (error) {
-//         console.error('Error fetching matches:', error);
-//         setError('Une erreur est survenue lors du chargement des matchs.');
-//       } finally {
-//         setLoading(false);
-//       }
-//     };
-
-//     fetchMatches();
-//   }, []);
-
-//   // Transform real-time matches
-//   const matches = realtimeMatches.map(transformMatch);
-
-//   // Filter and sort matches based on active filter
-//   const filteredMatches = matches
-//     .filter(match => {
-//       if (activeFilter === "all") return true;
-//       return match.status === activeFilter;
-//     })
-//     .sort((a, b) => {
-//       const statusPriority = { live: 3, upcoming: 2, finished: 1 };
-      
-//       if (activeFilter === "all") {
-//         const statusDiff = statusPriority[b.status] - statusPriority[a.status];
-//         if (statusDiff !== 0) return statusDiff;
-//       }
-      
-//       const aIsFavorite = favorites.includes(a.id);
-//       const bIsFavorite = favorites.includes(b.id);
-      
-//       if (aIsFavorite && !bIsFavorite) return -1;
-//       if (!aIsFavorite && bIsFavorite) return 1;
-      
-//       const aTime = new Date(a.originalStartTime || a.startTime).getTime();
-//       const bTime = new Date(b.originalStartTime || b.startTime).getTime();
-      
-//       if (a.status === 'finished') {
-//         return bTime - aTime;
-//       }
-//       return aTime - bTime;
-//     });
-
-//   // Count matches by status
-//   const liveCount = matches.filter(m => m.status === "live").length;
-//   const upcomingCount = matches.filter(m => m.status === "upcoming").length;
-//   const finishedCount = matches.filter(m => m.status === "finished").length;
-
-//   const handleRetry = () => {
-//     setError(null);
-//     window.location.reload();
-//   };
-
-//   return (
-//     <WalletProvider>
-//       <div className="min-h-screen bg-background">
-//         <Header />
+        const start = new Date(match.date).getTime();
+        const now = currentTime;
+        let elapsed = Math.floor((now - start) / 60000);
         
-//         <div className="container mx-auto max-w-md">
-//           {/* Welcome Section avec indicateur de connexion discret */}
-//           <div className="bg-gradient-to-r from-primary to-primary-hover text-primary-foreground p-6 mx-4 mt-4 rounded-xl shadow-card">
-//             <div className="flex items-center justify-between mb-1">
-//               <h2 className="text-lg font-bold">
-//                 Bienvenue {user?.user_metadata?.first_name || 'sur Zemoz'}!
-//               </h2>
-//               {/* Indicateur de connexion temps réel - seulement si actif */}
-//               {realtimeConnected && (
-//                 <div className="flex items-center">
-//                   <Activity className="h-4 w-4 text-green-300 animate-pulse" />
-//                 </div>
-//               )}
-//             </div>
-//             <p className="text-sm opacity-90">Pariez sur vos équipes préférées du Tournoi</p>
-//             <div className="flex items-center gap-4 mt-3 text-sm">
-//               <div className="flex items-center gap-1">
-//                 <div className="w-2 h-2 bg-warning rounded-full animate-pulse"></div>
-//                 <span>{liveCount} matchs en direct</span>
-//               </div>
-//               <div>
-//                 <span>{upcomingCount} matchs à venir</span>
-//               </div>
-//             </div>
-//           </div>
+        if (elapsed < 0) elapsed = 1; // Force 1' si l'admin démarre le match avant l'heure prévue
+        
+        if (pauseState === 'SECOND_HALF') {
+          let est = elapsed - 15;
+          if (est < 45) est = 46;
+          if (!match.isProlongation && est > 90) return 90;
+          if (match.isProlongation && est > 120) return 120;
+          return est;
+        }
+        return elapsed > 45 ? 45 : elapsed;
+      }
+      return 0;
+    };
 
-//           {/* Login CTA for non-authenticated users */}
-//           {!user && (
-//             <div className="px-4 mt-4">
-//               <div className="text-center mb-4">
-//                 <Button onClick={() => navigate('/auth')} className="w-full">
-//                   Se connecter pour parier
-//                 </Button>
-//               </div>
-//             </div>
-//           )}
+    const normalizedBets = (match.bets || []).map((b: any) => ({ ...b, odds: parseOdds(b.odds) }));
 
-//           {/* Reconnection button - seulement après plusieurs échecs */}
-//           {!realtimeConnected && reconnectAttempts >= 10 && (
-//             <div className="px-4 mt-4">
-//               <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-4 text-center">
-//                 <p className="text-yellow-600 mb-3">Problème de connexion détecté</p>
-//                 <Button 
-//                   variant="outline" 
-//                   size="sm"
-//                   onClick={reconnectToRealtime}
-//                 >
-//                   Reconnecter
-//                 </Button>
-//               </div>
-//             </div>
-//           )}
+    const mainBet = normalizedBets.find((b: any) => b.category === 'MATCH_RESULT');
+    const rawOdds = mainBet ? mainBet.odds : parseOdds(match.odds);
+    
+    const homeOdd = getOddValue(rawOdds, ['V1', '1', 'home']) || getOddValue(parseOdds(match.odds), ['V1', '1', 'home']) || Number(match.odds_home) || 1.0;
+    const drawOdd = getOddValue(rawOdds, ['X', 'draw', 'nul']) || getOddValue(parseOdds(match.odds), ['X', 'draw', 'nul']) || Number(match.odds_draw) || 1.0;
+    const awayOdd = getOddValue(rawOdds, ['V2', '2', 'away']) || getOddValue(parseOdds(match.odds), ['V2', '2', 'away']) || Number(match.odds_away) || 1.0;
 
-//           {/* Error State */}
-//           {error && (
-//             <div className="px-4 mt-4">
-//               <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-4 text-center">
-//                 <p className="text-destructive mb-3">{error}</p>
-//                 <Button variant="outline" onClick={handleRetry}>
-//                   Réessayer
-//                 </Button>
-//               </div>
-//             </div>
-//           )}
+    return {
+      id: match.id,
+      homeTeam: match.home?.name || 'Équipe inconnue',
+      awayTeam: match.away?.name || 'Équipe inconnue',
+      homeTeamLogo: match.home?.logo,
+      awayTeamLogo: match.away?.logo,
+      homeScore: match.scores?.home || 0,
+      awayScore: match.scores?.away || 0,
+      status: status,
+      displayStatus: displayStatus,
+      isPaused: isPaused,
+      startTime: startTime,
+      minute: computeMinute(),
+      leagueName: match.type || "Championnat National",
+      odds: { home: homeOdd, draw: drawOdd, away: awayOdd },
+      originalStartTime: match.date,
+      sport: 'football',
+      stats: match.stats,
+      events: match.events,
+      bets: normalizedBets,
+      matchType: match.type,
+      poule: match.poule?.name || match.poule?.['nom de la poule'] || match.poule?.nom || (typeof match.poule === 'string' ? match.poule : undefined),
+      homeTeamId: match.home?.id || match.home,
+      awayTeamId: match.away?.id || match.away,
+      teamQualify: match.teamQualify,
+      penalties: match.scores?.penalties || match.penalties || (match.scores?.penaltiesHome != null ? { home: match.scores.penaltiesHome, away: match.scores.penaltiesAway } : undefined)
+    };
+  };
 
-//           {/* Loading State */}
-//           {loading && (
-//             <div className="flex items-center justify-center py-12">
-//               <Loader2 className="h-8 w-8 animate-spin" />
-//               <span className="ml-2">Chargement des matchs...</span>
-//             </div>
-//           )}
+  // Mettre à jour les matchs en temps réel à l'aide des WebSockets
+  useEffect(() => {
+    if (!lastMatchUpdate) return;
+    const updateData = lastMatchUpdate as any;
+    const updateId = updateData.id || updateData.matchId;
 
-//           {/* Match Filters */}
-//           {!loading && !error && (
-//             <div className="mt-6">
-//               <MatchFilters 
-//                 activeFilter={activeFilter}
-//                 onFilterChange={setActiveFilter}
-//                 liveCount={liveCount}
-//                 upcomingCount={upcomingCount}
-//                 finishedCount={finishedCount}
-//                 totalCount={matches.length}
-//               />
-//             </div>
-//           )}
+    setInitialMatches(prev => prev.map(m => {
+      if (String(m.id) === String(updateId)) {
+        return {
+          ...m,
+          etat: updateData.etat ?? m.etat,
+          scores: updateData.scores ?? m.scores,
+          events: updateData.events ?? m.events,
+          minute: updateData.minute ?? m.minute
+        };
+      }
+      return m;
+    }));
+  }, [lastMatchUpdate]);
 
-//           {/* Matches List */}
-//           {!loading && !error && (
-//             <div className="px-4 py-4 space-y-4">
-//               {filteredMatches.length > 0 ? (
-//                 filteredMatches.map((match) => (
-//                   <MatchCard key={match.id} {...match} matchId={match.id} />
-//                 ))
-//               ) : (
-//                 <div className="text-center py-8">
-//                   <p className="text-muted-foreground">
-//                     {activeFilter === "all" 
-//                       ? "Aucun match disponible"
-//                       : `Aucun match ${activeFilter === "live" ? "en direct" : activeFilter === "upcoming" ? "à venir" : "terminé"}`
-//                     }
-//                   </p>
-//                 </div>
-//               )}
-//             </div>
-//           )}
+  useEffect(() => {
+    const fetchMatches = async () => {
+      try {
+        setLoading(true);
+        setError(null);
+        const response = await api.get('/matchs');
+        setInitialMatches(response.data || []);
+      } catch (error) {
+        setError('Impossible de charger les matchs.');
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchMatches();
 
-//           {/* Betting History */}
-//           {user && !loading && (
-//             <div className="px-4 pb-4">
-//               <BettingHistory />
-//             </div>
-//           )}
+    // Compteur local pour actualiser les minutes en temps réel sans recharger
+    const timer = setInterval(() => setCurrentTime(Date.now()), 10000);
+    return () => clearInterval(timer);
+  }, []);
 
-//           {/* Quick Stats */}
-//           {!loading && !error && matches.length > 0 && (
-//             <div className="px-4 pb-6">
-//               <div className="bg-card border border-border rounded-lg p-4">
-//                 <h3 className="font-semibold text-sm mb-3">Statistiques du jour</h3>
-//                 <div className="grid grid-cols-3 gap-4 text-center">
-//                   <div>
-//                     <div className="text-2xl font-bold text-primary">{matches.length}</div>
-//                     <div className="text-xs text-muted-foreground">Total matchs</div>
-//                   </div>
-//                   <div>
-//                     <div className="text-2xl font-bold text-warning">{liveCount}</div>
-//                     <div className="text-xs text-muted-foreground">En direct</div>
-//                   </div>
-//                   <div>
-//                     <div className="text-2xl font-bold text-accent">{upcomingCount}</div>
-//                     <div className="text-xs text-muted-foreground">À venir</div>
-//                   </div>
-//                 </div>
-//               </div>
-//             </div>
-//           )}
-//         </div>
-//         <FloatingComboBet />
-//         <Toaster />
-//       </div>
-//     </WalletProvider>
-//   );
-// };
+  const matches = initialMatches.map(transformMatch).filter(match => {
+    if (!searchQuery) return true;
+    const query = searchQuery.toLowerCase();
+    return (
+      match.homeTeam.toLowerCase().includes(query) ||
+      match.awayTeam.toLowerCase().includes(query) ||
+      match.leagueName.toLowerCase().includes(query)
+    );
+  });
+  
+  const liveMatches = matches.filter(m => m.status === 'live');
+  const upcomingMatches = matches.filter(m => m.status === 'upcoming');
 
-// export default Index;
+  // Grouper les matchs à venir par date
+  const groupedUpcomingMatches = upcomingMatches
+    .sort((a, b) => new Date(a.originalStartTime).getTime() - new Date(b.originalStartTime).getTime())
+    .reduce((groups: Record<string, any[]>, match) => {
+      if (!match.originalStartTime) return groups;
+      const date = new Date(match.originalStartTime);
+      const dateStr = date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+      // Mettre la première lettre de chaque mot en majuscule (ex: "samedi 14 mars" -> "Samedi 14 Mars")
+      const formattedDate = dateStr.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+      
+      if (!groups[formattedDate]) {
+        groups[formattedDate] = [];
+      }
+      groups[formattedDate].push(match);
+      return groups;
+    }, {} as Record<string, any[]>);
+
+  const twentyFourHoursAgo = new Date().getTime() - (24 * 60 * 60 * 1000);
+  const recentFinishedMatches = matches
+    .filter(m => 
+      m.status === 'finished' && 
+      m.originalStartTime && 
+      new Date(m.originalStartTime).getTime() > twentyFourHoursAgo
+    )
+    .sort((a, b) => new Date(b.originalStartTime).getTime() - new Date(a.originalStartTime).getTime());
+
+  const handleRetry = () => {
+    setError(null);
+    window.location.reload();
+  };
+
+  return (
+    <div className="min-h-screen bg-[#f0f2f5] pb-32 font-sans animate-in fade-in duration-500">
+      <Header onSearch={setSearchQuery} />
+
+      <div className="container mx-auto max-w-md px-3 mt-4">
+        {!user && (
+          <div className="mb-4">
+            <Button onClick={() => navigate('/auth')} className="w-full bg-[#1e9647] hover:bg-[#18803a] text-white font-bold shadow-sm h-12 rounded-xl">
+              Se connecter pour parier
+            </Button>
+          </div>
+        )}
+
+        <div className="grid grid-cols-3 gap-2 mb-6">
+          <button onClick={() => navigate('/informations')} className="flex flex-col items-center justify-center p-3 bg-white rounded-2xl shadow-sm border border-gray-100 hover:border-green-200 transition-all group text-center">
+            <div className="p-2.5 bg-green-50 rounded-xl mb-2 text-green-600 group-hover:scale-110 transition-transform">
+              <Trophy className="w-6 h-6" />
+            </div>
+            <span className="font-bold text-[10px] uppercase text-gray-800 leading-tight">Le Hub<br/>Tournoi</span>
+          </button>
+
+          <button onClick={() => navigate('/bracket')} className="flex flex-col items-center justify-center p-3 bg-white rounded-2xl shadow-sm border border-gray-100 hover:border-blue-200 transition-all group text-center relative overflow-hidden">
+            <div className="p-2.5 bg-blue-50 rounded-xl mb-2 text-blue-600 group-hover:scale-110 transition-transform">
+              <Network className="w-6 h-6" />
+            </div>
+            <span className="font-bold text-[10px] uppercase text-gray-800 leading-tight">Arbre<br/>Phases</span>
+          </button>
+
+          <button onClick={() => navigate('/tickets')} className="flex flex-col items-center justify-center p-3 bg-white rounded-2xl shadow-sm border border-gray-100 hover:border-amber-200 transition-all group text-center">
+            <div className="p-2.5 bg-amber-50 rounded-xl mb-2 text-amber-600 group-hover:scale-110 transition-transform">
+              <Ticket className="w-6 h-6" />
+            </div>
+            <span className="font-bold text-[10px] uppercase text-gray-800 leading-tight">Acheter<br/>Ticket</span>
+          </button>
+        </div>
+
+        {error && (
+          <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-center mb-4">
+            <p className="text-red-600 mb-2 text-sm">{error}</p>
+            <Button variant="outline" size="sm" onClick={handleRetry}>Réessayer</Button>
+          </div>
+        )}
+
+        {loading && (
+          <div className="flex items-center justify-center py-12">
+            <Loader2 className="h-8 w-8 animate-spin text-green-600" />
+          </div>
+        )}
+
+        {!loading && !error && (
+          <div className="space-y-4 pb-10">
+            <GoldenCard />
+
+            <div className="flex items-center justify-between px-1">
+              <div className="flex items-center gap-2">
+                <div className="w-2.5 h-2.5 bg-red-500 rounded-full animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.6)]" />
+                <h2 className="font-black text-gray-900 uppercase text-sm tracking-widest">En Direct</h2>
+              </div>
+            </div>
+
+            {liveMatches.length > 0 ? (
+              liveMatches.map(match => <MatchCard key={match.id} {...match} matchId={match.id} bets={match.bets} />)
+            ) : (
+              <div className="text-center py-8 bg-white rounded-2xl border border-gray-100 shadow-sm">
+                <MonitorPlay className="w-10 h-10 mx-auto mb-2 text-gray-300" />
+                <p className="text-sm font-bold text-gray-400">Aucun match en direct</p>
+              </div>
+            )}
+
+            <div className="pt-4">
+              <div className="flex items-center gap-2 px-1 mb-3">
+                <Calendar className="w-4 h-4 text-[#1a2c38]" />
+                <h2 className="font-black text-gray-900 uppercase text-sm tracking-widest">À Venir</h2>
+              </div>
+              {Object.keys(groupedUpcomingMatches).length > 0 ? (
+                <div className="space-y-6">
+                  {Object.entries(groupedUpcomingMatches).map(([dateLabel, dayMatches]: [string, any[]]) => (
+                    <div key={dateLabel} className="space-y-3">
+                      <h3 className="font-bold text-xs text-gray-500 uppercase tracking-widest px-1">
+                        {dateLabel}
+                      </h3>
+                      {dayMatches.map((match: any) => (
+                        <MatchCard key={match.id} {...match} matchId={match.id} bets={match.bets} />
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-6 text-gray-400 text-sm font-bold">Plus aucun match programmé</div>
+              )}
+            </div>
+
+            {/* NOUVEAU : Section des matchs terminés */}
+            <div className="pt-4">
+              <div className="flex items-center gap-2 px-1 mb-3">
+                <History className="w-4 h-4 text-[#1a2c38]" />
+                <h2 className="font-black text-gray-900 uppercase text-sm tracking-widest">Terminés Récemment</h2>
+              </div>
+              <div className="space-y-3">
+                {recentFinishedMatches.length > 0 ? (
+                  recentFinishedMatches.map(match => <MatchCard key={match.id} {...match} matchId={match.id} bets={match.bets} />)
+                ) : (
+                  <div className="text-center py-8 bg-white rounded-2xl border border-gray-100 shadow-sm">
+                    <Trophy className="w-10 h-10 mx-auto mb-2 text-gray-300" />
+                    <p className="text-sm font-bold text-gray-400">Aucun match terminé récemment</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+          </div>
+        )}
+      </div>
+      
+      <Toaster />
+    </div>
+  );
+};
+
+export default Index;

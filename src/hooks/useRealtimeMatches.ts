@@ -270,3 +270,103 @@
 //     cleanup
 //   };
 // };
+
+
+import { useEffect, useState, useCallback } from 'react';
+import { api } from '@/lib/api'; // Importer notre nouveau client API
+import { useToast } from '@/hooks/use-toast';
+
+interface Match {
+  id: string;
+  home_team: string;
+  away_team: string;
+  home_team_id: string | null;
+  away_team_id: string | null;
+  home_score: number;
+  away_score: number;
+  status: string;
+  start_time: string;
+  odds_home: number | null;
+  odds_draw: number | null;
+  odds_away: number | null;
+  isPenaltyKick?: boolean;
+  home_penaltyKick?: number | null;
+  away_penaltyKick?: number | null;
+  created_at?: string;
+  updated_at?: string;
+  home_team_rel?: { name: string };
+  away_team_rel?: { name: string };
+}
+
+interface UseRealtimeMatchesReturn {
+  matches: Match[];
+  setMatches: React.Dispatch<React.SetStateAction<Match[]>>;
+  realtimeConnected: boolean;
+  reconnectAttempts: number;
+  reconnectToRealtime: () => void;
+  cleanup: () => void;
+  loading: boolean;
+}
+
+export const useRealtimeMatches = (initialMatches: Match[] = []): UseRealtimeMatchesReturn => {
+  const [matches, setMatches] = useState<Match[]>(initialMatches);
+  const [loading, setLoading] = useState(true);
+  const { toast } = useToast();
+
+  const fetchMatches = useCallback(async () => {
+    try {
+      const { data } = await api.get('/matchs');
+      
+      const mappedMatches = (data || []).map((m: any) => ({
+        id: m.id,
+        home_team: m.home?.name || 'Domicile',
+        away_team: m.away?.name || 'Extérieur',
+        home_team_id: m.home?.id || m.home,
+        away_team_id: m.away?.id || m.away,
+        home_score: m.scores?.home || 0,
+        away_score: m.scores?.away || 0,
+        status: m.etat,
+        start_time: m.date,
+        odds_home: m.odds?.V1,
+        odds_draw: m.odds?.X,
+        odds_away: m.odds?.V2,
+        isPenaltyKick: m.isTirAuxButs,
+        home_penaltyKick: m.homePenalty,
+        away_penaltyKick: m.awayPenalty,
+        home_team_rel: m.home,
+        away_team_rel: m.away
+      }));
+
+      mappedMatches.sort((a: any, b: any) => 
+        new Date(b.start_time).getTime() - new Date(a.start_time).getTime()
+      );
+
+      setMatches(mappedMatches);
+    } catch (error) {
+      console.error('Error fetching matches:', error);
+      toast({
+        title: "Erreur",
+        description: "Impossible de charger les matchs.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    fetchMatches();
+    const intervalId = setInterval(fetchMatches, 30000);
+    return () => clearInterval(intervalId);
+  }, [fetchMatches]);
+
+  return {
+    matches,
+    setMatches,
+    realtimeConnected: true,
+    reconnectAttempts: 0,
+    reconnectToRealtime: fetchMatches,
+    cleanup: () => {},
+    loading,
+  };
+};
