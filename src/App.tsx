@@ -194,6 +194,7 @@ const AppRoutes = () => {
 const App = () => {
   return (
     <QueryClientProvider client={queryClient}>
+      
       {/* Provider client */}
       <AuthProvider>
         {/* Provider admin (séparé) */}
