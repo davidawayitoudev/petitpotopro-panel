@@ -27,7 +27,10 @@ const EditTeamModal = ({ isOpen, onClose, onSubmit, team }: EditTeamModalProps) 
         coach: team.coach,
         commune: team.commune,
       });
-      setLogoPreview(team.logoUrl || null);
+      // Use team.logo or team.logoUrl - check which property exists
+      const logoUrl = team.logo || team.logoUrl;
+      setLogoPreview(logoUrl || null);
+      setLogoFile(null); // Reset file when team changes
     }
   }, [team]);
 
@@ -57,7 +60,8 @@ const EditTeamModal = ({ isOpen, onClose, onSubmit, team }: EditTeamModalProps) 
         coach: team.coach,
         commune: team.commune,
       });
-      setLogoPreview(team.logoUrl || null);
+      const logoUrl = team.logo || team.logoUrl;
+      setLogoPreview(logoUrl || null);
     }
     setLogoFile(null);
   };
@@ -108,7 +112,16 @@ const EditTeamModal = ({ isOpen, onClose, onSubmit, team }: EditTeamModalProps) 
             <div className="relative">
               <div className="w-24 h-24 rounded-xl bg-gray-100 border-2 border-dashed border-gray-300 flex items-center justify-center overflow-hidden">
                 {logoPreview ? (
-                  <img src={logoPreview} alt="Logo" className="w-full h-full object-cover" />
+                  <img 
+                    src={logoPreview} 
+                    alt="Logo" 
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      // Handle image loading error
+                      console.error('Image failed to load:', logoPreview);
+                      setLogoPreview(null);
+                    }}
+                  />
                 ) : (
                   <Camera className="w-8 h-8 text-gray-400" />
                 )}

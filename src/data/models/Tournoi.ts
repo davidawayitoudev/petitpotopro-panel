@@ -4,26 +4,24 @@ export interface Tournoi {
   name: string;
   editionName?: string;
   edition?: number;
-  annee?: Date;
-  logo?: string;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-export interface TournoiDisplay extends Tournoi {
-  editionDisplay: string;
-  anneeDisplay: string;
-  logoUrl?: string;
+  annee?: Date | string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface CreateTournoiDTO {
   name: string;
   editionName?: string;
   edition?: number;
-  annee?: Date;
-  logo?: File;
 }
 
-export interface UpdateTournoiDTO extends Partial<CreateTournoiDTO> {
+export interface UpdateTournoiDTO {
   id: string;
+  name?: string;
+  editionName?: string;
+  edition?: number;
+}
+
+export interface TournoiDisplay extends Tournoi {
+  editionDisplay: string;
 }

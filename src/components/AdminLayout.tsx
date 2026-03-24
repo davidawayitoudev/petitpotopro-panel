@@ -264,7 +264,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
               {!collapsed && (
                 <div style={{ marginLeft: 12, display: "flex", alignItems: "center" }}>
                   <span style={{ fontWeight: 700, fontSize: 18, color: "#1E293B", letterSpacing: "-0.02em" }}>
-                    ZEMOZ
+                    Petitpoto
                   </span>
                   <span style={{ marginLeft: 8, fontSize: 10, fontWeight: 600, background: "#E8F5E9", color: "#006B3F", padding: "2px 7px", borderRadius: 6 }}>
                     Admin

@@ -7,7 +7,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Trophy, Upload, X } from "lucide-react";
+import { Trophy } from "lucide-react";
 import { toast } from "sonner";
 import tournoiService from "@/api/services/tournoiService";
 import { TournoiDisplay } from "@/data/models/Tournoi";
@@ -25,24 +25,15 @@ const EditTournoiDialog = ({ isOpen, onClose, onSuccess, tournoi }: EditTournoiD
     name: "",
     editionName: "",
     edition: 1,
-    annee: "",
   });
-  const [logoFile, setLogoFile] = useState<File | null>(null);
-  const [logoPreview, setLogoPreview] = useState<string | null>(null);
 
-  // Initialiser le formulaire quand le tournoi change
   useEffect(() => {
     if (tournoi) {
       setFormData({
         name: tournoi.name || "",
         editionName: tournoi.editionName || "",
         edition: tournoi.edition || 1,
-        annee: tournoi.annee 
-          ? new Date(tournoi.annee).toISOString().split('T')[0]
-          : new Date().toISOString().split('T')[0],
       });
-      setLogoPreview(tournoi.logoUrl || null);
-      setLogoFile(null);
     }
   }, [tournoi]);
 
@@ -51,50 +42,63 @@ const EditTournoiDialog = ({ isOpen, onClose, onSuccess, tournoi }: EditTournoiD
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setLogoFile(file);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setLogoPreview(reader.result as string);
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const removeLogo = () => {
-    setLogoFile(null);
-    setLogoPreview(null);
-  };
-
   const handleSubmit = async () => {
     if (!tournoi) return;
-    if (!formData.name) {
+    
+    if (!formData.name.trim()) {
       toast.error("Le nom du tournoi est requis");
       return;
     }
 
     setLoading(true);
     try {
-      await tournoiService.updateTournoi({
-        id: tournoi.id,
-        name: formData.name,
-        editionName: formData.editionName || undefined,
-        edition: formData.edition,
-        annee: formData.annee ? new Date(formData.annee) : undefined,
-        logo: logoFile || undefined,
-      });
+      // Construire l'objet update sans l'année
+      const updateData: any = {};
+
+      if (tournoi.id) {
+        updateData.id = tournoi.id;
+      }
+      
+      if (formData.name.trim() !== tournoi.name) {
+        updateData.name = formData.name.trim();
+      }
+      
+      if (formData.editionName.trim() !== (tournoi.editionName || "")) {
+        updateData.editionName = formData.editionName.trim() || undefined;
+      }
+      
+      if (formData.edition !== (tournoi.edition || 1)) {
+        updateData.edition = formData.edition;
+      }
+
+      // Si aucun changement, ne pas faire l'appel
+      if (Object.keys(updateData).length === 0) {
+        toast.info("Aucune modification détectée");
+        onClose();
+        return;
+      }
+
+      console.log('Sending update:', updateData); // Debug
+      
+      await tournoiService.updateTournoi(updateData);
       
       toast.success("Tournoi modifié avec succès");
       onSuccess();
-    } catch (error) {
-      toast.error("Erreur lors de la modification du tournoi");
-      console.error(error);
+      onClose();
+    } catch (error: any) {
+      console.error("Erreur lors de la modification:", error);
+      const errorMessage = error.response?.data?.message 
+        ? (Array.isArray(error.response.data.message) 
+            ? error.response.data.message.join(', ') 
+            : error.response.data.message)
+        : "Erreur lors de la modification du tournoi";
+      toast.error(errorMessage);
     } finally {
       setLoading(false);
     }
   };
+
+  if (!tournoi) return null;
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -110,39 +114,6 @@ const EditTournoiDialog = ({ isOpen, onClose, onSuccess, tournoi }: EditTournoiD
         </DialogHeader>
 
         <div className="space-y-4 py-4">
-          {/* Logo upload */}
-          <div className="space-y-2">
-            <Label>Logo du tournoi</Label>
-            <div className="flex items-center gap-4">
-              {logoPreview ? (
-                <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-gray-200">
-                  <img src={logoPreview} alt="Preview" className="w-full h-full object-cover" />
-                  <button
-                    onClick={removeLogo}
-                    className="absolute top-1 right-1 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center text-white hover:bg-red-600"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </div>
-              ) : (
-                <div className="w-20 h-20 rounded-lg border-2 border-dashed border-gray-300 flex items-center justify-center">
-                  <Upload className="w-6 h-6 text-gray-400" />
-                </div>
-              )}
-              <div className="flex-1">
-                <Input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleLogoChange}
-                  className="cursor-pointer"
-                />
-                <p className="text-xs text-gray-500 mt-1">
-                  Laissez vide pour conserver le logo actuel
-                </p>
-              </div>
-            </div>
-          </div>
-
           {/* Nom du tournoi */}
           <div className="space-y-2">
             <Label htmlFor="name">Nom du tournoi *</Label>
@@ -180,18 +151,6 @@ const EditTournoiDialog = ({ isOpen, onClose, onSuccess, tournoi }: EditTournoiD
               />
             </div>
           </div>
-
-          {/* Année */}
-          <div className="space-y-2">
-            <Label htmlFor="annee">Année</Label>
-            <Input
-              id="annee"
-              name="annee"
-              type="date"
-              value={formData.annee}
-              onChange={handleInputChange}
-            />
-          </div>
         </div>
 
         <DialogFooter>
@@ -199,7 +158,7 @@ const EditTournoiDialog = ({ isOpen, onClose, onSuccess, tournoi }: EditTournoiD
             Annuler
           </Button>
           <Button onClick={handleSubmit} disabled={loading}>
-            {loading ? "Modification..." : "Modifier le tournoi"}
+            {loading ? "Modification..." : "Modifier"}
           </Button>
         </DialogFooter>
       </DialogContent>

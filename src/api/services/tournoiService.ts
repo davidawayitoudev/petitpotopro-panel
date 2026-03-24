@@ -16,31 +16,26 @@ class TournoiService {
   }
 
   async createTournoi(data: CreateTournoiDTO): Promise<Tournoi> {
-    const formData = new FormData();
-    formData.append('name', data.name);
-    if (data.editionName) formData.append('editionName', data.editionName);
-    if (data.edition) formData.append('edition', data.edition.toString());
-    if (data.annee) formData.append('annee', data.annee.toISOString());
-    if (data.logo) formData.append('logo', data.logo);
+    const payload: any = {
+      name: data.name,
+    };
+    
+    if (data.editionName) payload.editionName = data.editionName;
+    if (data.edition) payload.edition = data.edition;
 
-    const response = await api.post(this.baseUrl, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+    const response = await api.post(this.baseUrl, payload);
     return response.data;
   }
 
   async updateTournoi(data: UpdateTournoiDTO): Promise<Tournoi> {
-    const formData = new FormData();
-    formData.append('id', data.id);
-    if (data.name) formData.append('name', data.name);
-    if (data.editionName) formData.append('editionName', data.editionName);
-    if (data.edition) formData.append('edition', data.edition.toString());
-    if (data.annee) formData.append('annee', data.annee.toISOString());
-    if (data.logo) formData.append('logo', data.logo);
+    const payload: any = {};
+    
+    if (data.name) payload.name = data.name;
+    if (data.id) payload.id = data.id;
+    if (data.editionName) payload.editionName = data.editionName;
+    if (data.edition) payload.edition = data.edition;
 
-    const response = await api.patch(this.baseUrl, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+    const response = await api.patch(`${this.baseUrl}`, payload);
     return response.data;
   }
 
@@ -55,11 +50,7 @@ class TournoiService {
       ...tournoi,
       editionDisplay: tournoi.editionName 
         ? `${tournoi.name} - ${tournoi.editionName}`
-        : tournoi.name,
-      anneeDisplay: tournoi.annee 
-        ? new Date(tournoi.annee).getFullYear().toString()
-        : new Date().getFullYear().toString(),
-      logoUrl: tournoi.logo ? `${process.env.NEXT_PUBLIC_API_URL}${tournoi.logo}` : undefined,
+        : `${tournoi.name} Édition ${tournoi.edition || 1}`,
     };
   }
 }

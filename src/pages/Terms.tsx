@@ -30,7 +30,7 @@ const Terms = () => {
             <section>
               <h3 className="text-lg font-semibold mb-3">1. Objet et champ d'application</h3>
               <p className="text-sm text-muted-foreground leading-relaxed">
-                Les présentes Conditions Générales d'Utilisation (CGU) régissent l'utilisation de la plateforme Zemoz, 
+                Les présentes Conditions Générales d'Utilisation (CGU) régissent l'utilisation de la plateforme Petitpoto, 
                 une application de paris sportifs en ligne. En utilisant nos services, vous acceptez pleinement et sans réserve 
                 l'ensemble des termes et conditions énoncés ci-après.
               </p>
@@ -39,7 +39,7 @@ const Terms = () => {
             <section>
               <h3 className="text-lg font-semibold mb-3">2. Conditions d'accès</h3>
               <p className="text-sm text-muted-foreground leading-relaxed">
-                L'utilisation de Zemoz est réservée aux personnes majeures (18 ans et plus) résidant au Togo. 
+                L'utilisation de Petitpoto est réservée aux personnes majeures (18 ans et plus) résidant au Togo. 
                 Vous devez fournir des informations exactes et complètes lors de votre inscription et maintenir 
                 ces informations à jour. Toute utilisation frauduleuse ou avec de fausses informations entraînera 
                 la suspension immédiate de votre compte.
@@ -49,7 +49,7 @@ const Terms = () => {
             <section>
               <h3 className="text-lg font-semibold mb-3">3. Fonctionnement des paris</h3>
               <p className="text-sm text-muted-foreground leading-relaxed">
-                Zemoz propose des paris sur des événements sportifs. Les cotes sont déterminées par notre système 
+                Petitpoto propose des paris sur des événements sportifs. Les cotes sont déterminées par notre système 
                 et peuvent varier en fonction de l'évolution des paris. Tous les paris sont définitifs une fois validés. 
                 Les résultats sont déterminés selon les règles officielles des compétitions concernées.
               </p>
@@ -60,7 +60,7 @@ const Terms = () => {
               <p className="text-sm text-muted-foreground leading-relaxed">
                 Chaque utilisateur dispose d'un portefeuille virtuel pour effectuer ses paris. Les dépôts et retraits 
                 sont soumis à vérification. Les gains sont crédités automatiquement après confirmation des résultats. 
-                Zemoz se réserve le droit de suspendre les transactions en cas de soupçon de fraude.
+                Petitpoto se réserve le droit de suspendre les transactions en cas de soupçon de fraude.
               </p>
             </section>
 
@@ -86,7 +86,7 @@ const Terms = () => {
             <section>
               <h3 className="text-lg font-semibold mb-3">7. Limitations de responsabilité</h3>
               <p className="text-sm text-muted-foreground leading-relaxed">
-                Zemoz ne peut être tenu responsable des pertes financières résultant de l'utilisation de la plateforme. 
+                Petitpoto ne peut être tenu responsable des pertes financières résultant de l'utilisation de la plateforme. 
                 Les paris comportent des risques et les utilisateurs parient à leurs propres risques. 
                 Nous ne garantissons pas l'exactitude absolue des informations sportives affichées.
               </p>
@@ -95,7 +95,7 @@ const Terms = () => {
             <section>
               <h3 className="text-lg font-semibold mb-3">8. Suspension et résiliation</h3>
               <p className="text-sm text-muted-foreground leading-relaxed">
-                Zemoz se réserve le droit de suspendre ou de résilier un compte en cas de violation des présentes CGU, 
+                Petitpoto se réserve le droit de suspendre ou de résilier un compte en cas de violation des présentes CGU, 
                 d'activité frauduleuse ou de comportement inapproprié. En cas de résiliation, les fonds du portefeuille 
                 seront restitués après vérification, déduction faite des frais applicables.
               </p>
@@ -112,7 +112,7 @@ const Terms = () => {
             <section>
               <h3 className="text-lg font-semibold mb-3">10. Droit applicable et juridiction</h3>
               <p className="text-sm text-muted-foreground leading-relaxed">
-                Les présentes CGU sont régies par le droit togolais. Tout litige relatif à l'utilisation de Zemoz 
+                Les présentes CGU sont régies par le droit togolais. Tout litige relatif à l'utilisation de Petitpoto 
                 sera soumis à la juridiction exclusive des tribunaux compétents du Togo.
               </p>
             </section>

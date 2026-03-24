@@ -25,6 +25,7 @@ const DeleteTeamModal = ({ isOpen, onClose, onConfirm, team }: DeleteTeamModalPr
       setSubmitting(false);
     }
   };
+  const logoUrl = team.logo || team.logoUrl;
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
@@ -57,8 +58,8 @@ const DeleteTeamModal = ({ isOpen, onClose, onConfirm, team }: DeleteTeamModalPr
         <div className="bg-gray-50 rounded-lg p-4 mb-6">
           <div className="flex items-center gap-3 mb-3">
             <div className="w-10 h-10 rounded-lg bg-gray-200 flex items-center justify-center overflow-hidden">
-              {team.logoUrl ? (
-                <img src={team.logoUrl} alt={team.name} className="w-full h-full object-cover" />
+              {logoUrl ? (
+                <img src={logoUrl} alt={team.name} className="w-full h-full object-cover" />
               ) : (
                 <div className="w-full h-full bg-gray-300" />
               )}

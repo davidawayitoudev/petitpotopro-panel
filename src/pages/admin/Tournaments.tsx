@@ -353,7 +353,7 @@ const AdminTournois = () => {
                   <div className="flex items-start justify-between mb-4">
                     <div className="flex items-center gap-4">
                       {/* Logo */}
-                      <div className="w-16 h-16 rounded-xl bg-primary/10 flex items-center justify-center overflow-hidden">
+                      {/* <div className="w-16 h-16 rounded-xl bg-primary/10 flex items-center justify-center overflow-hidden">
                         {tournoi.logoUrl ? (
                           <img 
                             src={tournoi.logoUrl} 
@@ -363,15 +363,17 @@ const AdminTournois = () => {
                         ) : (
                           <Trophy className="w-8 h-8 text-primary" />
                         )}
-                      </div>
+                      </div> */}
                       
                       {/* Infos */}
                       <div>
                         <h3 className="font-bold text-lg text-[#1E293B]">{tournoi.editionDisplay}</h3>
                         <div className="flex items-center gap-3 mt-1">
-                          <Badge variant="outline" className="bg-primary/5 text-xs">
-                            {tournoi.anneeDisplay}
-                          </Badge>
+                          {tournoi.annee && (
+                            <Badge variant="outline" className="bg-primary/5 text-xs">
+                              {tournoi.annee.toString()}
+                            </Badge>
+                          )}
                           <span className="text-xs text-gray-400">
                             Créé le {format(new Date(tournoi.createdAt), 'dd MMM yyyy', { locale: fr })}
                           </span>
