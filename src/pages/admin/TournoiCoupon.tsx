@@ -162,7 +162,7 @@ const AdminTournoiCoupons = () => {
     for (const id of playerIds) {
       try {
         const player = await playerService.getPlayerById(id);
-        playerNamesMap[id] = `${player.firstname} ${player.lastname}` || id;
+        playerNamesMap[id] = `${player.name}` || id;
       } catch {
         playerNamesMap[id] = id;
       }

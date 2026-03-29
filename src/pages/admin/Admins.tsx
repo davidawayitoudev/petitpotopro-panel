@@ -5,7 +5,8 @@ import {
   Trophy, ChevronDown, RefreshCw, 
   AlertCircle, ChevronLeft, ChevronRight, Mail, Phone,
   Calendar, Clock, UserCheck, UserX,
-  Eye
+  Eye,
+  Filter
 } from "lucide-react";
 import adminService from "@/api/services/adminService";
 import { AdminDisplay } from "@/data/models/Admin";
