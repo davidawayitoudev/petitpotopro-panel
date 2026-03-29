@@ -1,8 +1,7 @@
 // data/models/Player.ts
 export interface Player {
   id: string;
-  firstname: string;
-  lastname: string;
+  name: string;
   age: number;
   phone: string;
   buts: number;
@@ -30,7 +29,7 @@ export interface PlayerDisplay extends Player {
 export const transformPlayerForDisplay = (player: Player): PlayerDisplay => {
   return {
     ...player,
-    fullName: `${player.firstname} ${player.lastname}`,
+    fullName: `${player.name}`,
     totalContributions: (player.buts || 0) + (player.passes || 0),
     teamName: player.team?.name || 'Sans équipe',
     avatarUrl: player.avatar ? `/uploads/${player.avatar}` : undefined,
@@ -39,10 +38,9 @@ export const transformPlayerForDisplay = (player: Player): PlayerDisplay => {
 
 // DTO pour la création (correspond au PlayerAccoutDTO)
 export interface CreatePlayerDTO {
-  firstname: string;
-  lastname: string;
+  name: string;
   age?: number;
-  phone: string;
+  phone?: string;
   buts?: number;
   passes?: number;
   team: string; // ID de l'équipe

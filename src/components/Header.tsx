@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from "react-router-dom";
 import { useWallet } from "@/contexts/WalletContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { Plus, Search, User, ArrowLeft, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,6 +32,7 @@ const Header = ({
   const navigate = useNavigate();
   const location = useLocation();
   const { balance } = useWallet();
+  const { user } = useAuth();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   
   const path = location.pathname;
@@ -43,10 +45,10 @@ const Header = ({
   // Configuration de l'affichage par défaut selon la route (si pas de props override)
   const isDefaultHeader = !title && !showBack && !rightActions;
   
-  const showWallet = isDefaultHeader && ['/', '/paris', '/wallet'].includes(path);
+  const showWallet = !!user && isDefaultHeader && ['/', '/paris', '/wallet'].includes(path);
   const showSearch = isDefaultHeader && path === '/';
-  const showProfileIcon = isDefaultHeader && ['/', '/paris', '/wallet'].includes(path);
-  const showNotif = isDefaultHeader && ['/', '/paris', '/wallet', '/profile'].includes(path);
+  const showProfileIcon = !!user && isDefaultHeader && ['/', '/paris', '/wallet'].includes(path);
+  const showNotif = !!user && isDefaultHeader && ['/', '/paris', '/wallet', '/profile'].includes(path);
 
   const handleBack = () => {
     if (onBack) {

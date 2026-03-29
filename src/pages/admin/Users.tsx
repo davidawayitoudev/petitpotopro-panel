@@ -139,12 +139,12 @@ const AdminUsers = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        {/* <div className="flex items-center gap-2">
           <button className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
             <Download className="w-4 h-4" />
             Exporter
           </button>
-        </div>
+        </div> */}
       </div>
 
       {/* Stats Cards */}

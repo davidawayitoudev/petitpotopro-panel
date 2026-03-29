@@ -1,12 +1,10 @@
 // AdminTickets.tsx
 import { useState, useEffect } from "react";
 import { 
-  Search, Filter, Ticket, Eye, XCircle, Plus, 
-  RefreshCw, AlertCircle, ChevronLeft, ChevronRight,
-  Calendar, User, CreditCard, Tag, QrCode,
-  Download, Clock, CheckCircle, Ban,
-  Trash,
-  Trash2
+  Search, Ticket, Eye, Plus, 
+  RefreshCw, AlertCircle, CreditCard, QrCode, Clock, CheckCircle,
+  Trash2,
+  ScanLine
 } from "lucide-react";
 import ticketService from "@/api/services/ticketService";
 import userService from "@/api/services/userServices";
@@ -14,6 +12,7 @@ import { TicketDisplay, TicketType, TicketDuration, TicketState } from "@/data/m
 import { UserDisplay } from "@/data/models/User";
 import DeleteTicketModal from "./components/tickets/DeleteTicketModal";
 import TicketDetailsModal from "./components/tickets/TicketDetailsModal";
+import { toast } from "sonner";
 
 
 // Types pour les filtres
@@ -201,6 +200,15 @@ const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null)
     return num.toLocaleString('fr-FR') + ' FCFA';
   };
 
+  // Générer et copier le lien de scan (valable uniquement pour le jour même)
+  const handleCopyScanLink = () => {
+    const today = new Date().toISOString().split('T')[0];
+    const token = btoa('zemoz-scan-' + today); // Encode la date de façon simple
+    const scanUrl = `${window.location.origin}/scan?token=${token}`;
+    navigator.clipboard.writeText(scanUrl);
+    toast.success("Lien de scan copié dans le presse-papier !");
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
@@ -245,10 +253,16 @@ const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null)
           </div>
         </div>
         
-        <button className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white font-medium text-sm bg-gradient-to-r from-[#006B3F] to-[#00925a] shadow-lg hover:shadow-xl transition-all">
-          <Plus className="w-4 h-4" />
-          Nouveau ticket
-        </button>
+        <div className="flex gap-2">
+          <button onClick={handleCopyScanLink} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[#006B3F] font-medium text-sm bg-green-50 border border-green-200 hover:bg-green-100 transition-all">
+            <ScanLine className="w-4 h-4" />
+            Lien de Scan
+          </button>
+          {/* <button className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white font-medium text-sm bg-gradient-to-r from-[#006B3F] to-[#00925a] shadow-lg hover:shadow-xl transition-all">
+            <Plus className="w-4 h-4" />
+            Nouveau ticket
+          </button> */}
+        </div>
       </div>
 
       {/* Stats Cards - avec montants convertis */}
@@ -356,12 +370,12 @@ const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null)
             </div>
 
             {/* Boutons d'action */}
-            <button className="p-2 rounded-lg border border-gray-200 text-gray-600 hover:border-[#006B3F] hover:text-[#006B3F] transition-colors">
+            {/* <button className="p-2 rounded-lg border border-gray-200 text-gray-600 hover:border-[#006B3F] hover:text-[#006B3F] transition-colors">
               <Filter className="w-4 h-4" />
             </button>
             <button className="p-2 rounded-lg border border-gray-200 text-gray-600 hover:border-[#006B3F] hover:text-[#006B3F] transition-colors">
               <Download className="w-4 h-4" />
-            </button>
+            </button> */}
           </div>
         </div>
 

@@ -199,7 +199,7 @@ class TicketService {
             averageAmount: averageAmount.toFixed(2),
             mostExpensiveTicket,
             standardPercentage: totalTickets > 0 ? ((standardTickets / totalTickets) * 100).toFixed(1) : "0",
-            vipPercentage: totalTickets > 0 ? ((vipTickets / totalTickets) * 100).toFixed(1) : "0",
+            vipPercentage: totalTickets > 0 ? ((vipTickets / totalTickets) * 100).toFixed(1) : "0"
         };
     }
 

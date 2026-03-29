@@ -17,29 +17,40 @@ const Profile = () => {
   const { toast } = useToast();
 
   const [updating, setUpdating] = useState(false);
-  const [updatingPhone, setUpdatingPhone] = useState(false);
+  const [updatingProfile, setUpdatingProfile] = useState(false);
   
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   
+  const [firstname, setFirstname] = useState('');
+  const [lastname, setLastname] = useState('');
+  const [email, setEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   
-  const [hasPhoneChanges, setHasPhoneChanges] = useState(false);
+  const [hasProfileChanges, setHasProfileChanges] = useState(false);
   const [hasPasswordChanges, setHasPasswordChanges] = useState(false);
 
   useEffect(() => {
     if (user) {
+      setFirstname(user.firstname || '');
+      setLastname(user.lastname || '');
+      setEmail(user.email || '');
       setPhoneNumber(user.phone ? user.phone.replace(/^\+?228/, '') : '');
     }
   }, [user]);
 
   useEffect(() => {
-    setHasPhoneChanges(user ? `+228${phoneNumber.replace(/\s/g, '')}` !== user.phone : false);
-  }, [phoneNumber, user]);
+    if (!user) return;
+    const phoneChanged = `+228${phoneNumber.replace(/\s/g, '')}` !== user.phone;
+    const firstnameChanged = firstname !== (user.firstname || '');
+    const lastnameChanged = lastname !== (user.lastname || '');
+    const emailChanged = email !== (user.email || '');
+    setHasProfileChanges(phoneChanged || firstnameChanged || lastnameChanged || emailChanged);
+  }, [firstname, lastname, email, phoneNumber, user]);
 
   useEffect(() => {
     setHasPasswordChanges(currentPassword.length > 0 && newPassword.length > 0 && confirmPassword.length > 0);
@@ -63,7 +74,7 @@ const Profile = () => {
     setPhoneNumber(formatted);
   };
 
-  const updatePhone = async () => {
+  const updateProfile = async () => {
     if (!user) return;
     const cleanPhone = phoneNumber.replace(/\s+/g, '');
     const fullPhoneNumber = `+228${cleanPhone}`;
@@ -77,27 +88,41 @@ const Profile = () => {
       return;
     }
 
-    setUpdatingPhone(true);
+    setUpdatingProfile(true);
     try {
-      await api.patch('/users/update', {
+      const response = await api.patch('/users/update', {
         id: user.id,
+        firstname: firstname,
+        lastname: lastname,
+        email: email,
         phone: fullPhoneNumber
       });
 
+      // 1. On récupère le nouveau token si ton API le renvoie et on remplace l'ancien
+      const newToken = response.data?.accessToken || response.data?.token || response.data?.data?.accessToken;
+      if (newToken) {
+        localStorage.setItem('auth_token', newToken);
+      }
+
       toast({
         title: "Succès",
-        description: "Numéro de téléphone mis à jour."
+        description: "Profil mis à jour avec succès."
       });
       
-      setHasPhoneChanges(false);
+      setHasProfileChanges(false);
+
+      // 2. On force un rechargement en douceur pour actualiser le AuthContext globalement
+      setTimeout(() => {
+        window.location.reload();
+      }, 1500);
     } catch (error: any) {
       toast({
         title: "Erreur",
-        description: error.response?.data?.message || "Impossible de mettre à jour le numéro de téléphone.",
+        description: error.response?.data?.message || "Impossible de mettre à jour le profil.",
         variant: "destructive"
       });
     } finally {
-      setUpdatingPhone(false);
+      setUpdatingProfile(false);
     }
   };
 
@@ -206,27 +231,36 @@ const Profile = () => {
                 </div>
                 <CardContent className="p-6 space-y-5">
                   
-                  {/* Champs fixes (Lecture seule) */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <Label className="text-xs font-bold text-gray-500 uppercase mb-2 block">Prénom</Label>
-                      <div className="h-12 px-4 flex items-center bg-gray-100/80 border border-gray-200 rounded-xl text-gray-600 font-semibold shadow-inner">
-                        {user?.firstname || 'Non renseigné'}
-                      </div>
+                      <Input 
+                        value={firstname}
+                        onChange={e => setFirstname(e.target.value)}
+                        disabled={updatingProfile}
+                        className="h-12 bg-white border-gray-200 rounded-xl font-medium focus-visible:ring-green-500 focus-visible:border-green-500"
+                      />
                     </div>
                     <div>
                       <Label className="text-xs font-bold text-gray-500 uppercase mb-2 block">Nom</Label>
-                      <div className="h-12 px-4 flex items-center bg-gray-100/80 border border-gray-200 rounded-xl text-gray-600 font-semibold shadow-inner">
-                        {user?.lastname || 'Non renseigné'}
-                      </div>
+                      <Input 
+                        value={lastname}
+                        onChange={e => setLastname(e.target.value)}
+                        disabled={updatingProfile}
+                        className="h-12 bg-white border-gray-200 rounded-xl font-medium focus-visible:ring-green-500 focus-visible:border-green-500"
+                      />
                     </div>
                   </div>
 
                   <div>
                     <Label className="text-xs font-bold text-gray-500 uppercase mb-2 block">Adresse Email</Label>
-                    <div className="h-12 px-4 flex items-center bg-gray-100/80 border border-gray-200 rounded-xl text-gray-600 font-semibold shadow-inner">
-                      {user?.email || 'Non renseigné'}
-                    </div>
+                    <Input 
+                      type="email"
+                      value={email}
+                      onChange={e => setEmail(e.target.value)}
+                      disabled={updatingProfile}
+                      className="h-12 bg-white border-gray-200 rounded-xl font-medium focus-visible:ring-green-500 focus-visible:border-green-500"
+                    />
                   </div>
 
                   {/* Champ modifiable avec séparation visuelle */}
@@ -243,18 +277,18 @@ const Profile = () => {
                         onChange={handlePhoneChange} 
                         placeholder="XX XX XX XX" 
                         maxLength={11} 
-                        disabled={updatingPhone} 
+                        disabled={updatingProfile} 
                         className="pl-[70px] h-12 bg-white border-gray-200 rounded-xl font-bold text-lg focus-visible:ring-green-500 focus-visible:border-green-500"
                       />
                     </div>
                   </div>
                   
                   <Button 
-                    onClick={updatePhone} 
-                    disabled={!hasPhoneChanges || updatingPhone} 
-                    className={`w-full h-12 rounded-xl font-bold transition-all ${hasPhoneChanges ? 'bg-[#1a2c38] hover:bg-[#2c4a5c] text-white shadow-md' : 'bg-gray-100 text-gray-400'}`}
+                    onClick={updateProfile} 
+                    disabled={!hasProfileChanges || updatingProfile} 
+                    className={`w-full h-12 rounded-xl font-bold transition-all ${hasProfileChanges ? 'bg-[#1a2c38] hover:bg-[#2c4a5c] text-white shadow-md' : 'bg-gray-100 text-gray-400'}`}
                   >
-                    {updatingPhone ? <Loader2 className="w-5 h-5 animate-spin" /> : "Mettre à jour le numéro"}
+                    {updatingProfile ? <Loader2 className="w-5 h-5 animate-spin" /> : "Mettre à jour mes informations"}
                   </Button>
                 </CardContent>
               </Card>

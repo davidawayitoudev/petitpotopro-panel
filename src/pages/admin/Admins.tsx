@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { 
   Search, Plus, MoreVertical, Shield, Trash2, Edit, 
-  Trophy, Filter, Download, ChevronDown, RefreshCw, 
+  Trophy, ChevronDown, RefreshCw, 
   AlertCircle, ChevronLeft, ChevronRight, Mail, Phone,
   Calendar, Clock, UserCheck, UserX,
   Eye
@@ -340,14 +340,14 @@ const AdminAdmins = () => {
             </div>
           </div>
           
-          <div className="flex items-center gap-2">
+          {/* <div className="flex items-center gap-2">
             <button className="p-2.5 rounded-lg border border-gray-200 text-gray-600 hover:border-[#006B3F] hover:text-[#006B3F] transition-colors">
               <Filter className="w-4 h-4" />
             </button>
             <button className="p-2.5 rounded-lg border border-gray-200 text-gray-600 hover:border-[#006B3F] hover:text-[#006B3F] transition-colors">
               <Download className="w-4 h-4" />
             </button>
-          </div>
+          </div> */}
         </div>
 
         {/* Tableau des administrateurs */}

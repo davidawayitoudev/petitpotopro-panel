@@ -128,8 +128,7 @@ const AdminPlayers = () => {
       if (search) {
         const query = search.toLowerCase();
         return (
-          player.firstname.toLowerCase().includes(query) ||
-          player.lastname.toLowerCase().includes(query) ||
+          player.name.toLowerCase().includes(query) ||
           (player.team?.name || '').toLowerCase().includes(query) ||
           player.phone.includes(query)
         );
@@ -139,7 +138,7 @@ const AdminPlayers = () => {
     .sort((a, b) => {
       if (sortBy === "goals") return b.buts - a.buts;
       if (sortBy === "assists") return b.passes - a.passes;
-      return a.lastname.localeCompare(b.lastname);
+      return a.name.localeCompare(b.name);
     });
 
   // Pagination
@@ -259,7 +258,7 @@ const AdminPlayers = () => {
             <div>
               <p className="text-sm text-gray-500 mb-1">Meilleur buteur</p>
               <p className="text-lg font-bold text-[#1E293B] truncate max-w-[150px]">
-                {stats.topScorer ? `${stats.topScorer.firstname} ${stats.topScorer.lastname}` : 'N/A'}
+                {stats.topScorer ? `${stats.topScorer.name}` : 'N/A'}
               </p>
             </div>
             <div className="w-10 h-10 rounded-lg bg-purple-50 flex items-center justify-center">
@@ -341,8 +340,6 @@ const AdminPlayers = () => {
                     <th className="text-left py-4 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Équipe</th>
                     <th className="text-center py-4 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Buts</th>
                     <th className="text-center py-4 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Passes</th>
-                    <th className="text-left py-4 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Téléphone</th>
-                    <th className="text-left py-4 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Âge</th>
                     <th className="text-right py-4 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider pr-6">Actions</th>
                   </tr>
                 </thead>
@@ -353,11 +350,11 @@ const AdminPlayers = () => {
                         <div className="flex items-center gap-3">
                           <div className="w-8 h-8 rounded-full bg-[#006B3F]/10 flex items-center justify-center">
                             <span className="text-xs font-bold text-[#006B3F]">
-                              {player.firstname[0]}{player.lastname[0]}
+                              {player.name[0]}
                             </span>
                           </div>
                           <div>
-                            <p className="font-semibold text-[#1E293B]">{player.firstname} {player.lastname}</p>
+                            <p className="font-semibold text-[#1E293B]">{player.name}</p>
                           </div>
                         </div>
                       </td>
@@ -369,15 +366,6 @@ const AdminPlayers = () => {
                       </td>
                       <td className="py-3 px-4 text-center">
                         <span className="text-lg font-bold text-[#FFCB00]">{player.passes}</span>
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className="text-sm text-gray-600 flex items-center gap-1">
-                          <Phone className="w-3 h-3 text-gray-400" />
-                          {player.phone}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className="text-sm text-gray-600">{player.age} ans</span>
                       </td>
                       <td className="py-3 px-4 text-right">
                         <div className="flex items-center justify-end gap-1">
@@ -468,7 +456,7 @@ const AdminPlayers = () => {
         isOpen={showDeleteModal}
         onClose={() => setShowDeleteModal(false)}
         onConfirm={handleDeleteConfirm}
-        playerName={selectedPlayer ? `${selectedPlayer.firstname} ${selectedPlayer.lastname}` : ''}
+        playerName={selectedPlayer ? `${selectedPlayer.name}` : ''}
       />
 
       {/* Modal détails joueur */}
@@ -477,10 +465,10 @@ const AdminPlayers = () => {
           <div className="bg-white rounded-xl max-w-md w-full p-5">
             <div className="flex items-center gap-3 mb-4">
               <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-[#006B3F]/10 to-[#00925a]/10 flex items-center justify-center text-[#006B3F] font-bold text-2xl border border-gray-200">
-                {selectedPlayer.firstname[0]}{selectedPlayer.lastname[0]}
+                {selectedPlayer.name[0]}
               </div>
               <div>
-                <h2 className="text-xl font-bold text-[#1E293B]">{selectedPlayer.firstname} {selectedPlayer.lastname}</h2>
+                <h2 className="text-xl font-bold text-[#1E293B]">{selectedPlayer.name}</h2>
                 <p className="text-sm text-gray-500">{selectedPlayer.age} ans</p>
               </div>
             </div>

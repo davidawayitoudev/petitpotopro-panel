@@ -8,40 +8,25 @@ interface CreateTeamModalProps {
 }
 
 const CreateTeamModal = ({ isOpen, onClose, onSubmit }: CreateTeamModalProps) => {
-  const [formData, setFormData] = useState({
-    name: "",
-    coach: "",
-    commune: "",
-  });
+  const [name, setName] = useState("");
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
-  };
-
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       setLogoFile(file);
       const reader = new FileReader();
-      reader.onloadend = () => {
-        setLogoPreview(reader.result as string);
-      };
+      reader.onloadend = () => setLogoPreview(reader.result as string);
       reader.readAsDataURL(file);
     }
   };
 
   const resetForm = () => {
-    setFormData({
-      name: "",
-      coach: "",
-      commune: "",
-    });
+    setName("");
     setLogoFile(null);
     setLogoPreview(null);
   };
@@ -51,13 +36,8 @@ const CreateTeamModal = ({ isOpen, onClose, onSubmit }: CreateTeamModalProps) =>
     setSubmitting(true);
     try {
       const formDataToSend = new FormData();
-      formDataToSend.append('name', formData.name);
-      formDataToSend.append('coach', formData.coach);
-      formDataToSend.append('commune', formData.commune);
-      if (logoFile) {
-        formDataToSend.append('logo', logoFile);
-      }
-
+      formDataToSend.append('name', name);
+      if (logoFile) formDataToSend.append('logo', logoFile);
       await onSubmit(formDataToSend);
       resetForm();
       onClose();
@@ -78,10 +58,7 @@ const CreateTeamModal = ({ isOpen, onClose, onSubmit }: CreateTeamModalProps) =>
       <div className="bg-white rounded-xl max-w-md w-full p-6">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-bold text-[#1E293B]">Ajouter une équipe</h2>
-          <button 
-            onClick={handleClose}
-            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-          >
+          <button onClick={handleClose} className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
             <X className="w-5 h-5 text-gray-500" />
           </button>
         </div>
@@ -119,52 +96,12 @@ const CreateTeamModal = ({ isOpen, onClose, onSubmit }: CreateTeamModalProps) =>
             </label>
             <input
               type="text"
-              name="name"
-              value={formData.name}
-              onChange={handleInputChange}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
               required
               className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:outline-none focus:border-[#006B3F]"
               placeholder="Ex: ESPERANCE FC"
             />
-          </div>
-
-          {/* Coach */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Coach *
-            </label>
-            <input
-              type="text"
-              name="coach"
-              value={formData.coach}
-              onChange={handleInputChange}
-              required
-              className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:outline-none focus:border-[#006B3F]"
-              placeholder="Ex: Coach Esper"
-            />
-          </div>
-
-          {/* Commune */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Commune *
-            </label>
-            <select
-              name="commune"
-              value={formData.commune}
-              onChange={handleInputChange}
-              required
-              className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:outline-none focus:border-[#006B3F]"
-            >
-              <option value="">Sélectionnez une commune</option>
-              <option value="Golfe 1">Golfe 1</option>
-              <option value="Golfe 2">Golfe 2</option>
-              <option value="Golfe 3">Golfe 3</option>
-              <option value="Golfe 4">Golfe 4</option>
-              <option value="Golfe 5">Golfe 5</option>
-              <option value="Golfe 6">Golfe 6</option>
-              <option value="Golfe 7">Golfe 7</option>
-            </select>
           </div>
 
           <div className="flex justify-end gap-3 mt-6">

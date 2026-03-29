@@ -31,6 +31,8 @@ import Coupon from "./pages/Coupon";
 import MatchDetails from "./pages/MatchDetails";
 import Tickets from './pages/Tickets';
 import Bracket from "./pages/Bracket";
+import Scan from "./pages/admin/Scan";
+
 
 // Pages Admin
 import LoginAdmin from "./pages/admin/Login";
@@ -47,7 +49,7 @@ import AdminTickets from "./pages/admin/Tickets";
 import AdminTransactions from "./pages/admin/Transactions";
 import AdminCoupons from "./pages/admin/Coupons";
 import AdminTournoiCoupons from "./pages/admin/TournoiCoupon";
-import AdminInformations from "./pages/admin/Informations";
+
 
 // 404
 import NotFound from "./pages/NotFound";
@@ -118,6 +120,12 @@ const AppRoutes = () => {
           <AdminLayout><AdminDashboard /></AdminLayout>
         </ProtectedAdminRoute>
       } />
+      
+      <Route path="/admin/scan" element={
+        <ProtectedAdminRoute>
+          <AdminLayout><Scan /></AdminLayout>
+        </ProtectedAdminRoute>
+      } />
       <Route path="/admin/matches" element={
         <ProtectedAdminRoute>
           <AdminLayout><AdminMatches /></AdminLayout>
@@ -179,13 +187,9 @@ const AppRoutes = () => {
         </ProtectedAdminRoute>
       } />
 
-      <Route path="/admin/informations" element={
-        <ProtectedAdminRoute>
-          <AdminLayout><AdminInformations /></AdminLayout>
-        </ProtectedAdminRoute>} />
-
       {/* ===== 404 ===== */}
       <Route path="*" element={<NotFound />} />
+
     </Routes>
   );
 };
@@ -194,7 +198,6 @@ const AppRoutes = () => {
 const App = () => {
   return (
     <QueryClientProvider client={queryClient}>
-      
       {/* Provider client */}
       <AuthProvider>
         {/* Provider admin (séparé) */}

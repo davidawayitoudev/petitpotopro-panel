@@ -44,8 +44,8 @@ const generateRandomForm = (): string[] => {
 
 export interface CreateTeamDTO {
   name: string;
-  coach: string;
-  commune: string;
+  coach?: string;
+  commune?: string;
   joueurs?: string[];
   points?: number;
   matchJoues?: number;

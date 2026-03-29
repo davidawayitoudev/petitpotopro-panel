@@ -54,7 +54,6 @@ const calculateClassement = (equipes: Team[]): ClassementEntry[] => {
 /* ══════════════════════════════════════════
    STANDINGS TABLE
 ══════════════════════════════════════════ */
-// Colonnes : on retire G/N/P car l'API ne les fournit pas
 const COLS = ["#", "Équipe", "MJ", "BP", "BC", "Diff", "Pts"];
 const COL_WIDTHS = "32px 1fr 48px 48px 48px 56px 56px";
 
@@ -359,18 +358,16 @@ const AdminGroups = () => {
     loadData();
   }, []);
 
-  // ✅ Recalcul classement depuis les stats API (butMarques, butConcedes, matchJoues, points)
+  // ✅ Recalcul classement depuis les stats API
   useEffect(() => {
     const newClassements = new Map<string, ClassementEntry[]>();
     const newCouleurs = new Map<string, string>();
 
     poules.forEach(poule => {
       const equipes = poule.equipes as Team[];
-      // On passe uniquement les équipes — les stats viennent de l'API
       const classement = calculateClassement(equipes);
       newClassements.set(poule.id, classement);
 
-      // Conserver la couleur existante ou en attribuer une nouvelle
       newCouleurs.set(
         poule.id,
         couleurs.get(poule.id) ?? PALETTE[Math.floor(Math.random() * PALETTE.length)]
@@ -441,7 +438,7 @@ const AdminGroups = () => {
     return (
       a + equipes.reduce((s, e) => s + ((e as any).matchJoues ?? 0), 0)
     );
-  }, 0) / 2; // chaque match est compté 2 fois (home + away)
+  }, 0) / 2;
 
   const totalMatchesPossible = poules.reduce((a, p) => {
     const n = p.equipesCount || 0;
@@ -449,6 +446,12 @@ const AdminGroups = () => {
   }, 0);
 
   const totalRemaining = Math.max(0, totalMatchesPossible - Math.round(totalMatchesPlayed));
+
+  // ✅ IDs des équipes déjà assignées à une poule (hors poule en cours d'édition)
+  const assignedTeamIds = poules.flatMap(p => {
+    if (editPoule && p.id === editPoule.id) return [];
+    return (p.equipes as Team[]).map(e => e.id);
+  });
 
   if (loading) {
     return (
@@ -694,7 +697,6 @@ const AdminGroups = () => {
           const classement = classements.get(poule.id) || [];
           const color = couleurs.get(poule.id) || PALETTE[0];
 
-          // ✅ Progression : somme des matchs joués / 2 (chaque match = 2 entrées) / total possible
           const equipes = poule.equipes as Team[];
           const totalMatchsPossible = (poule.equipesCount || 0) * ((poule.equipesCount || 0) - 1);
           const matchsJouesRaw = equipes.reduce((s, e) => s + ((e as any).matchJoues ?? 0), 0);
@@ -825,6 +827,7 @@ const AdminGroups = () => {
         isOpen={showCreate}
         onClose={() => { setShowCreate(false); setEditPoule(null); }}
         onSubmit={editPoule ? handleUpdate : handleCreate}
+        assignedTeamIds={assignedTeamIds}
         initialData={
           editPoule
             ? {

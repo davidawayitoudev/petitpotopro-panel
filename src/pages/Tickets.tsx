@@ -17,6 +17,7 @@ const Tickets = () => {
   const [myTickets, setMyTickets] = useState<any[]>([]);
   const [loadingTickets, setLoadingTickets] = useState(false);
   const [ticketCount, setTicketCount] = useState(1);
+  const [ticketType, setTicketType] = useState<'STANDARD' | 'VIP'>('STANDARD');
   const [purchasedTickets, setPurchasedTickets] = useState<any[]>([]);
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -59,7 +60,11 @@ const Tickets = () => {
     }
   };
 
-  const ticketPrice = 150; 
+  const TICKET_PRICES = {
+    STANDARD: 150,
+    VIP: 1000
+  };
+  const ticketPrice = TICKET_PRICES[ticketType]; 
   const totalPrice = ticketPrice * ticketCount;
 
   const downloadPDF = async (targetSelector = '.ticket-to-print') => {
@@ -145,7 +150,7 @@ const Tickets = () => {
       
       for (let i = 0; i < ticketCount; i++) {
         const payload = {
-          type: "STANDARD",
+          type: ticketType,
           duree: "SIMPLE",
           etat: "VALIDE",
           user: user.id, 
@@ -239,7 +244,7 @@ const Tickets = () => {
               </div>
               <div className="relative z-10 flex justify-between items-center">
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-green-200">Accès Unique</span>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-green-200">Accès {ticketType}</span>
                   <h3 className="font-black text-2xl uppercase italic">Pass Zemoz</h3>
                 </div>
                 <div className="text-3xl font-black bg-white text-green-700 px-3 py-1 rounded-xl shadow-inner">
@@ -273,6 +278,17 @@ const Tickets = () => {
                   <div className="space-y-1">
                     <Label className="text-xs font-bold text-gray-500 uppercase">Numéro (Mobile Money) *</Label>
                     <Input required type="tel" placeholder="+228..." className="bg-gray-50 rounded-xl" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
+                  </div>
+
+                  <div className="space-y-2 mt-4">
+                    <Label className="text-xs font-bold text-gray-500 uppercase">Type de Ticket</Label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {(['STANDARD', 'VIP'] as const).map((type) => (
+                        <Button key={type} type="button" variant={ticketType === type ? 'default' : 'outline'} onClick={() => setTicketType(type)} className={`font-bold rounded-xl ${ticketType === type ? 'bg-green-600 hover:bg-green-700 text-white border-none' : 'text-gray-600'}`}>
+                          {type}
+                        </Button>
+                      ))}
+                    </div>
                   </div>
 
                   <div className="flex items-center justify-between bg-gray-50 p-4 rounded-xl border border-gray-100">
