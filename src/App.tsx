@@ -31,7 +31,7 @@ import Coupon from "./pages/Coupon";
 import MatchDetails from "./pages/MatchDetails";
 import Tickets from './pages/Tickets';
 import Bracket from "./pages/Bracket";
-import Scan from "./pages/admin/Scan";
+import Scan from "./pages/Scan";
 
 
 // Pages Admin
@@ -86,7 +86,7 @@ const ProtectedRoute = ({ children }: { children: JSX.Element }) => {
 // Composant pour gérer l'affichage conditionnel de la BottomNav
 const NavigationHandler = () => {
   const location = useLocation();
-  const hideNavRoutes = ["/auth", "/terms", "/admin", "/admin/login", "/admin-auth"];
+  const hideNavRoutes = ["/auth", "/terms", "/admin", "/admin/login", "/admin-auth", "/scan"];
   const showNav = !hideNavRoutes.some(route => location.pathname.startsWith(route));
   
   return showNav ? <BottomNav /> : null;
@@ -96,6 +96,8 @@ const NavigationHandler = () => {
 const AppRoutes = () => {
   return (
     <Routes>
+      
+      <Route path="/scan" element={<Scan />} />
       {/* ===== ROUTES CLIENT (PUBLIQUES) ===== */}
       {/* --- Routes Publiques --- */}
       <Route path="/" element={<Index />} />
@@ -122,11 +124,6 @@ const AppRoutes = () => {
         </ProtectedAdminRoute>
       } />
       
-      <Route path="/admin/scan" element={
-        <ProtectedAdminRoute>
-          <AdminLayout><Scan /></AdminLayout>
-        </ProtectedAdminRoute>
-      } />
       <Route path="/admin/matches" element={
         <ProtectedAdminRoute>
           <AdminLayout><AdminMatches /></AdminLayout>
