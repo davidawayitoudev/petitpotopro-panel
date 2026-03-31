@@ -236,7 +236,7 @@ const Index = () => {
 
   return (
     <div className="min-h-screen bg-[#f0f2f5] pb-32 font-sans animate-in fade-in duration-500">
-      <Header onSearch={setSearchQuery} />
+      <Header onSearch={user ? setSearchQuery : undefined} />
 
       <div className="container mx-auto max-w-md px-3 mt-4">
         {!user && (
@@ -347,8 +347,6 @@ const Index = () => {
           </div>
         )}
       </div>
-      
-      <Toaster />
     </div>
   );
 };

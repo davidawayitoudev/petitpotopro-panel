@@ -11,7 +11,8 @@ import {
 import Dexie, { Table } from 'dexie';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Scanner } from '@yudiel/react-qr-scanner';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
+import ReactGA from 'react-ga4';
 
 // ============================================================================
 // 1. CONFIGURATION DE LA BASE DE DONNÉES LOCALE (DEXIE)
@@ -45,6 +46,7 @@ const db = new TicketDatabase();
 const Scan = () => {
   const { toast } = useToast();
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   
   const [isDownloading, setIsDownloading] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -71,12 +73,23 @@ const Scan = () => {
 
   // Vérifier si le token dans l'URL correspond à celui d'aujourd'hui
   useEffect(() => {
-    const token = searchParams.get('token');
+    const tokenInUrl = searchParams.get('token');
     const expectedToken = btoa('zemoz-scan-' + new Date().toISOString().split('T')[0]);
-    if (token === expectedToken) {
+    const today = new Date().toISOString().split('T')[0];
+
+    if (tokenInUrl === expectedToken) {
+      // 1. Jeton valide dans l'URL : on autorise, on sauvegarde en session, et on nettoie l'URL
       setIsAuthorized(true);
+      sessionStorage.setItem('scan_authorized_date', today);
+      navigate('/scan', { replace: true }); // Fait disparaître le ?token=...
+    } else {
+      // 2. Pas de jeton dans l'URL : on vérifie si l'agent a déjà été autorisé aujourd'hui
+      const authorizedDate = sessionStorage.getItem('scan_authorized_date');
+      if (authorizedDate === today) {
+        setIsAuthorized(true);
+      }
     }
-  }, [searchParams]);
+  }, [searchParams, navigate]);
 
   // --------------------------------------------------------------------------
   // ACTIONS RESEAU & SYNCHRONISATION
@@ -118,7 +131,11 @@ const Scan = () => {
         }
       });
 
-      toast({ title: "Base téléchargée", description: `${localTickets.length} tickets prêts pour le mode hors ligne.` });
+      if (localTickets.length === 0) {
+        toast({ title: "Mise à jour", description: "Aucun ticket n'est disponible sur le serveur." });
+      } else {
+        toast({ title: "Base téléchargée", description: `${localTickets.length} ticket(s) téléchargé(s) avec succès pour le mode hors ligne.` });
+      }
     } catch (error) {
       toast({ title: "Erreur réseau", description: "Impossible de récupérer les tickets.", variant: "destructive" });
     } finally {
@@ -170,6 +187,12 @@ const Scan = () => {
       const ticket = await db.tickets.get(scannedId);
 
       if (!ticket) {
+        // 📊 Envoi de l'événement Fraude à Google Analytics
+        ReactGA.event({
+          category: "Sécurité_Admin",
+          action: "Tentative_Fraude_Scan",
+          label: `Faux ID scanné: ${scannedId}`
+        });
         setScanResult({ ticket: null, status: 'error', message: "TICKET INTROUVABLE. Fraude suspectée ou base non à jour." });
         return;
       }
@@ -187,6 +210,12 @@ const Scan = () => {
       } else if (ticket.etat === 'UTILISE' || ticket.etat === 'SORTI') {
         // GESTION DE L'EXPIRATION DES TICKETS SIMPLES
         if (ticket.duree === 'SIMPLE' && ticket.lastScanDate && ticket.lastScanDate !== today) {
+          // 📊 Envoi de l'événement Expiré à Google Analytics
+          ReactGA.event({
+            category: "Sécurité_Admin",
+            action: "Ticket_Expire_Scan",
+            label: `ID: ${ticket.id}`
+          });
           setScanResult({ ticket, status: 'error', message: `TICKET EXPIRÉ. Utilisé le ${ticket.lastScanDate.split('-').reverse().join('/')}.` });
           return;
         }
@@ -249,7 +278,7 @@ const Scan = () => {
 
   return (
     <div className="min-h-screen bg-[#F4F7FE] pb-24 font-sans animate-in fade-in duration-500">
-      <Header showBack title="Contrôle d'Accès" subtitle="Scan & Hors-ligne" />
+      <Header title="Contrôle d'Accès" subtitle="Scan & Hors-ligne" />
 
       <main className="container mx-auto px-4 py-6 max-w-md space-y-6">
         

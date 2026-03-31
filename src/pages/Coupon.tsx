@@ -10,12 +10,14 @@ import {
 } from 'lucide-react';
 import Header from '@/components/Header';
 import { TeamAvatar } from '@/components/TeamAvatar';
+import { useToast } from '@/hooks/use-toast';
 
 const Coupon = () => {
   const navigate = useNavigate();
   const { selections, removeSelectionById, clearSelections, getTotalOdds, getPotentialWin, placeComboBet } = useComboBet();
   const { balance } = useWallet();
-  
+  const { toast } = useToast();
+
   const [amount, setAmount] = useState<string>('');
   const [isPlacing, setIsPlacing] = useState(false);
   
@@ -64,7 +66,15 @@ const Coupon = () => {
   const setQuickAmount = (val: number) => setAmount(val.toString());
 
   const handlePlaceBet = async () => {
-    if (numericAmount < 90) return;
+    if (selections.length < 2) {
+      toast({
+        variant: "destructive",
+        title: "Sélection insuffisante",
+        description: "Un pari combiné requiert au moins 2 événements."
+      });
+      return;
+    }
+    if (numericAmount < 90) return; // Sécurité en plus du bouton désactivé
     setIsPlacing(true);
     const success = await placeComboBet(numericAmount);
     if (success) {
@@ -210,7 +220,12 @@ const Coupon = () => {
 
           {/* CONTENU DU TIROIR */}
           {isExpanded && (
-            <div className="px-5 pb-4 animate-in fade-in slide-in-from-bottom-4 duration-300 max-h-[60vh] overflow-y-auto no-scrollbar">
+            <div className="px-5 pb-4 animate-in fade-in slide-in-from-bottom-4 duration-300 max-h-[60vh] overflow-y-auto no-scrollbar space-y-4">
+              {selections.length < 2 && (
+                <div className="text-center text-xs font-semibold text-red-600 bg-red-50 p-3 rounded-xl border border-red-100">
+                  Un pari combiné requiert au moins 2 sélections.
+                </div>
+              )}
               <div className="flex gap-2 mt-2 mb-3">
                 <div className="flex-1 flex items-center bg-gray-100 rounded-xl px-1 h-[60px] border border-transparent focus-within:border-[#24a852] focus-within:bg-white transition-all">
                   <Input
@@ -227,7 +242,7 @@ const Coupon = () => {
                 </div>
                 <Button 
                   className="bg-[#24a852] hover:bg-[#1d8b43] text-white font-bold h-[60px] px-8 rounded-xl text-lg shadow-lg"
-                  disabled={numericAmount < 90 || isPlacing}
+                  disabled={numericAmount < 90 || isPlacing || selections.length < 2}
                   onClick={handlePlaceBet}
                 >
                   {isPlacing ? <Loader2 className="w-6 h-6 animate-spin" /> : 'Pari'}

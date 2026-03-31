@@ -6,9 +6,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
-import { Ticket, CreditCard, CheckCircle2, Loader2, AlertTriangle, Plus, Minus, Download, CircleDashed, Goal, RefreshCcw } from 'lucide-react';
+import { Ticket, CreditCard, CheckCircle2, Loader2, AlertTriangle, Download, CircleDashed, Goal, RefreshCcw, Calendar, Plus, Minus } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import ReactGA from 'react-ga4';
+import { useWallet } from '@/contexts/WalletContext';
 
 const Tickets = () => {
   const [step, setStep] = useState<'form' | 'success'>('form');
@@ -16,12 +18,18 @@ const Tickets = () => {
   const [view, setView] = useState<'buy' | 'my-tickets'>('buy');
   const [myTickets, setMyTickets] = useState<any[]>([]);
   const [loadingTickets, setLoadingTickets] = useState(false);
+  const [ticketType, setTicketType] = useState<'TRIBUNE' | 'VIP' | 'RECRUTEUR'>('TRIBUNE');
   const [ticketCount, setTicketCount] = useState(1);
-  const [ticketType, setTicketType] = useState<'STANDARD' | 'VIP'>('STANDARD');
   const [purchasedTickets, setPurchasedTickets] = useState<any[]>([]);
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user } = useAuth();
+  const { balance, refreshWallet } = useWallet();
+
+  // State for match selection
+  const [allMatches, setAllMatches] = useState<any[]>([]);
+  const [selectedDate, setSelectedDate] = useState<string>('');
+  const [loadingMatches, setLoadingMatches] = useState(false);
 
   const [formData, setFormData] = useState({
     firstname: '',
@@ -43,6 +51,23 @@ const Tickets = () => {
     if (view === 'my-tickets' && user) {
       fetchMyTickets();
     }
+
+    // Fetch matches for the date selector
+    if (view === 'buy') {
+      const fetchMatches = async () => {
+        setLoadingMatches(true);
+        try {
+          const response = await api.get('/matchs');
+          const matchesData = response.data?.data || response.data || [];
+          setAllMatches(matchesData);
+        } catch (error) {
+          toast({ title: "Erreur", description: "Impossible de charger la liste des matchs.", variant: "destructive" });
+        } finally {
+          setLoadingMatches(false);
+        }
+      };
+      fetchMatches();
+    }
   }, [view, user]);
 
   const fetchMyTickets = async () => {
@@ -61,11 +86,55 @@ const Tickets = () => {
   };
 
   const TICKET_PRICES = {
-    STANDARD: 150,
-    VIP: 1000
+    TRIBUNE: 500,
+    VIP: 2000,
+    RECRUTEUR: 3000
   };
-  const ticketPrice = TICKET_PRICES[ticketType]; 
+  const TICKET_LABELS = {
+    TRIBUNE: 'Tribune',
+    VIP: 'VIP',
+    RECRUTEUR: 'Canapé du recruteur'
+  };
+  
+  // NOUVEAU : Configuration des couleurs selon le type de ticket
+  const TICKET_COLORS = {
+    TRIBUNE: {
+      bg: 'from-blue-600 to-blue-800',
+      textAccent: 'text-blue-200',
+      faint: 'text-blue-50',
+      badgeBg: 'bg-blue-50',
+      badgeText: 'text-blue-700',
+      badgeBorder: 'border-blue-100',
+      qrBorder: 'border-blue-500'
+    },
+    VIP: {
+      bg: 'from-green-600 to-green-800',
+      textAccent: 'text-green-200',
+      faint: 'text-green-50',
+      badgeBg: 'bg-green-50',
+      badgeText: 'text-green-700',
+      badgeBorder: 'border-green-100',
+      qrBorder: 'border-green-500'
+    },
+    RECRUTEUR: {
+      bg: 'from-red-600 to-red-800',
+      textAccent: 'text-red-200',
+      faint: 'text-red-50',
+      badgeBg: 'bg-red-50',
+      badgeText: 'text-red-700',
+      badgeBorder: 'border-red-100',
+      qrBorder: 'border-red-500'
+    }
+  };
+
+  const ticketPrice = TICKET_PRICES[ticketType];
   const totalPrice = ticketPrice * ticketCount;
+  const activeColors = TICKET_COLORS[ticketType]; // Couleurs pour la prévisualisation
+
+  // Extraire les dates uniques des matchs pour le sélecteur
+  const uniqueDates = Array.from(
+    new Set(allMatches.map(m => new Date(m.date).toISOString().split('T')[0]))
+  ).sort();
 
   const downloadPDF = async (targetSelector = '.ticket-to-print') => {
     try {
@@ -98,7 +167,6 @@ const Tickets = () => {
       const blob = pdf.output('blob');
       const file = new File([blob], 'Billets_Zemoz.pdf', { type: 'application/pdf' });
       
-      // TENTATIVE 1: Le Menu de Partage Natif (Idéal pour les smartphones iOS/Android)
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
           await navigator.share({
@@ -106,13 +174,16 @@ const Tickets = () => {
             title: 'Mes Billets Zemoz',
             text: 'Voici mes billets pour le tournoi !'
           });
+          ReactGA.event({
+            category: "Billetterie",
+            action: "Partage_Mobile_Ticket"
+          });
           toast({ title: "Succès", description: "Action terminée." });
           return;
         } catch (e) {
         }
       }
 
-      // TENTATIVE 2: Fallback Classique (Téléchargement direct PC, ou affichage blob si l'iPhone refuse le partage)
       const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
       if (isIOS) {
         const url = URL.createObjectURL(blob);
@@ -120,6 +191,10 @@ const Tickets = () => {
       } else {
         pdf.save('Billets_Zemoz_PetitPoto.pdf');
       }
+      ReactGA.event({
+        category: "Billetterie",
+        action: "Telechargement_PDF_Ticket"
+      });
       toast({ title: "Succès", description: "Téléchargement terminé !" });
     } catch (err) {
       toast({ title: "Action requise", description: "Erreur de génération, réessayez.", variant: "destructive" });
@@ -141,34 +216,79 @@ const Tickets = () => {
       return;
     }
 
+    if (!selectedDate) {
+      toast({
+        title: "Date manquante",
+        description: "Veuillez sélectionner une date pour les matchs.",
+        variant: "destructive"
+      });
+      return;
+    }
+
     setLoading(true);
 
+    if (balance < totalPrice) {
+      toast({
+        title: "Solde insuffisant",
+        description: "Votre solde est insuffisant pour acheter ces tickets. Veuillez recharger.",
+        variant: "destructive"
+      });
+      setLoading(false);
+      return;
+    }
+
     try {
-      // On boucle pour créer chaque ticket UN PAR UN (séquentiel)
-      // Cela évite les bugs de débit sur le wallet du backend
+      const matchesForDate = allMatches.filter(match => {
+        const matchDate = new Date(match.date).toISOString().split('T')[0];
+        return matchDate === selectedDate;
+      });
+
+      if (matchesForDate.length === 0) {
+        toast({
+          title: "Aucun match",
+          description: "Il n'y a pas de match programmé pour cette date.",
+          variant: "destructive"
+        });
+        setLoading(false);
+        return;
+      }
+
+      const matchIds = matchesForDate.map(match => match.id);
+      const mappedType = ticketType === 'TRIBUNE' ? 'STANDARD' : ticketType;
+
       const newTickets = [];
-      
       for (let i = 0; i < ticketCount; i++) {
         const payload = {
-          type: ticketType,
+          type: mappedType,
           duree: "SIMPLE",
           etat: "VALIDE",
-          user: user.id, 
-          amount: ticketPrice, 
-          date: new Date().toISOString() 
+          user: user.id,
+          amount: ticketPrice,
+          matchs: matchIds,
+          date: new Date().toISOString(),
         };
+
         const response = await api.post('/tickets', payload);
-        newTickets.push(response.data);
+        newTickets.push(response.data.data || response.data);
       }
 
       setPurchasedTickets(newTickets);
       setStep('success');
       toast({ title: "Succès", description: "Vos tickets ont été générés !" });
+
+      refreshWallet();
+
+      ReactGA.event({
+        category: "Billetterie",
+        action: "Achat_Ticket_Valide",
+        value: totalPrice
+      });
       
     } catch (error: any) {
+      console.error("Détail de l'erreur de paiement:", error.response || error);
       toast({
         title: "Erreur de paiement",
-        description: error.response?.data?.message || "Impossible de générer le ticket.",
+        description: error.response?.data?.message || "Erreur interne du serveur. Contactez le support.",
         variant: "destructive"
       });
     } finally {
@@ -176,49 +296,55 @@ const Tickets = () => {
     }
   };
 
-  // Composant visuel du ticket pour réutilisation
-  const renderTicket = (ticket: any, idx: number, className: string) => (
-    <div key={ticket.id || idx} className={`${className} w-full max-w-sm mx-auto bg-white rounded-[2rem] shadow-xl overflow-hidden relative border border-gray-100 mb-6`}>
-      <CircleDashed className="absolute -top-10 -right-10 w-48 h-48 text-green-50 opacity-40 pointer-events-none" />
-      <Goal className="absolute bottom-10 -left-10 w-32 h-32 text-green-50 opacity-40 pointer-events-none" />
-      
-      <div className="p-6 text-white text-center bg-gradient-to-br from-[#1a2c38] to-[#2c4a5c] relative z-10">
-        <h3 className="font-black text-3xl uppercase tracking-widest italic">ZEMOZ</h3>
-        <p className="text-green-400 text-xs font-bold uppercase tracking-widest mt-1">Petit Poto</p>
-      </div>
+  const renderTicket = (ticket: any, idx: number, className: string) => {
+    // Normalisation du type pour correspondre à nos clés de couleurs
+    const normalizedType = ticket.type === 'STANDARD' ? 'TRIBUNE' : (ticket.type === 'RECRUTEUR' ? 'RECRUTEUR' : (ticket.type === 'VIP' ? 'VIP' : 'TRIBUNE'));
+    const displayType = TICKET_LABELS[normalizedType] || 'Tribune';
+    const ticketColors = TICKET_COLORS[normalizedType];
 
-      <div className="flex justify-between items-center -mt-3 relative z-20">
-        <div className="w-6 h-6 bg-[#f0f2f5] rounded-full -ml-3 shadow-inner border border-gray-100"></div>
-        <div className="flex-1 border-b-2 border-dashed border-gray-300 mx-2"></div>
-        <div className="w-6 h-6 bg-[#f0f2f5] rounded-full -mr-3 shadow-inner border border-gray-100"></div>
-      </div>
-
-      <div className="p-6 relative z-10">
-        <div className="flex justify-between items-center mb-6">
-          <div>
-            <span className="text-[10px] text-gray-400 font-bold uppercase block tracking-wider">Titulaire</span>
-            <span className="font-black text-gray-900 leading-tight uppercase">{formData.firstname} {formData.lastname}</span>
-          </div>
-          <div className="text-right bg-green-50 px-3 py-1.5 rounded-xl border border-green-100">
-            <span className="text-[10px] text-green-700 font-bold uppercase block tracking-wider">Type</span>
-            <span className="font-black text-green-700">{ticket.type || 'STANDARD'}</span>
-          </div>
+    return (
+      <div key={ticket.id || idx} className={`${className} w-full max-w-sm mx-auto bg-white rounded-[2rem] shadow-xl overflow-hidden relative border border-gray-100 mb-6`}>
+        <CircleDashed className={`absolute -top-10 -right-10 w-48 h-48 opacity-40 pointer-events-none ${ticketColors.faint}`} />
+        <Goal className={`absolute bottom-10 -left-10 w-32 h-32 opacity-40 pointer-events-none ${ticketColors.faint}`} />
+        
+        <div className={`p-6 text-white text-center bg-gradient-to-br ${ticketColors.bg} relative z-10`}>
+          <h3 className="font-black text-3xl uppercase tracking-widest italic">ZEMOZ</h3>
+          <p className={`text-xs font-bold uppercase tracking-widest mt-1 ${ticketColors.textAccent}`}>Petit Poto</p>
         </div>
 
-        <div className="flex flex-col items-center justify-center p-4 bg-white rounded-2xl border-2 border-gray-100 shadow-sm relative">
-          <div className="absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 border-green-500 rounded-tl-lg"></div>
-          <div className="absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 border-green-500 rounded-tr-lg"></div>
-          <div className="absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 border-green-500 rounded-bl-lg"></div>
-          <div className="absolute bottom-0 right-0 w-3 h-3 border-b-2 border-r-2 border-green-500 rounded-br-lg"></div>
+        <div className="flex justify-between items-center -mt-3 relative z-20">
+          <div className="w-6 h-6 bg-[#f0f2f5] rounded-full -ml-3 shadow-inner border border-gray-100"></div>
+          <div className="flex-1 border-b-2 border-dashed border-gray-300 mx-2"></div>
+          <div className="w-6 h-6 bg-[#f0f2f5] rounded-full -mr-3 shadow-inner border border-gray-100"></div>
+        </div>
+
+        <div className="p-6 relative z-10">
+          <div className="flex justify-between items-center mb-6">
+            <div>
+              <span className="text-[10px] text-gray-400 font-bold uppercase block tracking-wider">Titulaire</span>
+              <span className="font-black text-gray-900 leading-tight uppercase">{formData.firstname} {formData.lastname}</span>
+            </div>
+            <div className={`text-right px-3 py-1.5 rounded-xl border ${ticketColors.badgeBg} ${ticketColors.badgeBorder}`}>
+              <span className={`text-[10px] font-bold uppercase block tracking-wider ${ticketColors.badgeText}`}>Type</span>
+              <span className={`font-black ${ticketColors.badgeText}`}>{displayType}</span>
+            </div>
+          </div>
+
+          <div className="flex flex-col items-center justify-center p-4 bg-white rounded-2xl border-2 border-gray-100 shadow-sm relative">
+            <div className={`absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 rounded-tl-lg ${ticketColors.qrBorder}`}></div>
+            <div className={`absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 rounded-tr-lg ${ticketColors.qrBorder}`}></div>
+            <div className={`absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 rounded-bl-lg ${ticketColors.qrBorder}`}></div>
+            <div className={`absolute bottom-0 right-0 w-3 h-3 border-b-2 border-r-2 rounded-br-lg ${ticketColors.qrBorder}`}></div>
           
-          <img src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&color=1a2c38&data=${ticket.id}`} alt="QR Code Ticket" className="w-40 h-40 rounded-xl" crossOrigin="anonymous" />
-          <span className="text-[10px] font-mono mt-4 text-gray-500 tracking-widest bg-gray-100 px-3 py-1 rounded-full font-bold">
-            ID: {ticket.id?.split('-')[0].toUpperCase() || 'XXX'}
-          </span>
+            <img src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&color=1a2c38&data=${ticket.id}`} alt="QR Code Ticket" className="w-40 h-40 rounded-xl" crossOrigin="anonymous" />
+            <span className="text-[10px] font-mono mt-4 text-gray-500 tracking-widest bg-gray-100 px-3 py-1 rounded-full font-bold">
+              ID: {ticket.id?.split('-')[0].toUpperCase() || 'XXX'}
+            </span>
+          </div>
         </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div className="min-h-screen bg-[#f0f2f5] pb-36 font-sans">
@@ -238,17 +364,17 @@ const Tickets = () => {
         {step === 'form' && view === 'buy' && (
           <div className="animate-in slide-in-from-right-4 duration-300">
             
-            <div className="bg-gradient-to-br from-green-600 to-green-800 rounded-t-[2rem] p-6 text-white shadow-lg relative overflow-hidden">
+            <div className={`bg-gradient-to-br ${activeColors.bg} rounded-t-[2rem] p-6 text-white shadow-lg relative overflow-hidden transition-colors duration-500`}>
               <div className="absolute -right-4 -top-4 opacity-10">
                 <Ticket className="w-32 h-32" />
               </div>
               <div className="relative z-10 flex justify-between items-center">
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-green-200">Accès {ticketType}</span>
+                  <span className={`text-[10px] font-bold uppercase tracking-widest ${activeColors.textAccent}`}>Accès {TICKET_LABELS[ticketType]} {ticketCount > 1 && `(x${ticketCount})`}</span>
                   <h3 className="font-black text-2xl uppercase italic">Pass Zemoz</h3>
                 </div>
-                <div className="text-3xl font-black bg-white text-green-700 px-3 py-1 rounded-xl shadow-inner">
-                  {ticketPrice} F
+                <div className={`text-3xl font-black bg-white px-3 py-1 rounded-xl shadow-inner ${activeColors.badgeText}`}>
+                  {totalPrice} F
                 </div>
               </div>
             </div>
@@ -275,36 +401,63 @@ const Tickets = () => {
                       <Input readOnly className="bg-gray-100 rounded-xl cursor-not-allowed" value={formData.lastname} />
                     </div>
                   </div>
+
                   <div className="space-y-1">
-                    <Label className="text-xs font-bold text-gray-500 uppercase">Numéro (Mobile Money) *</Label>
-                    <Input required type="tel" placeholder="+228..." className="bg-gray-50 rounded-xl" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
+                    <Label className="text-xs font-bold text-gray-500 uppercase flex items-center gap-2"><Calendar className="w-3 h-3" /> Date des matchs</Label>
+                    <select
+                      value={selectedDate}
+                      onChange={(e) => setSelectedDate(e.target.value)}
+                      className="flex h-12 w-full items-center justify-between rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-green-500 disabled:cursor-not-allowed disabled:opacity-50"
+                      required
+                      disabled={loadingMatches}
+                    >
+                      <option value="" disabled>Sélectionnez une date de match</option>
+                      {uniqueDates.map(date => {
+                        const d = new Date(date);
+                        const str = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+                        return (
+                          <option key={date} value={date}>
+                            {str.charAt(0).toUpperCase() + str.slice(1)}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+
+                  <div className="flex items-center justify-between mt-4">
+                    <Label className="text-xs font-bold text-gray-500 uppercase">Quantité</Label>
+                    <div className="flex items-center gap-4 bg-gray-50 p-1.5 rounded-xl border border-gray-100">
+                      <Button type="button" variant="ghost" size="icon" onClick={() => setTicketCount(Math.max(1, ticketCount - 1))} className="h-8 w-8 rounded-lg bg-white shadow-sm text-gray-600 hover:text-green-600"><Minus className="w-4 h-4" /></Button>
+                      <span className="font-black text-lg w-6 text-center">{ticketCount}</span>
+                      <Button type="button" variant="ghost" size="icon" onClick={() => setTicketCount(ticketCount + 1)} className="h-8 w-8 rounded-lg bg-white shadow-sm text-gray-600 hover:text-green-600"><Plus className="w-4 h-4" /></Button>
+                    </div>
                   </div>
 
                   <div className="space-y-2 mt-4">
                     <Label className="text-xs font-bold text-gray-500 uppercase">Type de Ticket</Label>
-                    <div className="grid grid-cols-3 gap-2">
-                      {(['STANDARD', 'VIP'] as const).map((type) => (
-                        <Button key={type} type="button" variant={ticketType === type ? 'default' : 'outline'} onClick={() => setTicketType(type)} className={`font-bold rounded-xl ${ticketType === type ? 'bg-green-600 hover:bg-green-700 text-white border-none' : 'text-gray-600'}`}>
-                          {type}
-                        </Button>
-                      ))}
+                    <div className="flex flex-col gap-2">
+                      {(['TRIBUNE', 'VIP', 'RECRUTEUR'] as const).map((type) => {
+                         // On recupere les couleurs pour ce bouton spécifique
+                         const btnColors = TICKET_COLORS[type];
+                         const isSelected = ticketType === type;
+                         
+                         return (
+                          <Button 
+                            key={type} 
+                            type="button" 
+                            variant={isSelected ? 'default' : 'outline'} 
+                            onClick={() => setTicketType(type)} 
+                            className={`font-bold rounded-xl h-auto py-3 justify-between px-4 transition-all duration-300 ${isSelected ? `bg-gradient-to-r ${btnColors.bg} text-white border-none shadow-md transform scale-[1.02]` : 'text-gray-600 border-gray-200 bg-gray-50 hover:bg-gray-100'}`}
+                          >
+                            <span>{TICKET_LABELS[type]}</span>
+                            <span className={isSelected ? 'text-white font-black opacity-90' : 'text-gray-500'}>{TICKET_PRICES[type]} F</span>
+                          </Button>
+                        );
+                      })}
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between bg-gray-50 p-4 rounded-xl border border-gray-100">
-                    <Label className="text-sm font-bold text-gray-700">Nombre de tickets</Label>
-                    <div className="flex items-center gap-4">
-                      <Button type="button" variant="outline" size="icon" className="h-8 w-8 rounded-full" onClick={() => setTicketCount(Math.max(1, ticketCount - 1))} disabled={loading}>
-                        <Minus className="w-4 h-4" />
-                      </Button>
-                      <span className="font-black text-lg w-4 text-center">{ticketCount}</span>
-                      <Button type="button" variant="outline" size="icon" className="h-8 w-8 rounded-full" onClick={() => setTicketCount(ticketCount + 1)} disabled={loading}>
-                        <Plus className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </div>
-
-                  <Button type="submit" disabled={loading} className="w-full mt-6 bg-black hover:bg-gray-800 text-white rounded-2xl py-6 font-black text-lg flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-95">
+                  <Button type="submit" disabled={loading || loadingMatches} className="w-full mt-6 bg-black hover:bg-gray-800 text-white rounded-2xl py-6 font-black text-lg flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-95">
                     {loading ? <Loader2 className="w-6 h-6 animate-spin" /> : <><CreditCard className="w-5 h-5" /> Payer {totalPrice} FCFA</>}
                   </Button>
                 </form>

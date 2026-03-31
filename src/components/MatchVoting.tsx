@@ -44,7 +44,7 @@ const MatchVoting: React.FC<MatchVotingProps> = ({ players, onVoteSuccess, loadi
 
       await api.post('/mvp', formData);
 
-      toast({ title: "Vote enregistré !", description: `Votre vote pour ${votingPlayer.firstname} a été pris en compte.` });
+      toast({ title: "Vote enregistré !", description: `Votre vote pour ${votingPlayer.name} a été pris en compte.` });
       await refreshWallet(); 
       setVotingPlayer(null);
       onVoteSuccess();
@@ -81,9 +81,9 @@ const MatchVoting: React.FC<MatchVotingProps> = ({ players, onVoteSuccess, loadi
           {sortedPlayersForVote.length > 0 ? sortedPlayersForVote.map((player, idx) => (
             <div key={player.id || idx} className="bg-white p-3 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <TeamAvatar logoUrl={player.avatar} name={player.lastname || 'Joueur'} size="w-10 h-10" />
+                <TeamAvatar logoUrl={player.avatar} name={player.name || 'Joueur'} size="w-10 h-10" />
                 <div>
-                  <h4 className="font-bold text-sm text-gray-900">{player.firstname} <span className="uppercase">{player.lastname}</span></h4>
+                  <h4 className="font-bold text-sm text-gray-900">{player.name}</h4>
                   <p className="text-[10px] text-gray-500 font-bold">
                     ⚽ {player.buts || 0} Buts
                   </p>
@@ -114,8 +114,8 @@ const MatchVoting: React.FC<MatchVotingProps> = ({ players, onVoteSuccess, loadi
 
           {votingPlayer && (
             <div className="py-4 flex flex-col items-center">
-              <TeamAvatar logoUrl={votingPlayer.avatar} name={votingPlayer.lastname || 'Joueur'} size="w-20 h-20 shadow-md mb-3" />
-              <h4 className="font-bold text-lg text-gray-900">{votingPlayer.firstname} <span className="uppercase">{votingPlayer.lastname}</span></h4>
+              <TeamAvatar logoUrl={votingPlayer.avatar} name={votingPlayer.name || 'Joueur'} size="w-20 h-20 shadow-md mb-3" />
+              <h4 className="font-bold text-lg text-gray-900">{votingPlayer.name}</h4>
               
               <div className="mt-6 bg-orange-50 w-full p-4 rounded-2xl border border-orange-100 text-center">
                 <p className="text-xs text-orange-600 font-bold uppercase tracking-widest mb-1">Coût du vote</p>

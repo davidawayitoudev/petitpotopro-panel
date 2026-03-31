@@ -8,6 +8,8 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWallet } from '@/contexts/WalletContext';
 import { api } from '@/lib/api';
+import { useNavigate } from 'react-router-dom';
+import ReactGA from 'react-ga4';
 
 export const GoldenCard = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -30,6 +32,7 @@ export const GoldenCard = () => {
   const { user } = useAuth();
   const { balance, refreshWallet } = useWallet();
   const { toast } = useToast();
+  const navigate = useNavigate();
 
   // Fonction pour extraire et parser correctement les cotes envoyées par l'API
   const parseOdds = (oddsData: any) => {
@@ -52,7 +55,7 @@ export const GoldenCard = () => {
     const wb = specialBets.find(b => b.category === 'COMPETITION_WINNER');
     const sb = specialBets.find(b => b.category === 'COMPETITION_TOP_SCORER');
     const sTeam = teams.find(t => t.name === winner);
-    const sPlayer = players.find(p => `${p.firstname || ''} ${p.lastname || ''}`.trim() === scorer);
+    const sPlayer = players.find(p => p.name === scorer);
 
     const wOdds = wb ? parseOdds(wb.odds) : {};
     const sOdds = sb ? parseOdds(sb.odds) : {};
@@ -86,10 +89,7 @@ export const GoldenCard = () => {
 
   const filteredPlayers = useMemo(() => {
     if (!scorerSearch) return players;
-    return players.filter(p => {
-      const fullName = `${p.firstname || ''} ${p.lastname || ''}`.trim();
-      return fullName.toLowerCase().includes(scorerSearch.toLowerCase());
-    });
+    return players.filter(p => p.name && p.name.toLowerCase().includes(scorerSearch.toLowerCase()));
   }, [players, scorerSearch]);
 
   // Chargement des équipes et joueurs depuis l'API à l'ouverture du Bottom Sheet
@@ -113,7 +113,13 @@ export const GoldenCard = () => {
     }
   }, [isOpen, teams.length]);
 
-  const handleOpen = () => setIsOpen(true);
+  const handleOpen = () => {
+    if (!user) {
+      navigate('/auth');
+      return;
+    }
+    setIsOpen(true);
+  };
   const handleClose = () => {
     if (!loading) setIsOpen(false);
     setWinnerOpen(false);
@@ -132,12 +138,21 @@ export const GoldenCard = () => {
       return;
     }
 
-    if ((!winner && !scorer) || !amount || Number(amount) <= 0) {
+    if (!winner || !scorer) {
       toast({
         variant: "destructive",
-        title: "Champs manquants",
-        description: "Veuillez choisir au moins un pari (Vainqueur ou Buteur) et entrer une mise valide."
+        title: "Sélections requises",
+        description: "Vous devez sélectionner à la fois un Vainqueur ET un Buteur pour ce pari spécial."
       });
+      return;
+    }
+
+    if (!amount || Number(amount) <= 0) {
+        toast({
+            variant: "destructive",
+            title: "Mise manquante",
+            description: "Veuillez entrer une mise valide."
+        });
       return;
     }
 
@@ -203,6 +218,13 @@ export const GoldenCard = () => {
       setAmount('');
       
       refreshWallet(); // Mise à jour du solde en arrière-plan sans bloquer l'interface !
+
+      // 📊 Envoi de l'événement à Google Analytics (Pari validé)
+      ReactGA.event({
+        category: "Pari",
+        action: "Pari_Golden_Valide",
+        value: Number(amount) // On enregistre la mise comme valeur de l'événement !
+      });
     } catch (error: any) {
       
       const responseData = error.response?.data;
@@ -395,7 +417,7 @@ export const GoldenCard = () => {
                           -- Ne pas parier --
                        </div>
                        {filteredPlayers.map(p => {
-                          const fullName = `${p.firstname || ''} ${p.lastname || ''}`.trim();
+                          const fullName = p.name || 'Joueur Inconnu';
                           const odd = Number(parsedScorerOdds[fullName]) || Number(parsedScorerOdds[p.id || p._id]) || 1;
                           return (
                             <div 
@@ -409,7 +431,7 @@ export const GoldenCard = () => {
                             >
                               <div className="flex items-center gap-3">
                                 {p.avatar ? (
-                                  <img src={p.avatar} alt={p.lastname} className="w-8 h-8 rounded-full object-cover shadow-sm border border-gray-100 bg-white" />
+                                  <img src={p.avatar} alt={p.name} className="w-8 h-8 rounded-full object-cover shadow-sm border border-gray-100 bg-white" />
                                 ) : (
                                   <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-[10px] font-bold text-gray-500">{fullName.charAt(0)}</div>
                                 )}
@@ -436,7 +458,7 @@ export const GoldenCard = () => {
               <span className="text-2xl font-black text-[#006B3F]">{gains} CFA</span>
             </div>
 
-            <Button type="submit" disabled={loading} className="w-full h-12 bg-[#006B3F] hover:bg-emerald-700 text-lg mt-4 rounded-xl">
+            <Button type="submit" disabled={loading || !winner || !scorer || !amount || Number(amount) <= 0} className="w-full h-12 bg-[#006B3F] hover:bg-emerald-700 text-lg mt-4 rounded-xl disabled:opacity-50">
               {loading ? (
                 <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Validation...</>
               ) : (

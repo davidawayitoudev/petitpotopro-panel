@@ -358,7 +358,7 @@ const MatchDetails = () => {
   const getPlayerName = (playerId: string) => {
     if (!playerId) return "Événement d'équipe";
     const p = allPlayers.find(player => String(player.id) === String(playerId) || String(player._id) === String(playerId));
-    return p ? `${p.firstname || ''} ${p.lastname || ''}`.trim() : "Joueur inconnu";
+    return p ? (p.name || "Joueur inconnu").trim() : "Joueur inconnu";
   };
 
 const handleSelection = (market: string, label: string, odds: number, category: string) => {
@@ -667,7 +667,7 @@ const handleSelection = (market: string, label: string, odds: number, category: 
                   <div className="grid grid-cols-1 gap-2">
                     {scorersBet?.odds ? Object.entries(scorersBet.odds).map(([playerId, odd]: [string, any]) => {
                       const p = allPlayers.find(item => String(item.id) === String(playerId) || String(item._id) === String(playerId));
-                      const fullName = p ? `${p.firstname || ''} ${p.lastname || ''}`.trim() : `Joueur #${playerId.slice(0, 3)}`;
+                      const fullName = p ? (p.name || '').trim() : `Joueur #${playerId.slice(0, 3)}`;
                       
                       return (
                         <div key={playerId} className="flex items-center justify-between p-3 border border-gray-50 rounded-2xl bg-gray-50/50">

@@ -1,8 +1,11 @@
 // AdminTickets.tsx
 import { useState, useEffect } from "react";
 import { 
-  Search, Ticket, Eye, Plus, 
-  RefreshCw, AlertCircle, CreditCard, QrCode, Clock, CheckCircle,
+  Search, Filter, Ticket, Eye, XCircle, Plus, 
+  RefreshCw, AlertCircle, ChevronLeft, ChevronRight,
+  Calendar, User, CreditCard, Tag, QrCode,
+  Download, Clock, CheckCircle, Ban,
+  Trash,
   Trash2,
   ScanLine
 } from "lucide-react";
@@ -12,7 +15,7 @@ import { TicketDisplay, TicketType, TicketDuration, TicketState } from "@/data/m
 import { UserDisplay } from "@/data/models/User";
 import DeleteTicketModal from "./components/tickets/DeleteTicketModal";
 import TicketDetailsModal from "./components/tickets/TicketDetailsModal";
-import { toast } from "sonner";
+import { useToast } from "@/hooks/use-toast";
 
 
 // Types pour les filtres
@@ -67,6 +70,7 @@ const etatConfig = {
 
 
 const AdminTickets = () => {
+  const { toast } = useToast();
   const [tickets, setTickets] = useState<TicketDisplay[]>([]);
   const [users, setUsers] = useState<UserDisplay[]>([]);
   const [filteredTickets, setFilteredTickets] = useState<TicketDisplay[]>([]);
@@ -206,7 +210,11 @@ const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null)
     const token = btoa('zemoz-scan-' + today); // Encode la date de façon simple
     const scanUrl = `${window.location.origin}/scan?token=${token}`;
     navigator.clipboard.writeText(scanUrl);
-    toast.success("Lien de scan copié dans le presse-papier !");
+    toast({
+      title: "Lien copié !",
+      description: "Le lien de scan a été copié avec succès dans votre presse-papiers.",
+      className: "bg-white border-green-500 border-l-4"
+    });
   };
 
   if (loading) {
@@ -370,12 +378,12 @@ const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null)
             </div>
 
             {/* Boutons d'action */}
-            {/* <button className="p-2 rounded-lg border border-gray-200 text-gray-600 hover:border-[#006B3F] hover:text-[#006B3F] transition-colors">
+            <button className="p-2 rounded-lg border border-gray-200 text-gray-600 hover:border-[#006B3F] hover:text-[#006B3F] transition-colors">
               <Filter className="w-4 h-4" />
             </button>
             <button className="p-2 rounded-lg border border-gray-200 text-gray-600 hover:border-[#006B3F] hover:text-[#006B3F] transition-colors">
               <Download className="w-4 h-4" />
-            </button> */}
+            </button>
           </div>
         </div>
 
