@@ -18,8 +18,7 @@ interface LiveMatchControlProps {
 
 interface ApiPlayer {
   id: string;
-  firstname: string;
-  lastname: string;
+  name: string;
   age: number;
   buts: number;
   passes: number;
@@ -152,7 +151,7 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
     const newAwayScore = selectedTeam === 'away' ? awayScore + 1 : awayScore;
 
     const player = (selectedTeam === 'home' ? homePlayers : awayPlayers).find(p => p.id === selectedPlayer);
-    const playerName = player ? `${player.firstname} ${player.lastname}`.trim() : 'Joueur';
+    const playerName = player ? `${player.name}`.trim() : 'Joueur';
 
     addGoal(match.id, teamId, selectedPlayer, Number(minute), newHomeScore, newAwayScore);
 
@@ -419,7 +418,7 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
                       <option value="">— Sélectionner un joueur —</option>
                       {currentPlayers.map(p => (
                         <option key={p.id} value={p.id}>
-                          {p.firstname} {p.lastname}{p.buts ? ` · ${p.buts}⚽` : ''}
+                          {p.name}{p.buts ? ` · ${p.buts}⚽` : ''}
                         </option>
                       ))}
                     </select>

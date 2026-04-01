@@ -326,22 +326,22 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
 
               <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
                 {/* Search */}
-                <div className="header-search" style={{ display: "flex", alignItems: "center", gap: 8, background: "#f8fafc", borderRadius: 10, padding: "8px 14px", width: 280, border: "1px solid #e8edf2", transition: "all 0.2s" }}>
+                {/* <div className="header-search" style={{ display: "flex", alignItems: "center", gap: 8, background: "#f8fafc", borderRadius: 10, padding: "8px 14px", width: 280, border: "1px solid #e8edf2", transition: "all 0.2s" }}>
                   <Search style={{ width: 15, height: 15, color: "#94a3b8", flexShrink: 0 }} />
                   <input type="text" placeholder="Rechercher (Ctrl+K)" style={{ background: "none", border: "none", outline: "none", fontSize: 13, color: "#4B5563", width: "100%" }} />
                   <span style={{ fontSize: 10, fontWeight: 500, color: "#cbd5e1", background: "#fff", padding: "2px 5px", border: "1px solid #e8edf2", borderRadius: 4 }}>⌘K</span>
-                </div>
+                </div> */}
 
                 {/* Notifications */}
-                <button className="notif-btn">
+                {/* <button className="notif-btn">
                   <Bell style={{ width: 18, height: 18 }} />
                   <span className="notif-dot" />
-                </button>
+                </button> */}
 
                 {/* Refresh button — hidden spinner removed from user card */}
-                <button className="notif-btn" onClick={doRefresh} disabled={isRefreshing} title="Rafraîchir les données">
+                {/* <button className="notif-btn" onClick={doRefresh} disabled={isRefreshing} title="Rafraîchir les données">
                   <RefreshCw style={{ width: 18, height: 18, animation: isRefreshing ? 'spin 1s linear infinite' : 'none' }} />
-                </button>
+                </button> */}
 
                 {/* User menu */}
                 <div style={{ position: "relative" }}>
@@ -368,16 +368,15 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
                           <p style={{ fontSize: 11, color: "#94a3b8", margin: "0 0 4px" }}>Connecté en tant que</p>
                           <p style={{ fontSize: 13, fontWeight: 600, color: "#1E293B", margin: "0 0 2px" }}>{localAdmin?.nom || "Administrateur"}</p>
                           <p style={{ fontSize: 11, color: "#64748B", margin: 0 }}>{localAdmin?.email}</p>
-                          {localAdmin?.id && <p style={{ fontSize: 10, color: "#94a3b8", margin: "4px 0 0" }}>ID: {localAdmin.id}</p>}
+                          {/* {localAdmin?.id && <p style={{ fontSize: 10, color: "#94a3b8", margin: "4px 0 0" }}>ID: {localAdmin.id}</p>} */}
                         </div>
-                        <button className="dropdown-item" onClick={() => { setShowUserMenu(false); doRefresh(); }}>
+                        {/* <button className="dropdown-item" onClick={() => { setShowUserMenu(false); doRefresh(); }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                             <RefreshCw size={14} />
                             <span>Rafraîchir</span>
                           </div>
-                        </button>
+                        </button> */}
                         <button className="dropdown-item" onClick={() => { setShowUserMenu(false); navigate("/admin/profile"); }}>Mon profil</button>
-                        <button className="dropdown-item" onClick={() => { setShowUserMenu(false); navigate("/admin/informations"); }}>Informations</button>
                         <div style={{ borderTop: "1px solid #f0f0f0", margin: "4px 0" }} /> 
                         <button className="dropdown-item danger" onClick={() => { setShowUserMenu(false); handleLogout(); }}>Déconnexion</button>
                       </div>

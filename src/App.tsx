@@ -50,6 +50,7 @@ import AdminTransactions from "./pages/admin/Transactions";
 import AdminCoupons from "./pages/admin/Coupons";
 import AdminTournoiCoupons from "./pages/admin/TournoiCoupon";
 import AdminInformations from "./pages/admin/Informations";
+import AdminProfile from "./pages/admin/Profile";
 
 
 // 404
@@ -187,6 +188,11 @@ const AppRoutes = () => {
       <Route path="/admin/informations" element={
         <ProtectedAdminRoute>
           <AdminLayout><AdminInformations /></AdminLayout>
+        </ProtectedAdminRoute>
+      } />
+      <Route path="/admin/profile" element={
+        <ProtectedAdminRoute>
+          <AdminLayout><AdminProfile /></AdminLayout>
         </ProtectedAdminRoute>
       } />
 
