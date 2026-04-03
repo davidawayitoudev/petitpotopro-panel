@@ -410,6 +410,8 @@ import {
 } from "lucide-react";
 import { TransactionType } from "@/data/models/Transaction";
 import UserService from "@/api/services/userServices";
+import { log } from "console";
+import { useAdminAuth } from "@/contexts/AdminAuthContext";
 
 interface TransactionFormProps {
   isOpen: boolean;
@@ -429,6 +431,14 @@ const TransactionForm = ({ isOpen, onClose, onSubmit, initialData, title, curren
     phone: "",
     user: "",
   });
+
+  const { admin } = useAdminAuth();
+  
+  console.log('=== DEBUG ADMIN CONNECTÉ ===');
+  console.log('Admin complet:', admin);
+  console.log('Admin ID:', admin?.id);
+  console.log('Admin email:', admin?.email);
+  console.log('Admin nom:', admin?.nom);
 
   const [users, setUsers] = useState<any[]>([]);
   const [showUserDropdown, setShowUserDropdown] = useState(false);

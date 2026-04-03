@@ -20,6 +20,10 @@ export const adminEndpoints = {
     update: (adminData: FormData) => api.patch(ADMINS_ENDPOINT, adminData, {
         headers: { 'Content-Type': 'application/json' }
     }),
+
+    changePassword: (adminData: FormData) => api.patch(`${ADMINS_ENDPOINT}/change-password`, adminData, {
+        headers: { 'Content-Type': 'application/json' }
+    }),
     
     // Supprimer un admin (soft delete)
     delete: (id: string) => api.delete(`${ADMINS_ENDPOINT}/${id}`),

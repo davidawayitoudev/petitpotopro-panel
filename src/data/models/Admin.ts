@@ -65,3 +65,10 @@ export interface AdminLoginDTO {
     email: string;
     password: string;
 }
+
+
+export interface ChangeAdminPasswordDTO {
+  id: string;
+  oldPassword?: string;
+  newPassword: string;
+}

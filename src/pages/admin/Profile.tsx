@@ -1,21 +1,28 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useAdminAuth } from "@/contexts/AdminAuthContext";
 import { 
   User, 
   Mail, 
   Shield, 
   Calendar, 
-  IdCard, 
   Camera,
   ArrowLeft,
   Clock,
-  CheckCircle2
+  CheckCircle2,
+  Edit2,
+  Key
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import EditProfileModal from './components/profiles/EditProfileModal';
+import ChangePasswordModal from './components/profiles/ChangePasswordModal';
+
 
 const AdminProfile = () => {
-  const { admin } = useAdminAuth();
+  const { admin, refreshAdmin } = useAdminAuth();
   const navigate = useNavigate();
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  const [updating, setUpdating] = useState(false);
 
   if (!admin) return null;
 
@@ -35,6 +42,30 @@ const AdminProfile = () => {
       hour: '2-digit',
       minute: '2-digit'
     });
+  };
+
+  const handleProfileUpdate = async () => {
+    setUpdating(true);
+    try {
+      // Rafraîchir les données de l'admin depuis le serveur
+      await refreshAdmin();
+      console.log('✅ Profil mis à jour avec succès');
+    } catch (error) {
+      console.error('❌ Erreur lors de la mise à jour du profil:', error);
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  const handlePasswordChange = async () => {
+    try {
+      // Optionnel: Rafraîchir les données ou déconnecter l'utilisateur
+      console.log('✅ Mot de passe changé avec succès');
+      // Vous pouvez aussi déconnecter l'utilisateur pour qu'il se reconnecte
+      // setTimeout(() => logout(), 2000);
+    } catch (error) {
+      console.error('❌ Erreur lors du changement de mot de passe:', error);
+    }
   };
 
   return (
@@ -220,6 +251,58 @@ const AdminProfile = () => {
           font-size: 12px;
           color: #94a3b8;
         }
+        .action-buttons {
+          display: flex;
+          gap: 12px;
+          margin-top: 32px;
+        }
+        .btn-primary {
+          flex: 1;
+          padding: 12px 20px;
+          border-radius: 12px;
+          border: none;
+          background: #006B3F;
+          color: white;
+          font-weight: 600;
+          font-size: 14px;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          transition: all 0.2s;
+          box-shadow: 0 4px 12px rgba(0, 107, 63, 0.2);
+        }
+        .btn-primary:hover {
+          background: #005a35;
+          transform: translateY(-2px);
+        }
+        .btn-secondary {
+          flex: 1;
+          padding: 12px 20px;
+          border-radius: 12px;
+          border: 1px solid #e2e8f0;
+          background: white;
+          color: #64748b;
+          font-weight: 600;
+          font-size: 14px;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          transition: all 0.2s;
+        }
+        .btn-secondary:hover {
+          background: #f8fafc;
+          border-color: #006B3F;
+          color: #006B3F;
+        }
+        .btn-secondary:disabled, .btn-primary:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+          transform: none;
+        }
       `}</style>
 
       <div className="profile-header">
@@ -235,7 +318,7 @@ const AdminProfile = () => {
           <div className="card profile-sidebar-card">
             <div className="avatar-large">
               {getInitials()}
-              <div className="avatar-edit" title="Changer l'avatar">
+              <div className="avatar-edit" title="Changer l'avatar (bientôt disponible)">
                 <Camera size={16} />
               </div>
             </div>
@@ -267,7 +350,10 @@ const AdminProfile = () => {
             <div className="info-grid">
               <div className="info-item">
                 <span className="info-label">Nom Complet</span>
-                <span className="info-value">{admin.nom || "Non renseigné"}</span>
+                <span className="info-value">
+                  <User size={16} style={{ color: '#94a3b8' }} />
+                  {admin.nom || "Non renseigné"}
+                </span>
               </div>
               <div className="info-item">
                 <span className="info-label">Adresse Email</span>
@@ -283,13 +369,6 @@ const AdminProfile = () => {
                   {admin.role || "Administrateur"}
                 </span>
               </div>
-              {/* <div className="info-item">
-                <span className="info-label">Identifiant Unique</span>
-                <span className="info-value">
-                  <IdCard size={16} style={{ color: '#94a3b8' }} />
-                  {admin.id}
-                </span>
-              </div> */}
             </div>
 
             <div className="divider"></div>
@@ -319,36 +398,41 @@ const AdminProfile = () => {
               </div>
             </div>
             
-            {/* <div style={{ marginTop: '32px', display: 'flex', gap: '12px' }}>
-              <button style={{ 
-                padding: '10px 20px', 
-                borderRadius: '12px', 
-                border: 'none', 
-                background: '#006B3F', 
-                color: 'white', 
-                fontWeight: 600, 
-                fontSize: '14px',
-                cursor: 'pointer',
-                boxShadow: '0 4px 12px rgba(0, 107, 63, 0.2)'
-              }}>
+            <div className="action-buttons">
+              <button 
+                onClick={() => setIsEditModalOpen(true)}
+                className="btn-secondary"
+                disabled={updating}
+              >
+                <Edit2 size={16} />
                 Modifier le profil
               </button>
-              <button style={{ 
-                padding: '10px 20px', 
-                borderRadius: '12px', 
-                border: '1px solid #e2e8f0', 
-                background: 'white', 
-                color: '#64748b', 
-                fontWeight: 600, 
-                fontSize: '14px',
-                cursor: 'pointer'
-              }}>
+              <button 
+                onClick={() => setIsPasswordModalOpen(true)}
+                className="btn-primary"
+              >
+                <Key size={16} />
                 Changer le mot de passe
               </button>
-            </div> */}
+            </div>
           </div>
         </div>
       </div>
+
+      {/* Modals */}
+      <EditProfileModal
+        isOpen={isEditModalOpen}
+        onClose={() => setIsEditModalOpen(false)}
+        admin={admin}
+        onSuccess={handleProfileUpdate}
+      />
+
+      <ChangePasswordModal
+        isOpen={isPasswordModalOpen}
+        onClose={() => setIsPasswordModalOpen(false)}
+        adminId={admin.id}
+        onSuccess={handlePasswordChange}
+      />
     </div>
   );
 };

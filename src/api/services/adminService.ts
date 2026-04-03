@@ -1,7 +1,8 @@
 // api/services/adminService.ts
 import { 
     Admin, AdminDisplay, transformAdminForDisplay, 
-    CreateAdminDTO, UpdateAdminDTO, AdminLoginDTO 
+    CreateAdminDTO, UpdateAdminDTO, AdminLoginDTO, 
+    ChangeAdminPasswordDTO
 } from '@/data/models/Admin';
 import axios from 'axios';
 import { adminEndpoints } from '../endpoints/admins';
@@ -110,6 +111,44 @@ class AdminService {
                 console.error('Status:', error.response?.status);
                 console.error('Data:', error.response?.data);
                 throw new Error(error.response?.data?.message || 'Erreur lors de la modification');
+            }
+            throw error;
+        }
+    }
+
+
+    async changePassword(data: ChangeAdminPasswordDTO): Promise<{ message: string }> {
+        try {
+            // Validation
+            if (!data.id) {
+                throw new Error('L\'ID de l\'admin est requis');
+            }
+            
+            if (!data.newPassword || data.newPassword.length < 6) {
+                throw new Error('Le nouveau mot de passe doit contenir au moins 6 caractères');
+            }
+            
+            // Conversion en FormData
+            const formData = new FormData();
+            formData.append('id', data.id);
+            formData.append('newPassword', data.newPassword);
+            
+            if (data.oldPassword) {
+                formData.append('oldPassword', data.oldPassword);
+            }
+            
+            console.log('Changing password for admin:', data.id);
+            
+            const response = await adminEndpoints.changePassword(formData);
+            console.log('Password change response:', response.data);
+            
+            return response.data.data || response.data;
+        } catch (error) {
+            console.error('Erreur changement mot de passe:', error);
+            if (axios.isAxiosError(error)) {
+                console.error('Status:', error.response?.status);
+                console.error('Data:', error.response?.data);
+                throw new Error(error.response?.data?.message || 'Erreur lors du changement de mot de passe');
             }
             throw error;
         }
