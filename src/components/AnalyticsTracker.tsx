@@ -2,8 +2,7 @@ import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import ReactGA from 'react-ga4';
 
-// Remplace G-XXXXXXXXXX par ton VRAI identifiant de mesure Google Analytics
-const TRACKING_ID = "G-SOWW4WQVMP"; 
+const TRACKING_ID = "G-S0WW4WQVMP"; 
 
 // On initialise Google Analytics une seule fois
 ReactGA.initialize(TRACKING_ID);

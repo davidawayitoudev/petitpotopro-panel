@@ -303,7 +303,7 @@ const MatchCard = ({
                   <span className="text-xs text-muted-foreground">Cotes</span>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 {/* Home Team Odds (1) */}
                 <div>
                   <Button size="sm" 
@@ -318,6 +318,25 @@ const MatchCard = ({
                     <div className="flex flex-col items-center">
                       <span>1</span>
                       <span className="text-xs opacity-80">{odds.home.toFixed(2)}</span>
+                    </div>
+                  </Button>
+                </div>
+
+                {/* Draw Odds (X) */}
+                <div>
+                  <Button 
+                    size="sm" 
+                    variant={isPredictionSelected('X') ? "default" : "outline"}
+                    className={`text-xs font-semibold w-full transition-all duration-200 cursor-pointer ${
+                      isPredictionSelected('X')
+                        ? 'bg-green-600 hover:bg-green-700 text-white border-green-600' 
+                        : 'hover:bg-primary hover:text-primary-foreground'
+                    }`}
+                    onClick={(e) => handleSelection(e, 'X', odds.draw)}
+                  >
+                    <div className="flex flex-col items-center">
+                      <span>X</span>
+                      <span className="text-xs opacity-80">{odds.draw.toFixed(2)}</span>
                     </div>
                   </Button>
                 </div>
