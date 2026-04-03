@@ -303,7 +303,8 @@ const MatchCard = ({
                   <span className="text-xs text-muted-foreground">Cotes</span>
                 </div>
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              {(odds.home > 1 || odds.draw > 1 || odds.away > 1) ? (
+                <div className="grid grid-cols-3 gap-2">
                 {/* Home Team Odds (1) */}
                 <div>
                   <Button size="sm" 
@@ -359,7 +360,12 @@ const MatchCard = ({
                     </div>
                   </Button>
                 </div>
-              </div>
+                </div>
+              ) : (
+                <div className="bg-gray-50 py-3 rounded-xl border border-dashed border-gray-200 flex items-center justify-center mt-2">
+                  <span className="text-[10px] font-black uppercase text-gray-400 tracking-widest">Cotes indisponibles</span>
+                </div>
+              )}
             </div>
           )}
         </CardContent>
@@ -386,5 +392,5 @@ const MatchCard = ({
     </>
   );
 };
-// 
+
 export default MatchCard;

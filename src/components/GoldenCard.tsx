@@ -62,12 +62,12 @@ export const GoldenCard = () => {
 
     let wOdd = 0;
     if (wb && winner) {
-      wOdd = Number(wOdds[winner]) || (sTeam && Number(wOdds[sTeam.id])) || 1;
+      wOdd = Number(wOdds[winner]) || (sTeam && Number(wOdds[sTeam.id])) || 0;
     }
 
     let scOdd = 0;
     if (sb && scorer) {
-      scOdd = Number(sOdds[scorer]) || (sPlayer && Number(sOdds[sPlayer.id])) || 1;
+      scOdd = Number(sOdds[scorer]) || (sPlayer && Number(sOdds[sPlayer.id])) || 0;
     }
 
     let calcOdds = 1;
@@ -304,11 +304,11 @@ export const GoldenCard = () => {
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-5 pb-48">
+          <form onSubmit={handleSubmit} className="space-y-5 pb-48 mt-4">
             <div className="space-y-2">
               <div className="flex justify-between items-center">
                 <Label htmlFor="winner">Équipe Vainqueur</Label>
-                {winner && winnerOdd > 0 && <span className="text-[10px] font-black bg-[#006B3F]/10 text-[#006B3F] px-2 py-0.5 rounded-full border border-[#006B3F]/20">Cote : {winnerOdd}</span>}
+                {winner && (winnerOdd > 0 ? <span className="text-[10px] font-black bg-[#006B3F]/10 text-[#006B3F] px-2 py-0.5 rounded-full border border-[#006B3F]/20">Cote : {winnerOdd}</span> : <span className="text-[10px] font-black bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full border border-gray-200">Indisponible</span>)}
               </div>
               <div 
                 className="flex items-center gap-3 bg-gray-50 border border-gray-200 rounded-xl p-2 focus-within:border-[#006B3F] focus-within:ring-1 focus-within:ring-[#006B3F] transition-all cursor-text relative z-20"
@@ -329,7 +329,7 @@ export const GoldenCard = () => {
                   }}
                   onFocus={() => { setWinnerOpen(true); setWinnerSearch(''); }}
                   placeholder="-- Rechercher une équipe --"
-                  className="flex-1 bg-transparent border-none outline-none font-semibold text-gray-700 text-sm h-8 shadow-none focus-visible:ring-0 p-0"
+                  className="flex-1 bg-transparent border-none outline-none font-semibold text-gray-700 text-[16px] md:text-sm h-8 shadow-none focus-visible:ring-0 p-0"
                 />
                 {winner && !winnerOpen && (
                    <X className="w-4 h-4 text-gray-400 cursor-pointer hover:text-red-500 shrink-0" onClick={(e) => { e.stopPropagation(); setWinner(''); setWinnerSearch(''); }} />
@@ -346,7 +346,7 @@ export const GoldenCard = () => {
                           -- Ne pas parier --
                        </div>
                        {filteredTeams.map(t => {
-                          const odd = Number(parsedWinnerOdds[t.name]) || Number(parsedWinnerOdds[t.id]) || 1;
+                          const odd = Number(parsedWinnerOdds[t.name]) || Number(parsedWinnerOdds[t.id]) || 0;
                           return (
                             <div 
                               key={t.id}
@@ -365,7 +365,7 @@ export const GoldenCard = () => {
                                 )}
                                 <span className="font-semibold text-sm text-gray-800">{t.name}</span>
                               </div>
-                              {odd > 0 && <Badge className="bg-emerald-100 text-emerald-800 border-none px-2">{odd.toFixed(2)}</Badge>}
+                              {odd > 0 ? <Badge className="bg-emerald-100 text-emerald-800 border-none px-2">{odd.toFixed(2)}</Badge> : <span className="text-[10px] font-bold text-gray-400 italic">Indisponible</span>}
                             </div>
                           )
                        })}
@@ -379,7 +379,7 @@ export const GoldenCard = () => {
             <div className="space-y-2">
               <div className="flex justify-between items-center">
                 <Label htmlFor="scorer">Meilleur Buteur</Label>
-                {scorer && scorerOdd > 0 && <span className="text-[10px] font-black bg-[#006B3F]/10 text-[#006B3F] px-2 py-0.5 rounded-full border border-[#006B3F]/20">Cote : {scorerOdd}</span>}
+                {scorer && (scorerOdd > 0 ? <span className="text-[10px] font-black bg-[#006B3F]/10 text-[#006B3F] px-2 py-0.5 rounded-full border border-[#006B3F]/20">Cote : {scorerOdd}</span> : <span className="text-[10px] font-black bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full border border-gray-200">Indisponible</span>)}
               </div>
               <div 
                 className="flex items-center gap-3 bg-gray-50 border border-gray-200 rounded-xl p-2 focus-within:border-[#006B3F] focus-within:ring-1 focus-within:ring-[#006B3F] transition-all cursor-text relative z-10"
@@ -400,7 +400,7 @@ export const GoldenCard = () => {
                   }}
                   onFocus={() => { setScorerOpen(true); setScorerSearch(''); }}
                   placeholder="-- Rechercher un joueur --"
-                  className="flex-1 bg-transparent border-none outline-none font-semibold text-gray-700 text-sm h-8 shadow-none focus-visible:ring-0 p-0"
+                  className="flex-1 bg-transparent border-none outline-none font-semibold text-gray-700 text-[16px] md:text-sm h-8 shadow-none focus-visible:ring-0 p-0"
                 />
                 {scorer && !scorerOpen && (
                    <X className="w-4 h-4 text-gray-400 cursor-pointer hover:text-red-500 shrink-0" onClick={(e) => { e.stopPropagation(); setScorer(''); setScorerSearch(''); }} />
@@ -418,7 +418,7 @@ export const GoldenCard = () => {
                        </div>
                        {filteredPlayers.map(p => {
                           const fullName = p.name || 'Joueur Inconnu';
-                          const odd = Number(parsedScorerOdds[fullName]) || Number(parsedScorerOdds[p.id || p._id]) || 1;
+                          const odd = Number(parsedScorerOdds[fullName]) || Number(parsedScorerOdds[p.id || p._id]) || 0;
                           return (
                             <div 
                               key={p.id || p._id}
@@ -437,7 +437,7 @@ export const GoldenCard = () => {
                                 )}
                                 <span className="font-semibold text-sm text-gray-800">{fullName}</span>
                               </div>
-                              {odd > 0 && <Badge className="bg-emerald-100 text-emerald-800 border-none px-2">{odd.toFixed(2)}</Badge>}
+                              {odd > 0 ? <Badge className="bg-emerald-100 text-emerald-800 border-none px-2">{odd.toFixed(2)}</Badge> : <span className="text-[10px] font-bold text-gray-400 italic">Indisponible</span>}
                             </div>
                           )
                        })}
@@ -458,7 +458,7 @@ export const GoldenCard = () => {
               <span className="text-2xl font-black text-[#006B3F]">{gains} CFA</span>
             </div>
 
-            <Button type="submit" disabled={loading || !winner || !scorer || !amount || Number(amount) <= 0} className="w-full h-12 bg-[#006B3F] hover:bg-emerald-700 text-lg mt-4 rounded-xl disabled:opacity-50">
+            <Button type="submit" disabled={loading || !winner || !scorer || !amount || Number(amount) <= 0 || calculatedOdds <= 0} className="w-full h-12 bg-[#006B3F] hover:bg-emerald-700 text-lg mt-4 rounded-xl disabled:opacity-50">
               {loading ? (
                 <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Validation...</>
               ) : (

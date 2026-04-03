@@ -14,10 +14,9 @@ interface TransactionFormProps {
   onSubmit: (data: any) => Promise<void>;
   initialData?: any;
   title: string;
-  currentAdminId: string;
 }
 
-const TransactionForm = ({ isOpen, onClose, onSubmit, initialData, title, currentAdminId }: TransactionFormProps) => {
+const TransactionForm = ({ isOpen, onClose, onSubmit, initialData, title }: TransactionFormProps) => {
   const [formData, setFormData] = useState({
     amount: "",
     pass: "",
@@ -27,12 +26,6 @@ const TransactionForm = ({ isOpen, onClose, onSubmit, initialData, title, curren
   });
 
   const { admin } = useAdminAuth();
-  
-  console.log('=== DEBUG ADMIN CONNECTÉ ===');
-  console.log('Admin complet:', admin);
-  console.log('Admin ID:', admin?.id);
-  console.log('Admin email:', admin?.email);
-  console.log('Admin nom:', admin?.nom);
 
   const [users, setUsers] = useState<any[]>([]);
   const [showUserDropdown, setShowUserDropdown] = useState(false);
@@ -158,7 +151,7 @@ const TransactionForm = ({ isOpen, onClose, onSubmit, initialData, title, curren
         amount: parseFloat(formData.amount),
         pass: formData.pass,
         type: formData.type,
-        admin: currentAdminId,
+        admin: admin?.id || "",
         phone: formData.phone,
         ...(selectedUser ? { user: selectedUser.id } : {})
       };

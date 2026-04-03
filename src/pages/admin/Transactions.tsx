@@ -13,6 +13,7 @@ import { AdminDisplay } from "@/data/models/Admin";
 import DeleteTransactionModal from "./components/transactions/DeleteTransactionModal";
 import TransactionForm from "./components/transactions/TransactionForm";
 import UserService from "@/api/services/userServices";
+import { useAdminAuth } from "@/contexts/AdminAuthContext";
 
 
 
@@ -51,9 +52,6 @@ const AdminTransactions = () => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [selectedTransaction, setSelectedTransaction] = useState<TransactionDisplay | null>(null);
   const [formTitle, setFormTitle] = useState("");
-
-  // ID de l'admin connecté (à remplacer par votre système d'auth)
-  const currentAdminId = "a539a845-1b3c-4991-9e23-e818aa420a2b"; // Exemple d'ID
 
   // Charger les données initiales
   useEffect(() => {
@@ -552,7 +550,6 @@ const AdminTransactions = () => {
         onSubmit={handleFormSubmit}
         initialData={selectedTransaction}
         title={formTitle}
-        currentAdminId={currentAdminId}
       />
 
       {/* Modal de suppression */}

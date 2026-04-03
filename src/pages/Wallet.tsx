@@ -124,24 +124,22 @@ export default function Wallet() {
     }
   };
 
-  const copyWhatsAppNumber = () => {
-    const number = contactSettings?.whatsapp_number?.replace(/\s/g, '') || "";
-    if(!number) return;
+  const copyNumber = (number: string) => {
     navigator.clipboard.writeText(number);
     toast({
       title: "Numéro copié",
-      description: "Le numéro WhatsApp a été copié dans le presse-papiers",
+      description: `Le numéro ${number} a été copié dans le presse-papiers`,
       className: "bg-white border-green-500"
     });
   };
 
-  const openWhatsApp = (actionType: 'DEPOT' | 'RETRAIT') => {
-    const number = contactSettings?.whatsapp_number?.replace(/\s/g, '').replace('+', '') || "";
+  const openWhatsAppSpecific = (number: string, actionType: 'DEPOT' | 'RETRAIT') => {
     const text = actionType === 'DEPOT' 
       ? 'Bonjour, je souhaite effectuer une RECHARGE sur mon compte Zemoz. Mon identifiant est : ' 
       : 'Bonjour, je souhaite effectuer un RETRAIT de mes gains Zemoz. Mon identifiant est : ';
     const message = encodeURIComponent(text + (user?.email || ''));
-    const whatsappUrl = `https://wa.me/${number}?text=${message}`;
+    // Ajout du préfixe 228 pour le Togo
+    const whatsappUrl = `https://wa.me/228${number}?text=${message}`;
     window.open(whatsappUrl, '_blank');
   };
 
@@ -201,16 +199,26 @@ export default function Wallet() {
               </DialogHeader>
               <div className="space-y-4 py-4">
                 <div className="bg-gray-50 p-4 rounded-2xl text-center text-sm text-gray-600">
-                  <p>Pour des raisons de sécurité, les recharges se font actuellement via notre service client WhatsApp.</p>
+                  <p className="mb-3">Pour des raisons de sécurité, les recharges se font via notre service client WhatsApp sur l'un de ces numéros :</p>
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between bg-white p-2.5 rounded-xl border border-gray-200 shadow-sm">
+                       <span className="font-bold text-gray-900 tracking-wider">97 49 50 50</span>
+                       <Button size="icon" variant="ghost" onClick={() => copyNumber('97495050')} className="h-8 w-8 text-gray-500 hover:text-green-600"><Copy className="w-4 h-4" /></Button>
+                    </div>
+                    <div className="flex items-center justify-between bg-white p-2.5 rounded-xl border border-gray-200 shadow-sm">
+                       <span className="font-bold text-gray-900 tracking-wider">70 12 88 88</span>
+                       <Button size="icon" variant="ghost" onClick={() => copyNumber('70128888')} className="h-8 w-8 text-gray-500 hover:text-green-600"><Copy className="w-4 h-4" /></Button>
+                    </div>
+                  </div>
                 </div>
-                <div className="space-y-3">
-                  <Button onClick={() => openWhatsApp('DEPOT')} className="w-full h-14 rounded-xl bg-green-600 hover:bg-green-700 text-white font-bold text-base flex items-center justify-center gap-2">
+                <div className="space-y-2">
+                  <Button onClick={() => openWhatsAppSpecific('97495050', 'DEPOT')} className="w-full h-12 rounded-xl bg-green-600 hover:bg-green-700 text-white font-bold text-sm flex items-center justify-center gap-2">
                     <MessageCircle className="w-5 h-5" />
-                    Contacter via WhatsApp
+                    WhatsApp (97 49 50 50)
                   </Button>
-                  <Button onClick={copyWhatsAppNumber} variant="outline" className="w-full h-14 rounded-xl font-bold border-gray-200 flex items-center justify-center gap-2 text-gray-600">
-                    <Copy className="w-5 h-5" />
-                    Copier le numéro
+                  <Button onClick={() => openWhatsAppSpecific('70128888', 'DEPOT')} className="w-full h-12 rounded-xl bg-green-600 hover:bg-green-700 text-white font-bold text-sm flex items-center justify-center gap-2">
+                    <MessageCircle className="w-5 h-5" />
+                    WhatsApp (70 12 88 88)
                   </Button>
                 </div>
               </div>
@@ -233,16 +241,26 @@ export default function Wallet() {
               </DialogHeader>
               <div className="space-y-4 py-4">
                 <div className="bg-gray-50 p-4 rounded-2xl text-center text-sm text-gray-600">
-                  <p>Félicitations ! 🎉 Pour retirer votre argent vers TMoney ou Flooz, contactez notre équipe.</p>
+                  <p className="mb-3">Félicitations ! 🎉 Pour retirer votre argent, contactez notre équipe sur l'un de ces numéros :</p>
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between bg-white p-2.5 rounded-xl border border-gray-200 shadow-sm">
+                       <span className="font-bold text-gray-900 tracking-wider">97 49 50 50</span>
+                       <Button size="icon" variant="ghost" onClick={() => copyNumber('97495050')} className="h-8 w-8 text-gray-500 hover:text-green-600"><Copy className="w-4 h-4" /></Button>
+                    </div>
+                    <div className="flex items-center justify-between bg-white p-2.5 rounded-xl border border-gray-200 shadow-sm">
+                       <span className="font-bold text-gray-900 tracking-wider">70 12 88 88</span>
+                       <Button size="icon" variant="ghost" onClick={() => copyNumber('70128888')} className="h-8 w-8 text-gray-500 hover:text-green-600"><Copy className="w-4 h-4" /></Button>
+                    </div>
+                  </div>
                 </div>
-                <div className="space-y-3">
-                  <Button onClick={() => openWhatsApp('RETRAIT')} className="w-full h-14 rounded-xl bg-[#1a2c38] hover:bg-[#2c4a5c] text-white font-bold text-base flex items-center justify-center gap-2">
+                <div className="space-y-2">
+                  <Button onClick={() => openWhatsAppSpecific('97495050', 'RETRAIT')} className="w-full h-12 rounded-xl bg-[#1a2c38] hover:bg-[#2c4a5c] text-white font-bold text-sm flex items-center justify-center gap-2">
                     <MessageCircle className="w-5 h-5" />
-                    Demander le retrait
+                    WhatsApp (97 49 50 50)
                   </Button>
-                  <Button onClick={copyWhatsAppNumber} variant="outline" className="w-full h-14 rounded-xl font-bold border-gray-200 flex items-center justify-center gap-2 text-gray-600">
-                    <Copy className="w-5 h-5" />
-                    Copier le numéro
+                  <Button onClick={() => openWhatsAppSpecific('70128888', 'RETRAIT')} className="w-full h-12 rounded-xl bg-[#1a2c38] hover:bg-[#2c4a5c] text-white font-bold text-sm flex items-center justify-center gap-2">
+                    <MessageCircle className="w-5 h-5" />
+                    WhatsApp (70 12 88 88)
                   </Button>
                 </div>
               </div>

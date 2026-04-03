@@ -482,6 +482,8 @@ const handleSelection = (market: string, label: string, odds: number, category: 
   const isHomeQualified = match.teamQualify && (match.teamQualify === match.homeTeamId || match.teamQualify === match.homeTeam);
   const isAwayQualified = match.teamQualify && (match.teamQualify === match.awayTeamId || match.teamQualify === match.awayTeam);
 
+  const hasMainOdds = match.odds && (match.odds.home > 1 || match.odds.draw > 1 || match.odds.away > 1);
+
   return (
     <div className="min-h-screen bg-gray-50 pb-24 font-sans">
       <Header showBack title={match.leagueName} />
@@ -575,17 +577,24 @@ const handleSelection = (market: string, label: string, odds: number, category: 
             </TabsList>
 
             <TabsContent value="temps-reglementaire" className="space-y-4">
-              <Card className="border-none shadow-sm rounded-[2rem] bg-white p-5">
-                 <div className="flex items-center gap-2 mb-4">
-                   <div className="w-1.5 h-4 bg-green-500 rounded-full" />
-                   <h4 className="text-[11px] font-black uppercase tracking-wider italic text-gray-800">Résultat final</h4>
+              {hasMainOdds ? (
+                <Card className="border-none shadow-sm rounded-[2rem] bg-white p-5">
+                   <div className="flex items-center gap-2 mb-4">
+                     <div className="w-1.5 h-4 bg-green-500 rounded-full" />
+                     <h4 className="text-[11px] font-black uppercase tracking-wider italic text-gray-800">Résultat final</h4>
+                   </div>
+                   <div className="flex gap-2">
+                     {renderMarketButton('1X2', 'V1', match.odds.home, 'MATCH_RESULT')}
+                     {renderMarketButton('1X2', 'X', match.odds.draw, 'MATCH_RESULT')}
+                     {renderMarketButton('1X2', 'V2', match.odds.away, 'MATCH_RESULT')}
+                   </div>
+                </Card>
+              ) : (
+                 <div className="flex flex-col items-center py-8 text-gray-300">
+                    <ShieldAlert size={32} className="mb-2 opacity-20" />
+                    <p className="text-[10px] font-black uppercase tracking-widest italic">Cotes indisponibles</p>
                  </div>
-                 <div className="flex gap-2">
-                   {renderMarketButton('1X2', 'V1', match.odds.home, 'MATCH_RESULT')}
-                   {renderMarketButton('1X2', 'X', match.odds.draw, 'MATCH_RESULT')}
-                   {renderMarketButton('1X2', 'V2', match.odds.away, 'MATCH_RESULT')}
-                 </div>
-              </Card>
+              )}
 
               {/* RESTAURATION DE "LES DEUX ÉQUIPES MARQUENT" */}
               {btsBet && (
