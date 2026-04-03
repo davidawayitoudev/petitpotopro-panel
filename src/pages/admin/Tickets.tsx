@@ -266,10 +266,10 @@ const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null)
             <ScanLine className="w-4 h-4" />
             Lien de Scan
           </button>
-          <button className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white font-medium text-sm bg-gradient-to-r from-[#006B3F] to-[#00925a] shadow-lg hover:shadow-xl transition-all">
+          {/* <button className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white font-medium text-sm bg-gradient-to-r from-[#006B3F] to-[#00925a] shadow-lg hover:shadow-xl transition-all">
             <Plus className="w-4 h-4" />
             Nouveau ticket
-          </button>
+          </button> */}
         </div>
       </div>
 

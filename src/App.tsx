@@ -215,18 +215,7 @@ const App = () => {
             <ComboBetProvider>
               <WebSocketProvider>
                 <TooltipProvider>
-                  {/* Toasters fusionnés */}
-                  {/* <Toaster 
-                    position="top-right"
-                    toastOptions={{
-                      duration: 4000,
-                      style: { background: '#363636', color: '#fff' },
-                      success: { duration: 3000, style: { background: '#006B3F' } },
-                      error: { duration: 4000, style: { background: '#DC2626' } },
-                    }}
-                  />
-                  <Sonner /> */}
-                  
+                  <Toaster />
                   <BrowserRouter>
                     <AppRoutes />
                     <NavigationHandler />
