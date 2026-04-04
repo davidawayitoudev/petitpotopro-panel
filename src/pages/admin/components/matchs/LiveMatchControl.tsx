@@ -1,14 +1,18 @@
 // components/admin/matchs/LiveMatchControl.tsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Play, Square, Plus, Minus,
   Clock, Trophy, AlertCircle, RotateCcw,
   Maximize2, X, Wifi, WifiOff, Timer,
-  ChevronDown, Check, Zap
+  ChevronDown, Check, Zap, Loader2
 } from 'lucide-react';
 import { useWebSocket } from '@/contexts/WebSocketContext';
 import { Match, MatchState, HalfPauseState } from '@/data/models/Match';
 import { toast } from 'sonner';
+
+// ─── Importe ici ton service d'équipe ───
+// Adapte le chemin selon ton projet
+import teamService from '@/api/services/teamService';
 
 interface LiveMatchControlProps {
   match: Match;
@@ -44,18 +48,6 @@ const LivePulse = () => (
   </span>
 );
 
-/* ─── score flash sur but ─── */
-const ScoreFlash = ({ score, flash }: { score: number; flash: boolean }) => (
-  <span
-    className={`tabular-nums transition-all duration-300 ${
-      flash ? 'text-[#00C86F] scale-110' : 'text-[#0F172A]'
-    }`}
-    style={{ fontFamily: "'DM Mono', 'Fira Code', monospace", fontSize: 52, fontWeight: 700, lineHeight: 1, display: 'inline-block', transform: flash ? 'scale(1.15)' : 'scale(1)' }}
-  >
-    {score}
-  </span>
-);
-
 const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
   match,
   onClose,
@@ -70,6 +62,20 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
     pauseMatch,
   } = useWebSocket();
 
+  // ─────────────────────────────────────────────────────
+  // ✅ STOCKAGE PERSISTANT DES JOUEURS
+  // On garde les joueurs dans une ref ET dans le state.
+  // La ref permet d'accéder aux joueurs même si le composant
+  // est re-rendu avec un match dont les équipes sont des strings.
+  // ─────────────────────────────────────────────────────
+  const [homeTeamData, setHomeTeamData] = useState<TeamWithPlayers | null>(null);
+  const [awayTeamData, setAwayTeamData] = useState<TeamWithPlayers | null>(null);
+  const [loadingPlayers, setLoadingPlayers] = useState(false);
+
+  // Refs pour accès synchrone (pas de stale closure)
+  const homeTeamRef = useRef<TeamWithPlayers | null>(null);
+  const awayTeamRef = useRef<TeamWithPlayers | null>(null);
+
   const [selectedTeam, setSelectedTeam] = useState<'home' | 'away'>('home');
   const [selectedPlayer, setSelectedPlayer] = useState('');
   const [minute, setMinute] = useState<number | ''>('');
@@ -83,28 +89,105 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
   const [awayFlash, setAwayFlash] = useState(false);
   const [goalLog, setGoalLog] = useState<{ team: string; player: string; minute: number; time: string }[]>([]);
 
-  // Sync score si match change depuis l'extérieur
+  // ─────────────────────────────────────────────────────
+  // Helpers pour extraire les infos d'équipe depuis le prop match
+  // ─────────────────────────────────────────────────────
+  const isTeamObject = (team: any): team is TeamWithPlayers =>
+    typeof team === 'object' && team !== null && 'id' in team;
+
+  const getTeamId = (team: any): string =>
+    isTeamObject(team) ? team.id : (typeof team === 'string' ? team : '');
+
+  const homeId = getTeamId(match.home);
+  const awayId = getTeamId(match.away);
+
+  // ─────────────────────────────────────────────────────
+  // ✅ Chargement des joueurs AU MONTAGE (une seule fois)
+  // Peu importe l'état du match : on charge dès l'ouverture
+  // du panneau pour qu'ils soient prêts quand le match démarre.
+  // ─────────────────────────────────────────────────────
+  useEffect(() => {
+    const loadPlayers = async () => {
+      // 1. Si le prop match contient déjà les objets d'équipe avec joueurs → on les prend directement
+      if (isTeamObject(match.home) && (match.home.joueurs?.length ?? 0) > 0) {
+        const home = match.home as TeamWithPlayers;
+        setHomeTeamData(home);
+        homeTeamRef.current = home;
+      }
+
+      if (isTeamObject(match.away) && (match.away.joueurs?.length ?? 0) > 0) {
+        const away = match.away as TeamWithPlayers;
+        setAwayTeamData(away);
+        awayTeamRef.current = away;
+      }
+
+      // 2. Si les joueurs manquent (équipes = strings ou objets sans joueurs),
+      //    on les charge depuis l'API
+      const needHomeLoad = !homeTeamRef.current && homeId;
+      const needAwayLoad = !awayTeamRef.current && awayId;
+
+      if (!needHomeLoad && !needAwayLoad) return;
+
+      setLoadingPlayers(true);
+      try {
+        const promises: Promise<void>[] = [];
+
+        if (needHomeLoad) {
+          promises.push(
+            teamService.getTeamById(homeId).then((team: TeamWithPlayers) => {
+              setHomeTeamData(team);
+              homeTeamRef.current = team;
+            })
+          );
+        }
+
+        if (needAwayLoad) {
+          promises.push(
+            teamService.getTeamById(awayId).then((team: TeamWithPlayers) => {
+              setAwayTeamData(team);
+              awayTeamRef.current = team;
+            })
+          );
+        }
+
+        await Promise.all(promises);
+      } catch (err) {
+        console.error('Erreur chargement joueurs:', err);
+        toast.error('Impossible de charger les joueurs');
+      } finally {
+        setLoadingPlayers(false);
+      }
+    };
+
+    loadPlayers();
+  }, []); // ← [] : on charge une seule fois au montage, pas à chaque re-render
+
+  // ─────────────────────────────────────────────────────
+  // Sync du score si le match est mis à jour depuis l'extérieur
+  // (WebSocket, etc.) — mais on NE réinitialise PAS les joueurs
+  // ─────────────────────────────────────────────────────
   useEffect(() => {
     setHomeScore(match.scores?.home || 0);
     setAwayScore(match.scores?.away || 0);
   }, [match.scores?.home, match.scores?.away]);
 
-  const isTeamWithPlayers = (team: any): team is TeamWithPlayers =>
-    typeof team === 'object' && team !== null && 'id' in team;
+  // ─────────────────────────────────────────────────────
+  // Données dérivées (utilise homeTeamData/awayTeamData en priorité)
+  // ─────────────────────────────────────────────────────
+  const resolvedHome = homeTeamData ?? (isTeamObject(match.home) ? match.home : null);
+  const resolvedAway = awayTeamData ?? (isTeamObject(match.away) ? match.away : null);
 
-  const homeTeam = isTeamWithPlayers(match.home) ? match.home : null;
-  const awayTeam = isTeamWithPlayers(match.away) ? match.away : null;
-  const homeTeamName = homeTeam?.name || 'Domicile';
-  const awayTeamName = awayTeam?.name || 'Extérieur';
-  const homeTeamId = homeTeam?.id || (typeof match.home === 'string' ? match.home : '');
-  const awayTeamId = awayTeam?.id || (typeof match.away === 'string' ? match.away : '');
-  const homePlayers = homeTeam?.joueurs || [];
-  const awayPlayers = awayTeam?.joueurs || [];
+  const homeTeamName = resolvedHome?.name || 'Domicile';
+  const awayTeamName = resolvedAway?.name || 'Extérieur';
+  const homeTeamId = resolvedHome?.id || homeId;
+  const awayTeamId = resolvedAway?.id || awayId;
+  const homePlayers = resolvedHome?.joueurs || [];
+  const awayPlayers = resolvedAway?.joueurs || [];
+  const hasPlayers = homePlayers.length > 0 || awayPlayers.length > 0;
 
   const isMatchLive = match.etat === MatchState.EN_COURS;
   const isMatchFinished = match.etat === MatchState.TERMINER;
   const isMatchScheduled = match.etat === MatchState.A_VENIR;
-  const hasPlayers = homePlayers.length > 0 || awayPlayers.length > 0;
 
   const flashScore = (team: 'home' | 'away') => {
     if (team === 'home') {
@@ -142,7 +225,9 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
   const handleAddGoal = () => {
     if (!isConnected) { toast.error('WebSocket non connecté'); return; }
     if (!selectedPlayer) { toast.error('Sélectionnez un joueur'); return; }
-    if (!minute || Number(minute) < 1 || Number(minute) > 120) { toast.error('Minute invalide (1-120)'); return; }
+    if (!minute || Number(minute) < 1 || Number(minute) > 120) {
+      toast.error('Minute invalide (1-120)'); return;
+    }
 
     const teamId = selectedTeam === 'home' ? homeTeamId : awayTeamId;
     if (!teamId) { toast.error('ID équipe manquant'); return; }
@@ -150,17 +235,20 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
     const newHomeScore = selectedTeam === 'home' ? homeScore + 1 : homeScore;
     const newAwayScore = selectedTeam === 'away' ? awayScore + 1 : awayScore;
 
-    const player = (selectedTeam === 'home' ? homePlayers : awayPlayers).find(p => p.id === selectedPlayer);
-    const playerName = player ? `${player.name}`.trim() : 'Joueur';
+    // ✅ On utilise les refs pour être sûr d'avoir les joueurs même après re-render
+    const currentPlayers = selectedTeam === 'home'
+      ? (homeTeamRef.current?.joueurs ?? homePlayers)
+      : (awayTeamRef.current?.joueurs ?? awayPlayers);
+
+    const player = currentPlayers.find(p => p.id === selectedPlayer);
+    const playerName = player?.name?.trim() || 'Joueur';
 
     addGoal(match.id, teamId, selectedPlayer, Number(minute), newHomeScore, newAwayScore);
 
-    // ✅ Mise à jour locale du score
     setHomeScore(newHomeScore);
     setAwayScore(newAwayScore);
     flashScore(selectedTeam);
 
-    // ✅ Remonte au parent (AdminMatches) pour màj la liste
     if (onMatchUpdate) {
       onMatchUpdate({
         ...match,
@@ -168,7 +256,6 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
       });
     }
 
-    // Log du but
     setGoalLog(prev => [{
       team: selectedTeam === 'home' ? homeTeamName : awayTeamName,
       player: playerName,
@@ -194,7 +281,9 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
       <div className="bg-white rounded-2xl border border-gray-200 shadow-lg p-8 text-center">
         <AlertCircle className="w-12 h-12 text-amber-400 mx-auto mb-3" />
         <p className="font-semibold text-gray-700">Match non disponible</p>
-        <button onClick={onClose} className="mt-4 px-4 py-2 bg-gray-100 text-gray-600 rounded-lg text-sm hover:bg-gray-200">Fermer</button>
+        <button onClick={onClose} className="mt-4 px-4 py-2 bg-gray-100 text-gray-600 rounded-lg text-sm hover:bg-gray-200">
+          Fermer
+        </button>
       </div>
     );
   }
@@ -259,9 +348,9 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
               {/* Home */}
               <div className="flex-1 flex flex-col items-center gap-2">
                 <div className="w-14 h-14 rounded-2xl bg-[#0F172A] flex items-center justify-center overflow-hidden">
-                  {homeTeam?.logo
-                    ? <img src={homeTeam.logo} alt={homeTeamName} className="w-10 h-10 object-contain" />
-                    : <span className="lmc-heading text-[#00C86F] text-lg font-800">{homeTeamName.slice(0,2).toUpperCase()}</span>
+                  {resolvedHome?.logo
+                    ? <img src={resolvedHome.logo} alt={homeTeamName} className="w-10 h-10 object-contain" />
+                    : <span className="lmc-heading text-[#00C86F] text-lg font-800">{homeTeamName.slice(0, 2).toUpperCase()}</span>
                   }
                 </div>
                 <span className="lmc-heading text-white text-sm font-600 text-center leading-tight max-w-[90px]">{homeTeamName}</span>
@@ -299,9 +388,9 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
               {/* Away */}
               <div className="flex-1 flex flex-col items-center gap-2">
                 <div className="w-14 h-14 rounded-2xl bg-[#0F172A] flex items-center justify-center overflow-hidden">
-                  {awayTeam?.logo
-                    ? <img src={awayTeam.logo} alt={awayTeamName} className="w-10 h-10 object-contain" />
-                    : <span className="lmc-heading text-[#00C86F] text-lg font-800">{awayTeamName.slice(0,2).toUpperCase()}</span>
+                  {resolvedAway?.logo
+                    ? <img src={resolvedAway.logo} alt={awayTeamName} className="w-10 h-10 object-contain" />
+                    : <span className="lmc-heading text-[#00C86F] text-lg font-800">{awayTeamName.slice(0, 2).toUpperCase()}</span>
                   }
                 </div>
                 <span className="lmc-heading text-white text-sm font-600 text-center leading-tight max-w-[90px]">{awayTeamName}</span>
@@ -367,12 +456,31 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
             </div>
           </div>
 
+          {/* ✅ Indicateur de chargement des joueurs */}
+          {loadingPlayers && (
+            <div className="flex items-center gap-2 text-sm text-gray-400">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              Chargement des joueurs...
+            </div>
+          )}
+
           {/* Ajouter un but */}
-          {hasPlayers && isMatchLive && (
+          {isMatchLive && !loadingPlayers && (
             <div>
               <p className="lmc-heading text-[10px] font-700 text-gray-400 uppercase tracking-widest mb-2.5">Enregistrer un but</p>
 
-              {!showEventForm ? (
+              {!hasPlayers ? (
+                // ✅ Message clair : joueurs pas encore chargés vs vraiment absents
+                <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-xl p-3.5">
+                  <AlertCircle className="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" />
+                  <div>
+                    <p className="text-sm font-medium text-amber-700">Aucun joueur disponible</p>
+                    <p className="text-xs text-amber-600 mt-0.5">
+                      Vérifiez que des joueurs sont bien assignés aux équipes.
+                    </p>
+                  </div>
+                </div>
+              ) : !showEventForm ? (
                 <button
                   onClick={() => setShowEventForm(true)}
                   disabled={!isConnected}
@@ -384,28 +492,21 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
                 <div className="lmc-slide-in bg-gray-50 rounded-2xl p-4 space-y-3 border border-gray-100">
                   {/* Sélection équipe */}
                   <div className="grid grid-cols-2 gap-2 bg-gray-100 p-1 rounded-xl">
-                    <button
-                      onClick={() => { setSelectedTeam('home'); setSelectedPlayer(''); }}
-                      className={`lmc-team-tab py-2 rounded-lg text-sm font-600 ${
-                        selectedTeam === 'home'
-                          ? 'bg-white text-[#0F172A] shadow-sm'
-                          : 'text-gray-500 hover:text-gray-700'
-                      }`}
-                      style={{ fontFamily: "'DM Sans', sans-serif", fontWeight: 600 }}
-                    >
-                      {homeTeamName.length > 12 ? homeTeamName.slice(0, 12) + '…' : homeTeamName}
-                    </button>
-                    <button
-                      onClick={() => { setSelectedTeam('away'); setSelectedPlayer(''); }}
-                      className={`lmc-team-tab py-2 rounded-lg text-sm font-600 ${
-                        selectedTeam === 'away'
-                          ? 'bg-white text-[#0F172A] shadow-sm'
-                          : 'text-gray-500 hover:text-gray-700'
-                      }`}
-                      style={{ fontFamily: "'DM Sans', sans-serif", fontWeight: 600 }}
-                    >
-                      {awayTeamName.length > 12 ? awayTeamName.slice(0, 12) + '…' : awayTeamName}
-                    </button>
+                    {(['home', 'away'] as const).map(side => (
+                      <button
+                        key={side}
+                        onClick={() => { setSelectedTeam(side); setSelectedPlayer(''); }}
+                        className={`lmc-team-tab py-2 rounded-lg text-sm font-600 ${
+                          selectedTeam === side
+                            ? 'bg-white text-[#0F172A] shadow-sm'
+                            : 'text-gray-500 hover:text-gray-700'
+                        }`}
+                        style={{ fontFamily: "'DM Sans', sans-serif", fontWeight: 600 }}
+                      >
+                        {(side === 'home' ? homeTeamName : awayTeamName).slice(0, 12)}
+                        {(side === 'home' ? homeTeamName : awayTeamName).length > 12 ? '…' : ''}
+                      </button>
+                    ))}
                   </div>
 
                   {/* Joueur */}
@@ -422,6 +523,11 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
                         </option>
                       ))}
                     </select>
+                    {currentPlayers.length === 0 && (
+                      <p className="text-xs text-amber-600 mt-1 ml-1">
+                        Aucun joueur pour cette équipe
+                      </p>
+                    )}
                   </div>
 
                   {/* Minute */}
@@ -459,11 +565,13 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
             </div>
           )}
 
-          {/* Pas de joueurs warning */}
-          {!hasPlayers && isMatchLive && (
-            <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-xl p-3.5">
-              <AlertCircle className="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" />
-              <p className="text-sm text-amber-700">Aucun joueur trouvé pour ces équipes. Les buts ne peuvent pas être enregistrés.</p>
+          {/* ✅ Formulaire but visible dès l'état À_VENIR pour pré-sélectionner le joueur */}
+          {isMatchScheduled && hasPlayers && (
+            <div className="flex items-start gap-3 bg-blue-50 border border-blue-200 rounded-xl p-3.5">
+              <AlertCircle className="w-4 h-4 text-blue-500 mt-0.5 flex-shrink-0" />
+              <p className="text-sm text-blue-700">
+                {homePlayers.length + awayPlayers.length} joueur(s) chargé(s) · Prêt pour le démarrage
+              </p>
             </div>
           )}
 
@@ -482,22 +590,19 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
               ) : (
                 <div className="lmc-slide-in bg-gray-50 rounded-2xl p-4 border border-gray-100 space-y-3">
                   <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[11px] text-gray-500 font-600 mb-1.5">{homeTeamName}</label>
-                      <input
-                        type="number" value={homePenalty} min="0"
-                        onChange={e => setHomePenalty(Number(e.target.value))}
-                        className="lmc-mono w-full p-2.5 rounded-xl border border-gray-200 bg-white text-center text-lg font-700 focus:outline-none focus:border-violet-400"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] text-gray-500 font-600 mb-1.5">{awayTeamName}</label>
-                      <input
-                        type="number" value={awayPenalty} min="0"
-                        onChange={e => setAwayPenalty(Number(e.target.value))}
-                        className="lmc-mono w-full p-2.5 rounded-xl border border-gray-200 bg-white text-center text-lg font-700 focus:outline-none focus:border-violet-400"
-                      />
-                    </div>
+                    {[
+                      { label: homeTeamName, val: homePenalty, set: setHomePenalty },
+                      { label: awayTeamName, val: awayPenalty, set: setAwayPenalty },
+                    ].map(({ label, val, set }) => (
+                      <div key={label}>
+                        <label className="block text-[11px] text-gray-500 font-600 mb-1.5">{label}</label>
+                        <input
+                          type="number" value={val} min="0"
+                          onChange={e => set(Number(e.target.value))}
+                          className="lmc-mono w-full p-2.5 rounded-xl border border-gray-200 bg-white text-center text-lg font-700 focus:outline-none focus:border-violet-400"
+                        />
+                      </div>
+                    ))}
                   </div>
                   <div className="flex gap-2">
                     <button
