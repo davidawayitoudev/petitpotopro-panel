@@ -12,13 +12,13 @@ export const userEndpoints = {
     getById: (id: string) => api.get(`${USERS_ENDPOINT}/${id}`),
     
     // Créer un nouvel utilisateur (admin)
-    create: (userData: FormData) => api.post(USERS_ENDPOINT, userData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
+    create: (userData: FormData) => api.post(`${USERS_ENDPOINT}/register`, userData, {
+        headers: { 'Content-Type': 'application/json' }
     }),
     
     // Mettre à jour un utilisateur
-    update: (userData: FormData) => api.patch(USERS_ENDPOINT, userData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
+    update: (userData: FormData) => api.patch(`${USERS_ENDPOINT}/update`, userData, {
+        headers: { 'Content-Type': 'application/json' }
     }),
     
     // Supprimer un utilisateur (soft delete)

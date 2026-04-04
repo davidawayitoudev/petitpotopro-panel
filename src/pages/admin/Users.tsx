@@ -660,7 +660,7 @@ const AdminUsers = () => {
           </p>
         </div>
 
-        {/* <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2">
           <button
             onClick={handleCreateUser}
             className="inline-flex items-center gap-2 px-4 py-2 bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors shadow-sm"
@@ -668,7 +668,7 @@ const AdminUsers = () => {
             <UserPlus className="w-4 h-4" />
             Nouvel utilisateur
           </button>
-        </div> */}
+        </div>
       </div>
 
       {/* Stats Cards */}
@@ -902,12 +902,12 @@ const AdminUsers = () => {
                       {/* Actions */}
                       <td className="py-3 px-4 text-right">
                         <div className="flex items-center justify-end gap-1">
-                          <button 
+                          {/* <button 
                             className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-[#006B3F] transition-colors"
                             title="Voir détails"
                           >
                             <Eye className="w-4 h-4" />
-                          </button>
+                          </button> */}
                           <button 
                             onClick={() => handleEditUser(user)}
                             className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-[#006B3F] transition-colors"

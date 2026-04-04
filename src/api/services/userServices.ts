@@ -52,6 +52,7 @@ class UserService {
                 if (data.sex) formData.append('sex', data.sex);
                 if (data.country) formData.append('country', data.country);
                 if (data.password) formData.append('password', data.password);
+                if (data.password) formData.append('confirmPass', data.password);
                 if (data.avatar) formData.append('avatar', data.avatar);
             }
 

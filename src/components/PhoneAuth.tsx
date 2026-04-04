@@ -355,7 +355,7 @@ export const PhoneAuth: React.FC<PhoneAuthProps> = ({ onSuccess }) => {
           </InputOTP>
         </div>
         <p className="text-xs text-center text-muted-foreground">
-          Le code expire dans 5 minutes
+          Le code expire dans 30 minutes
         </p>
       </div>
 
