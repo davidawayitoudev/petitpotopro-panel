@@ -167,11 +167,10 @@ const MatchCard = ({
     switch (status) {
       case "live":
         const text = displayStatus || "LIVE";
-        const minText = (typeof minute === 'number' && minute >= 0 && !isPaused) ? ` ${minute}'` : '';
         return (
           <Badge className={`animate-pulse border-none text-white font-bold tracking-tight ${isPaused ? 'bg-orange-500' : 'bg-red-600 hover:bg-red-700'}`}>
             <div className="w-1.5 h-1.5 bg-white rounded-full mr-1.5"></div>
-            {text}{minText}
+            {text}
           </Badge>
         );
       case "finished":

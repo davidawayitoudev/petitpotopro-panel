@@ -519,7 +519,7 @@ const handleSelection = (market: string, label: string, odds: number, category: 
                   )}
                   {match?.status === 'live' && (
                     <Badge className={`mt-2 ${match?.isPaused ? 'bg-orange-500' : 'bg-red-600 animate-pulse'} border-none text-[9px] px-3 font-bold italic gap-1`}>
-                      {match?.displayStatus} {match?.minute != null && <span>• {match.minute}'</span>}
+                      {match?.displayStatus}
                     </Badge>
                   )}
                 </div>
