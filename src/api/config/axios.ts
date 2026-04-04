@@ -1,8 +1,8 @@
 import axios from 'axios';
 import authService from '../services/adminAuthService';
 
-const baseURL = 'http://localhost:3333/api/v1';
-// const baseURL = 'https://zemoz-api-oxtf.onrender.com/api/v1';
+// const baseURL = 'http://localhost:3333/api/v1';
+const baseURL = 'https://zemoz-api-oxtf.onrender.com/api/v1';
 
 const axiosInstance = axios.create({
   baseURL,
