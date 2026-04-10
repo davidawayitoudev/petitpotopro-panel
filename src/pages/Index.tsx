@@ -178,6 +178,7 @@ const Index = () => {
         const response = await api.get('/matchs');
         setInitialMatches(response.data || []);
       } catch (error) {
+        // console.log('Erreur lors du chargement des matchs :', error);
         setError('Impossible de charger les matchs.');
       } finally {
         setLoading(false);
