@@ -2,8 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";import { LoadingData } from '@/components/ui/LoadingData';import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Trash2, Plus, Edit, Upload, X } from "lucide-react";
 
 // Types
@@ -322,11 +321,7 @@ export function AdminInformations() {
   };
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center p-8">
-        <div className="animate-pulse text-muted-foreground">Chargement...</div>
-      </div>
-    );
+    return <LoadingData message="Chargement des informations..." />;
   }
 
   return (

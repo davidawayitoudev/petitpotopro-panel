@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Plus, Upload, Edit, Trash2, Users } from 'lucide-react';
+import { LoadingData } from '@/components/ui/LoadingData';
 import AdminPlayers from './AdminPlayers';
 
 // Types
@@ -270,12 +271,7 @@ export const AdminTeams: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div className="p-6 text-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto"></div>
-        <p className="mt-2">Chargement des équipes...</p>
-      </div>
-    );
+    return <LoadingData message="Chargement des équipes..." />;
   }
 
   return (

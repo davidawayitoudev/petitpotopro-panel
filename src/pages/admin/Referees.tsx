@@ -6,6 +6,8 @@ import {
   Phone, Mail, MapPin, Gavel, UserCircle,
   AlertCircle, RefreshCw
 } from "lucide-react";
+import { LoadingData } from "@/components/ui/LoadingData";
+import { useReferees } from "@/hooks/useAdminQueries";
 import refereeService from "@/api/services/refereeService";
 import { RefereeDisplay } from "@/data/models/referee";
 import DeleteRefereeModal from "./components/referees/DeleteRefereeModal";
@@ -28,10 +30,8 @@ const statusConfig = {
 const cities = ["Toutes villes", "Abidjan", "Bouaké", "Yamoussoukro", "San-Pédro", "Korhogo"];
 
 const AdminReferees = () => {
-  const [referees, setReferees] = useState<RefereeDisplay[]>([]);
+  const { data: referees = [], isLoading, isError, error, refetch } = useReferees();
   const [filteredReferees, setFilteredReferees] = useState<RefereeDisplay[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   // Filtres
   const [search, setSearch] = useState("");
@@ -48,29 +48,12 @@ const AdminReferees = () => {
   const [selectedReferee, setSelectedReferee] = useState<RefereeDisplay | null>(null);
   const [formTitle, setFormTitle] = useState("");
 
-  // Charger les arbitres
-  useEffect(() => {
-    loadReferees();
-  }, []);
-
   // Appliquer les filtres
   useEffect(() => {
     filterReferees();
   }, [referees, search, cityFilter, sortBy]);
 
-  const loadReferees = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await refereeService.getAllReferees();
-      setReferees(data);
-    } catch (err) {
-      setError("Erreur lors du chargement des arbitres");
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const loadReferees = () => refetch();
 
   const filterReferees = () => {
     let filtered = [...referees];
@@ -146,25 +129,18 @@ const AdminReferees = () => {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <RefreshCw className="w-8 h-8 text-[#006B3F] animate-spin mx-auto mb-4" />
-          <p className="text-gray-500">Chargement des arbitres...</p>
-        </div>
-      </div>
-    );
+  if (isLoading) {
+    return <LoadingData message="Chargement des arbitres..." />;
   }
 
-  if (error) {
+  if (isError) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
           <AlertCircle className="w-8 h-8 text-red-500 mx-auto mb-4" />
-          <p className="text-red-600 mb-2">{error}</p>
+          <p className="text-red-600 mb-2">{error?.message ?? 'Erreur lors du chargement des arbitres'}</p>
           <button
-            onClick={loadReferees}
+            onClick={() => refetch()}
             className="px-4 py-2 bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors"
           >
             Réessayer

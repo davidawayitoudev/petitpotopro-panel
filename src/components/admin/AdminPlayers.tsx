@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { LoadingData } from '@/components/ui/LoadingData';
 import { Plus, Edit, Trash2, Users } from 'lucide-react';
 // import { addAdminLog } from './AdminLogs';
 
@@ -362,21 +363,7 @@ const AdminPlayers: React.FC<AdminPlayersProps> = ({ teamId }) => {
   };
 
   if (loading) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Users className="h-5 w-5" />
-            Gestion des Joueurs
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex justify-center p-4">
-            <div className="animate-pulse text-muted-foreground">Chargement...</div>
-          </div>
-        </CardContent>
-      </Card>
-    );
+    return <LoadingData message="Chargement des joueurs..." />;
   }
 
   return (

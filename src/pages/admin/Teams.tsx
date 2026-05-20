@@ -6,6 +6,8 @@ import {
   X
 } from "lucide-react";
 import toast from 'react-hot-toast';
+import { LoadingData } from "@/components/ui/LoadingData";
+import { useTeams } from "@/hooks/useAdminQueries";
 import teamService from "@/api/services/teamService";
 import { TeamDisplay } from "@/data/models/Team";
 import CreateTeamModal from "./components/teams/CreateTeamModal";
@@ -23,9 +25,7 @@ const AdminTeams = () => {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   
-  const [teams, setTeams] = useState<TeamDisplay[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data: teams = [], isLoading, isError, error, refetch } = useTeams();
   const [stats, setStats] = useState({
     totalTeams: 0,
     totalPoints: 0,
@@ -38,24 +38,10 @@ const AdminTeams = () => {
   const itemsPerPage = 5;
 
   useEffect(() => {
-    loadTeams();
-  }, []);
+    setStats(teamService.calculateGlobalStats(teams));
+  }, [teams]);
 
-  const loadTeams = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await teamService.getAllTeams();
-      setTeams(data);
-      const globalStats = teamService.calculateGlobalStats(data);
-      setStats(globalStats);
-    } catch (err) {
-      setError('Erreur lors du chargement des équipes');
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const loadTeams = () => refetch();
 
   const handleCreateTeam = async (formData: FormData) => {
     try {
@@ -199,26 +185,19 @@ const AdminTeams = () => {
     </div>
   );
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <Loader2 className="w-12 h-12 text-[#006B3F] animate-spin mx-auto mb-4" />
-          <p className="text-gray-500">Chargement des équipes...</p>
-        </div>
-      </div>
-    );
+  if (isLoading) {
+    return <LoadingData message="Chargement des équipes..." />;
   }
 
-  if (error) {
+  if (isError) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
           <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <Shield className="w-8 h-8 text-red-600" />
           </div>
-          <p className="text-red-600 font-medium mb-2">{error}</p>
-          <button onClick={loadTeams} className="px-4 py-2 bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors">
+          <p className="text-red-600 font-medium mb-2">{error?.message ?? 'Erreur lors du chargement des équipes'}</p>
+          <button onClick={() => refetch()} className="px-4 py-2 bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors">
             Réessayer
           </button>
         </div>

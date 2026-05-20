@@ -7,6 +7,8 @@ import {
   Maximize2, Minimize2, Eye, Radio, Ticket
 } from "lucide-react";
 import matchService from "@/api/services/matchService";
+import { LoadingData } from "@/components/ui/LoadingData";
+import { useMatches } from "@/hooks/useAdminQueries";
 import betService from "@/api/services/betService";
 import { EventType, Match, MatchDisplay, MatchState } from "@/data/models/Match";
 import { CreateBetDTO, getCategoryLabel } from "@/data/models/Bet";
@@ -39,11 +41,10 @@ const statusConfig = {
 };
 
 const AdminMatches = () => {
-  const [matches, setMatches] = useState<MatchDisplay[]>([]);
+  const { data: matchesData = [], isLoading, isError, error, refetch } = useMatches();
+  const [matches, setMatches] = useState<MatchDisplay[]>(matchesData);
   const [filteredMatches, setFilteredMatches] = useState<MatchDisplay[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
+  
   const { isConnected, lastMatchUpdate, startMatch } = useWebSocket();
   const [liveMatchId, setLiveMatchId] = useState<string | null>(null);
   const [showLiveControl, setShowLiveControl] = useState(false);
@@ -65,7 +66,7 @@ const AdminMatches = () => {
 
   const itemsPerPage = viewMode === "list" ? 5 : 6;
 
-  useEffect(() => { loadMatches(); }, []);
+  useEffect(() => { setMatches(matchesData); }, [matchesData]);
   useEffect(() => { filterMatches(); }, [matches, filterStatus, searchQuery]);
 
   useEffect(() => {
@@ -189,19 +190,7 @@ const AdminMatches = () => {
     }
   };
 
-  const loadMatches = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await matchService.getAllMatches();
-      setMatches(data);
-    } catch (err) {
-      setError("Erreur lors du chargement des matchs");
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const loadMatches = () => refetch();
 
   const filterMatches = () => {
     let filtered = [...matches];
@@ -488,20 +477,13 @@ const AdminMatches = () => {
     </div>
   );
 
-  if (loading) return (
-    <div className="flex items-center justify-center min-h-[400px]">
-      <div className="text-center">
-        <div className="w-12 h-12 border-4 border-[#006B3F] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-        <p className="text-gray-500">Chargement des matchs...</p>
-      </div>
-    </div>
-  );
+  if (isLoading) return <LoadingData message="Chargement des matchs..." />;
 
   if (error) return (
     <div className="flex items-center justify-center min-h-[400px]">
       <div className="text-center">
         <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-        <p className="text-red-600 mb-2">{error}</p>
+        <p className="text-red-600 mb-2">{error?.message ?? 'Erreur lors du chargement des matchs'}</p>
         <button onClick={loadMatches} className="px-4 py-2 bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47]">Réessayer</button>
       </div>
     </div>

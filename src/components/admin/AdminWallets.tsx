@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Wallet, Plus, ArrowUpDown, Loader2, Search, Check, ChevronsUpDown } from 'lucide-react';
+import { LoadingData } from '@/components/ui/LoadingData';
 import { AdminContactSettings } from './AdminContactSettings';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -430,12 +431,7 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center p-8">
-        <Loader2 className="h-8 w-8 animate-spin" />
-        <span className="ml-2">Chargement des portefeuilles...</span>
-      </div>
-    );
+    return <LoadingData message="Chargement des portefeuilles..." />;
   }
 
   return (

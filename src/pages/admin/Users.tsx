@@ -6,7 +6,8 @@ import {
   UserCheck, UserX, UserMinus, Wallet, Calendar, Shield,
   Edit, Download, Mail, MapPin, Award
 } from "lucide-react";
-import userService from "@/api/services/userServices";
+import { LoadingData } from "@/components/ui/LoadingData";
+import { useUsers } from "@/hooks/useAdminQueries";
 import { UserDisplay, SexEnum } from "@/data/models/User";
 
 // Types pour les filtres
@@ -14,10 +15,8 @@ type FilterType = "all" | "active" | "inactive" | "reset";
 type SortType = "name" | "date" | "balance";
 
 const AdminUsers = () => {
-  const [users, setUsers] = useState<UserDisplay[]>([]);
+  const { data: users = [], isLoading, isError, error, refetch } = useUsers();
   const [filteredUsers, setFilteredUsers] = useState<UserDisplay[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   // Filtres
   const [search, setSearch] = useState("");
@@ -28,29 +27,12 @@ const AdminUsers = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
-  // Charger les données
-  useEffect(() => {
-    loadUsers();
-  }, []);
-
   // Appliquer les filtres
   useEffect(() => {
     filterUsers();
   }, [users, search, filterStatus, sortBy]);
 
-  const loadUsers = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await userService.getAllUsers();
-      setUsers(data);
-    } catch (err) {
-      setError("Erreur lors du chargement des utilisateurs");
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const loadUsers = () => refetch();
 
   const filterUsers = () => {
     let filtered = [...users];
@@ -100,25 +82,18 @@ const AdminUsers = () => {
   const inactiveUsers = users.filter(u => !u.isActivated).length;
   const resetRequests = users.filter(u => u.askForReset).length;
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <RefreshCw className="w-8 h-8 text-[#006B3F] animate-spin mx-auto mb-4" />
-          <p className="text-gray-500">Chargement des utilisateurs...</p>
-        </div>
-      </div>
-    );
+  if (isLoading) {
+    return <LoadingData message="Chargement des utilisateurs..." />;
   }
 
-  if (error) {
+  if (isError) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
           <AlertCircle className="w-8 h-8 text-red-500 mx-auto mb-4" />
-          <p className="text-red-600 mb-2">{error}</p>
+          <p className="text-red-600 mb-2">{error?.message ?? 'Erreur lors du chargement des utilisateurs'}</p>
           <button
-            onClick={loadUsers}
+            onClick={() => refetch()}
             className="px-4 py-2 bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors"
           >
             Réessayer

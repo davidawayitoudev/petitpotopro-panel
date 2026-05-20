@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Plus, Edit, Target, Trash2, Wifi, WifiOff } from 'lucide-react';
+import { LoadingData } from '@/components/ui/LoadingData';
 import AdminMatchEvents from './AdminMatchEvents';
 // import { addAdminLog } from './AdminLogs';
 
@@ -457,7 +458,7 @@ export const AdminMatches: React.FC<AdminMatchesProps> = ({ onStatsUpdate }) => 
   };
 
   if (loading) {
-    return <div className="p-6 text-center">Chargement des matchs...</div>;
+    return <LoadingData message="Chargement des matchs..." />;
   }
 
   return (

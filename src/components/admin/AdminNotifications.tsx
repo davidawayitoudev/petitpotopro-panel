@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Bell, Plus, Send } from 'lucide-react';
+import { LoadingData } from '@/components/ui/LoadingData';
 
 // Types
 interface Notification {
@@ -243,12 +244,7 @@ export const AdminNotifications: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div className="p-6 text-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto"></div>
-        <p className="mt-2">Chargement des notifications...</p>
-      </div>
-    );
+    return <LoadingData message="Chargement des notifications..." />;
   }
 
   return (

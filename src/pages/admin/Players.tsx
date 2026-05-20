@@ -6,6 +6,8 @@ import {
   TrendingUp, Phone, UserCircle, Loader2,
   Eye
 } from "lucide-react";
+import { usePlayers } from "@/hooks/useAdminQueries";
+import { LoadingData } from "@/components/ui/LoadingData";
 import playerService from "@/api/services/playerService";
 import { PlayerDisplay } from "@/data/models/Player";
 import PlayerForm from "./components/players/PlayerForm";
@@ -25,10 +27,7 @@ const AdminPlayers = () => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [formTitle, setFormTitle] = useState("");
   
-  // États pour les données API
-  const [players, setPlayers] = useState<PlayerDisplay[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data: players = [], isLoading, isError, error, refetch } = usePlayers();
   const [stats, setStats] = useState({
     totalPlayers: 0,
     totalGoals: 0,
@@ -38,28 +37,11 @@ const AdminPlayers = () => {
 
   const itemsPerPage = 10;
 
-  // Charger les joueurs depuis l'API
   useEffect(() => {
-    loadPlayers();
-  }, []);
+    setStats(playerService.calculateGlobalStats(players));
+  }, [players]);
 
-  const loadPlayers = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await playerService.getAllPlayers();
-      setPlayers(data);
-      
-      // Calculer les statistiques
-      const globalStats = playerService.calculateGlobalStats(data);
-      setStats(globalStats);
-    } catch (err) {
-      setError('Erreur lors du chargement des joueurs');
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const loadPlayers = () => refetch();
 
   // Handlers CRUD
   const handleCreate = () => {
@@ -153,29 +135,20 @@ const AdminPlayers = () => {
     setCurrentPage(1);
   }, [search, teamFilter, sortBy]);
 
-  // Loading state
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <Loader2 className="w-12 h-12 text-[#006B3F] animate-spin mx-auto mb-4" />
-          <p className="text-gray-500">Chargement des joueurs...</p>
-        </div>
-      </div>
-    );
+  if (isLoading) {
+    return <LoadingData message="Chargement des joueurs..." />;
   }
 
-  // Error state
-  if (error) {
+  if (isError) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
           <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <Shield className="w-8 h-8 text-red-600" />
           </div>
-          <p className="text-red-600 font-medium mb-2">{error}</p>
+          <p className="text-red-600 font-medium mb-2">{error?.message ?? 'Erreur lors du chargement des joueurs'}</p>
           <button 
-            onClick={loadPlayers}
+            onClick={() => refetch()}
             className="px-4 py-2 bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors"
           >
             Réessayer

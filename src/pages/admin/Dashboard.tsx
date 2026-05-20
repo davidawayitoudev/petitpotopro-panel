@@ -9,6 +9,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
+import { useReport } from "@/hooks/useAdminQueries";
 
 // Services
 import reportService from "@/api/services/reportService";
@@ -198,31 +199,21 @@ const exportToExcel = (report: ReportDisplay) => {
 // COMPOSANT PRINCIPAL
 // ─────────────────────────────────────────────
 const AdminDashboard = () => {
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [report, setReport] = useState<ReportDisplay | null>(null);
+  const { data: report, isLoading, isError, error, refetch, isFetching } = useReport();
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState<"overview" | "deposits" | "bets" | "profit">("overview");
 
-  useEffect(() => { loadReport(); }, []);
-
   const loadReport = async (showToast = false) => {
+    setRefreshing(true);
     try {
-      setLoading(true);
-      const data = await reportService.getReport();
-      setReport(data);
-      setError(null);
+      await refetch();
       if (showToast) toast.success("Rapport mis à jour");
-    } catch (err) {
-      setError("Erreur lors du chargement du rapport");
-      console.error(err);
     } finally {
-      setLoading(false);
       setRefreshing(false);
     }
   };
 
-  const handleRefresh = () => { setRefreshing(true); loadReport(true); };
+  const handleRefresh = () => { loadReport(true); };
 
   const handleExport = () => {
     if (!report) return;
@@ -235,7 +226,7 @@ const AdminDashboard = () => {
     }
   };
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
@@ -246,12 +237,12 @@ const AdminDashboard = () => {
     );
   }
 
-  if (error || !report) {
+  if (isError || !report) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
           <AlertCircle className="w-10 h-10 text-[#D21034] mx-auto mb-3" />
-          <p className="text-sm font-medium text-[#D21034] mb-3">{error}</p>
+          <p className="text-sm font-medium text-[#D21034] mb-3">{error?.message ?? 'Erreur lors du chargement du rapport'}</p>
           <Button onClick={() => loadReport()} className="bg-[#006B3F] text-white hover:bg-[#005530]">
             Réessayer
           </Button>

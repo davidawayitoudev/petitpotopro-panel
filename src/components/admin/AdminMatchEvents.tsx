@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Plus, Goal, Clock, AlertTriangle, Wifi, WifiOff } from 'lucide-react';
+import { LoadingData } from '@/components/ui/LoadingData';
 import { formatTogoLocalTime } from '@/lib/dateUtils';
 
 // Types
@@ -291,14 +292,7 @@ const AdminMatchEvents: React.FC<AdminMatchEventsProps> = ({
   };
 
   if (loading) {
-    return (
-      <Card>
-        <CardContent className="flex justify-center items-center p-8">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div>
-          <span className="ml-2">Chargement des événements...</span>
-        </CardContent>
-      </Card>
-    );
+    return <LoadingData message="Chargement des événements..." />;
   }
 
   return (

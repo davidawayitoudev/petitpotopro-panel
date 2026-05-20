@@ -12,12 +12,14 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
+import { useTournoiCoupons } from "@/hooks/useAdminQueries";
 
 // Services
 import tournoiCouponService from "@/api/services/tournoiCouponService";
 import playerService from "@/api/services/playerService";
 import teamService from "@/api/services/teamService";
 import matchService from "@/api/services/matchService";
+import { LoadingData } from "@/components/ui/LoadingData";
 
 // Types
 import { TournoiCouponDisplay, TournoiCouponState } from "@/data/models/TournoiCoupon";
@@ -66,10 +68,14 @@ const StatusBadge = ({ status }: { status: TournoiCouponState }) => {
 // ============================================
 
 const AdminTournoiCoupons = () => {
-  const [coupons, setCoupons] = useState<TournoiCouponDisplay[]>([]);
+  const {
+    data: coupons = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useTournoiCoupons();
   const [filteredCoupons, setFilteredCoupons] = useState<TournoiCouponDisplay[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [validatingCoupons, setValidatingCoupons] = useState(false);
   const [tournamentFinished, setTournamentFinished] = useState(false);
   
@@ -93,7 +99,6 @@ const AdminTournoiCoupons = () => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   useEffect(() => {
-    loadData();
     checkTournamentStatus();
   }, []);
 
@@ -192,17 +197,7 @@ const AdminTournoiCoupons = () => {
   };
 
   const loadData = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const couponsData = await tournoiCouponService.getAllTournoiCoupons();
-      setCoupons(couponsData);
-    } catch (err) {
-      setError("Erreur lors du chargement des coupons de tournoi");
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
+    await refetch();
   };
 
   const handleValidateCoupons = async () => {
@@ -356,23 +351,16 @@ const AdminTournoiCoupons = () => {
     </div>
   );
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <Loader className="w-12 h-12 animate-spin text-primary mx-auto mb-4" />
-          <p className="text-gray-500">Chargement des coupons de tournoi...</p>
-        </div>
-      </div>
-    );
+  if (isLoading) {
+    return <LoadingData message="Chargement des coupons de tournoi..." />;
   }
 
-  if (error) {
+  if (isError) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
           <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-          <p className="text-red-600 font-medium mb-2">{error}</p>
+          <p className="text-red-600 font-medium mb-2">{(error as Error)?.message || "Erreur lors du chargement des coupons de tournoi"}</p>
           <Button onClick={loadData} className="bg-primary text-white">Réessayer</Button>
         </div>
       </div>
