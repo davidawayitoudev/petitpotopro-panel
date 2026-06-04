@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Search, Shield, User, Lock, Unlock, RotateCcw, Users, UserCheck, UserX, Calendar, Activity, Mail, Trash2, UserPlus, RefreshCw } from 'lucide-react';
+import { LoadingData } from '@/components/ui/LoadingData';
 // import { addAdminLog } from './AdminLogs';
 
 interface AdminUsersProps {
@@ -430,7 +431,7 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
   };
 
   if (loading) {
-    return <div className="p-6 text-center">Chargement des utilisateurs...</div>;
+    return <LoadingData message="Chargement des utilisateurs..." />;
   }
 
   const incompleteProfilesCount = users.filter(user => !user.profile_id).length;

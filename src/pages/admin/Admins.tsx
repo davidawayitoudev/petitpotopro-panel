@@ -8,11 +8,13 @@ import {
   Eye,
   Filter
 } from "lucide-react";
-import adminService from "@/api/services/adminService";
+import { LoadingData } from "@/components/ui/LoadingData";
+import { useAdmins } from "@/hooks/useAdminQueries";
 import { AdminDisplay } from "@/data/models/Admin";
 import AdminForm from "./components/admins/AdminForm";
 import AdminViewModal from "./components/admins/AdminViewModal";
 import DeleteAdminModal from "./components/admins/DeleteAdminModal";
+import adminService from "@/api/services/adminService";
 
 
 // Types pour les filtres
@@ -65,11 +67,17 @@ const getRandomLastLogin = (): string => {
          date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 };
 
+type EnrichedAdmin = AdminDisplay & {
+  role: "super_admin" | "admin" | "moderator";
+  status: "active" | "inactive";
+  lastLogin: string;
+  avatar: string;
+};
+
 const AdminAdmins = () => {
-  const [admins, setAdmins] = useState<AdminDisplay[]>([]);
-  const [filteredAdmins, setFilteredAdmins] = useState<AdminDisplay[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data: admins = [], isLoading, isError, error, refetch } = useAdmins();
+  const [filteredAdmins, setFilteredAdmins] = useState<EnrichedAdmin[]>([]);
+  const [enrichedAdmins, setEnrichedAdmins] = useState<EnrichedAdmin[]>([]);
 
   // Filtres
   const [search, setSearch] = useState("");
@@ -80,48 +88,23 @@ const AdminAdmins = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5;
 
-  // États pour les données enrichies (rôles, statuts, etc.)
-  const [enrichedAdmins, setEnrichedAdmins] = useState<Array<AdminDisplay & {
-    role: "super_admin" | "admin" | "moderator";
-    status: "active" | "inactive";
-    lastLogin: string;
-    avatar: string;
-  }>>([]);
-
-  // Charger les données
   useEffect(() => {
-    loadAdmins();
-  }, []);
+    const enriched = admins.map(admin => ({
+      ...admin,
+      role: getRandomRole(admin.email),
+      status: getRandomStatus(),
+      lastLogin: getRandomLastLogin(),
+      avatar: admin.initiales || admin.nom.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2),
+    }));
+    setEnrichedAdmins(enriched);
+  }, [admins]);
 
   // Appliquer les filtres
   useEffect(() => {
     filterAdmins();
   }, [enrichedAdmins, search, selectedRole, selectedStatus]);
 
-  const loadAdmins = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await adminService.getAllAdmins();
-      setAdmins(data);
-      
-      // Enrichir les données avec des champs fictifs pour l'affichage
-      const enriched = data.map(admin => ({
-        ...admin,
-        role: getRandomRole(admin.email),
-        status: getRandomStatus(),
-        lastLogin: getRandomLastLogin(),
-        avatar: admin.initiales || admin.nom.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2)
-      }));
-      
-      setEnrichedAdmins(enriched);
-    } catch (err) {
-      setError("Erreur lors du chargement des administrateurs");
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const loadAdmins = () => refetch();
 
   const filterAdmins = () => {
     let filtered = [...enrichedAdmins];
@@ -149,7 +132,6 @@ const AdminAdmins = () => {
     setCurrentPage(1);
   };
 
-  // Dans le composant principal, ajouter ces états :
   const [showForm, setShowForm] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
@@ -210,25 +192,18 @@ const AdminAdmins = () => {
   const adminsCount = enrichedAdmins.filter(a => a.role === "admin").length;
   const moderators = enrichedAdmins.filter(a => a.role === "moderator").length;
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <RefreshCw className="w-8 h-8 text-[#006B3F] animate-spin mx-auto mb-4" />
-          <p className="text-gray-500">Chargement des administrateurs...</p>
-        </div>
-      </div>
-    );
+  if (isLoading) {
+    return <LoadingData message="Chargement des administrateurs..." />;
   }
 
-  if (error) {
+  if (isError) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
           <AlertCircle className="w-8 h-8 text-red-500 mx-auto mb-4" />
-          <p className="text-red-600 mb-2">{error}</p>
+          <p className="text-red-600 mb-2">{error?.message ?? 'Erreur lors du chargement des administrateurs'}</p>
           <button
-            onClick={loadAdmins}
+            onClick={() => refetch()}
             className="px-4 py-2 bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors"
           >
             Réessayer

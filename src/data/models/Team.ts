@@ -26,9 +26,11 @@ export interface TeamDisplay extends Team {
 }
 
 // Fonction pour transformer une équipe API en format d'affichage
-export const transformTeamForDisplay = (team: Team): TeamDisplay => {
+export const transformTeamForDisplay = (team: any): TeamDisplay => {
   return {
     ...team,
+    // Mapper deleted_at (API snake_case) vers deletedAt (TypeScript camelCase)
+    deletedAt: team.deleted_at || team.deletedAt || null,
     difference: team.butMarques - team.butConcedes,
     logoUrl: team.logo ? `/uploads/files/${team.logo}` : '/default-team-logo.png',
     form: generateRandomForm(), // À remplacer par les vraies données quand disponibles

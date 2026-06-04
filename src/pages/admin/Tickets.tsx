@@ -10,7 +10,8 @@ import {
   ScanLine
 } from "lucide-react";
 import ticketService from "@/api/services/ticketService";
-import userService from "@/api/services/userServices";
+import { LoadingData } from "@/components/ui/LoadingData";
+import { useTickets } from "@/hooks/useAdminQueries";
 import { TicketDisplay, TicketType, TicketDuration, TicketState } from "@/data/models/Ticket";
 import { UserDisplay } from "@/data/models/User";
 import DeleteTicketModal from "./components/tickets/DeleteTicketModal";
@@ -71,11 +72,19 @@ const etatConfig = {
 
 const AdminTickets = () => {
   const { toast } = useToast();
-  const [tickets, setTickets] = useState<TicketDisplay[]>([]);
-  const [users, setUsers] = useState<UserDisplay[]>([]);
+
+  const {
+    data: tickets = [],
+    isLoading: ticketsLoading,
+    isError: ticketsError,
+    error: ticketsErrorObj,
+    refetch: refetchTickets,
+  } = useTickets();
+
   const [filteredTickets, setFilteredTickets] = useState<TicketDisplay[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const isLoading = ticketsLoading;
+  const isError = ticketsError;
+  const errorMessage = ticketsErrorObj?.message || "Erreur lors du chargement des tickets";
 
   // Filtres
   const [search, setSearch] = useState("");
@@ -92,33 +101,13 @@ const [showDetailsModal, setShowDetailsModal] = useState(false);
 const [showDeleteModal, setShowDeleteModal] = useState(false);
 const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null);
 
-  // Charger les données
-  useEffect(() => {
-    loadData();
-  }, []);
-
   // Appliquer les filtres
   useEffect(() => {
     filterTickets();
   }, [tickets, search, typeFilter, durationFilter, stateFilter]);
 
   const loadData = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [ticketsData, usersData] = await Promise.all([
-        ticketService.getAllTickets(),
-        userService.getAllUsers()
-      ]);
-      
-      setTickets(ticketsData);
-      setUsers(usersData);
-    } catch (err) {
-      setError("Erreur lors du chargement des tickets");
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
+    await refetchTickets();
   };
 
   const filterTickets = () => {
@@ -217,23 +206,16 @@ const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null)
     });
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <RefreshCw className="w-8 h-8 text-[#006B3F] animate-spin mx-auto mb-4" />
-          <p className="text-gray-500">Chargement des tickets...</p>
-        </div>
-      </div>
-    );
+  if (isLoading) {
+    return <LoadingData message="Chargement des tickets..." />;
   }
 
-  if (error) {
+  if (isError) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
           <AlertCircle className="w-8 h-8 text-red-500 mx-auto mb-4" />
-          <p className="text-red-600 mb-2">{error}</p>
+          <p className="text-red-600 mb-2">{errorMessage}</p>
           <button
             onClick={loadData}
             className="px-4 py-2 bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors"

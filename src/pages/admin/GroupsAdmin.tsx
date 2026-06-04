@@ -5,12 +5,13 @@ import {
   ChevronRight, AlertTriangle, Search, Trophy,
   TrendingUp, TrendingDown, Minus, Loader
 } from "lucide-react";
-import pouleService from "@/api/services/pouleService";
+import { LoadingData } from "@/components/ui/LoadingData";
 import { PouleDisplay, ClassementEntry } from "@/data/models/Poule";
 import { Match, MatchState } from "@/data/models/Match";
 import { Team } from "@/data/models/Team";
 import DeletePouleModal from "./components/poules/DeletePouleModal";
 import PouleForm from "./components/poules/PouleForm";
+import { usePoules, useCreatePoule, useUpdatePoule, useDeletePoule } from "@/hooks/useGroups";
 
 /* ══════════════════════════════════════════
    PALETTE
@@ -343,9 +344,6 @@ const StatusBadge = ({ pct }: { pct: number }) => {
    MAIN PAGE
 ══════════════════════════════════════════ */
 const AdminGroups = () => {
-  const [poules, setPoules] = useState<PouleDisplay[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [classements, setClassements] = useState<Map<string, ClassementEntry[]>>(new Map());
   const [couleurs, setCouleurs] = useState<Map<string, string>>(new Map());
@@ -354,9 +352,11 @@ const AdminGroups = () => {
   const [editPoule, setEditPoule] = useState<PouleDisplay | null>(null);
   const [deletePoule, setDeletePoule] = useState<PouleDisplay | null>(null);
 
-  useEffect(() => {
-    loadData();
-  }, []);
+  const { data: poules = [] as PouleDisplay[], isLoading, isError, error, refetch } = usePoules();
+  const createPoule = useCreatePoule();
+  const updatePoule = useUpdatePoule();
+  const deletePouleMutation = useDeletePoule();
+  const errorMessage = isError ? (error instanceof Error ? error.message : String(error)) : null;
 
   // ✅ Recalcul classement depuis les stats API
   useEffect(() => {
@@ -378,24 +378,9 @@ const AdminGroups = () => {
     setCouleurs(newCouleurs);
   }, [poules]);
 
-  const loadData = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await pouleService.getAllPoules();
-      setPoules(data);
-    } catch (err) {
-      setError("Erreur lors du chargement des données");
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleCreate = async (data: any) => {
     try {
-      await pouleService.createPoule(data);
-      await loadData();
+      await createPoule.mutateAsync(data);
       setShowCreate(false);
     } catch (error) {
       console.error("Erreur création:", error);
@@ -405,8 +390,7 @@ const AdminGroups = () => {
   const handleUpdate = async (data: any) => {
     if (!editPoule) return;
     try {
-      await pouleService.updatePoule(data);
-      await loadData();
+      await updatePoule.mutateAsync(data);
       setEditPoule(null);
       setShowCreate(false);
     } catch (error) {
@@ -417,8 +401,7 @@ const AdminGroups = () => {
   const handleDelete = async () => {
     if (!deletePoule) return;
     try {
-      await pouleService.deletePoule(deletePoule.id);
-      await loadData();
+      await deletePouleMutation.mutateAsync(deletePoule.id);
       setDeletePoule(null);
     } catch (error) {
       console.error("Erreur suppression:", error);
@@ -453,26 +436,11 @@ const AdminGroups = () => {
     return (p.equipes as Team[]).map(e => e.id);
   });
 
-  if (loading) {
-    return (
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          minHeight: "100vh",
-          background: "#F8F7FA",
-        }}
-      >
-        <div style={{ textAlign: "center" }}>
-          <Loader size={40} className="animate-spin" color="#7367F0" />
-          <p style={{ marginTop: 16, color: "#9A9AAF" }}>Chargement des poules...</p>
-        </div>
-      </div>
-    );
+  if (isLoading) {
+    return <LoadingData message="Chargement des poules..." />;
   }
 
-  if (error) {
+  if (isError) {
     return (
       <div
         style={{
@@ -485,9 +453,9 @@ const AdminGroups = () => {
       >
         <div style={{ textAlign: "center" }}>
           <AlertTriangle size={40} color="#EA5455" />
-          <p style={{ marginTop: 16, color: "#EA5455", fontWeight: 600 }}>{error}</p>
+          <p style={{ marginTop: 16, color: "#EA5455", fontWeight: 600 }}>{errorMessage}</p>
           <button
-            onClick={loadData}
+            onClick={() => refetch()}
             style={{
               marginTop: 16,
               padding: "8px 16px",

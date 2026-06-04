@@ -8,7 +8,9 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { LoadingData } from "@/components/ui/LoadingData";
 import { Input } from "@/components/ui/input";
+import { useCoupons } from "@/hooks/useAdminQueries";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -117,10 +119,8 @@ const DeleteConfirmModal = ({ isOpen, onClose, onConfirm, userName }: DeleteConf
 // ============================================
 
 const AdminCoupons = () => {
-  const [coupons, setCoupons] = useState<CouponDisplay[]>([]);
+  const { data: coupons = [], isLoading, isError, error, refetch } = useCoupons();
   const [filteredCoupons, setFilteredCoupons] = useState<CouponDisplay[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   
   // Filtres
   const [search, setSearch] = useState("");
@@ -135,29 +135,12 @@ const AdminCoupons = () => {
   const [showDetails, setShowDetails] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
-  // Charger les données
-  useEffect(() => {
-    loadData();
-  }, []);
-
   // Appliquer les filtres quand les données ou les filtres changent
   useEffect(() => {
     filterCoupons();
   }, [coupons, search, statusFilter]);
 
-  const loadData = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const couponsData = await couponService.getAllCoupons();
-      setCoupons(couponsData);
-    } catch (err) {
-      setError("Erreur lors du chargement des coupons");
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const loadData = () => refetch();
 
   const filterCoupons = () => {
     let filtered = [...coupons];
@@ -291,24 +274,17 @@ const AdminCoupons = () => {
     </div>
   );
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <Loader className="w-12 h-12 animate-spin text-primary mx-auto mb-4" />
-          <p className="text-gray-500">Chargement des coupons...</p>
-        </div>
-      </div>
-    );
+  if (isLoading) {
+    return <LoadingData message="Chargement des coupons..." />;
   }
 
-  if (error) {
+  if (isError) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
           <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-          <p className="text-red-600 font-medium mb-2">{error}</p>
-          <Button onClick={loadData} className="bg-primary text-white">
+          <p className="text-red-600 font-medium mb-2">{error?.message ?? 'Erreur lors du chargement des coupons'}</p>
+          <Button onClick={() => refetch()} className="bg-primary text-white">
             Réessayer
           </Button>
         </div>

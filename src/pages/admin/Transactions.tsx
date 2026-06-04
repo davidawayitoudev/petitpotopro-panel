@@ -6,7 +6,8 @@ import {
   ChevronRight, Eye, User, Shield
 } from "lucide-react";
 import transactionService from "@/api/services/transactionService";
-import adminService from "@/api/services/adminService";
+import { LoadingData } from "@/components/ui/LoadingData";
+import { useTransactions, useUsers, useAdmins } from "@/hooks/useAdminQueries";
 import { TransactionDisplay, TransactionType } from "@/data/models/Transaction";
 import { UserDisplay } from "@/data/models/User";
 import { AdminDisplay } from "@/data/models/Admin";
@@ -29,13 +30,39 @@ const statusMap: Record<string, { label: string; variant: "default" | "secondary
 };
 
 const AdminTransactions = () => {
-  // États principaux
-  const [transactions, setTransactions] = useState<TransactionDisplay[]>([]);
-  const [users, setUsers] = useState<UserDisplay[]>([]);
-  const [admins, setAdmins] = useState<AdminDisplay[]>([]);
+  const {
+    data: transactions = [],
+    isLoading: transactionsLoading,
+    isError: transactionsError,
+    error: transactionsErrorObj,
+    refetch: refetchTransactions,
+  } = useTransactions();
+
+  const {
+    data: users = [],
+    isLoading: usersLoading,
+    isError: usersError,
+    error: usersErrorObj,
+    refetch: refetchUsers,
+  } = useUsers();
+
+  const {
+    data: admins = [],
+    isLoading: adminsLoading,
+    isError: adminsError,
+    error: adminsErrorObj,
+    refetch: refetchAdmins,
+  } = useAdmins();
+
   const [filteredTransactions, setFilteredTransactions] = useState<TransactionDisplay[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+
+  const isLoading = transactionsLoading || usersLoading || adminsLoading;
+  const isError = transactionsError || usersError || adminsError;
+  const errorMessage =
+    transactionsErrorObj?.message ||
+    usersErrorObj?.message ||
+    adminsErrorObj?.message ||
+    "Erreur lors du chargement des données";
 
   // Filtres
   const [search, setSearch] = useState("");
@@ -63,26 +90,8 @@ const AdminTransactions = () => {
     filterTransactions();
   }, [transactions, search, typeFilter, statusFilter, sortBy]);
 
-  // Charger toutes les données nécessaires
   const loadAllData = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [transactionsData, usersData, adminsData] = await Promise.all([
-        transactionService.getAllTransactions(),
-        UserService.getAllUsers(),
-        adminService.getAllAdmins()
-      ]);
-      
-      setTransactions(transactionsData);
-      setUsers(usersData);
-      setAdmins(adminsData);
-    } catch (err) {
-      setError("Erreur lors du chargement des données");
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
+    await Promise.all([refetchTransactions(), refetchUsers(), refetchAdmins()]);
   };
 
   // Filtrer et trier les transactions
@@ -208,24 +217,17 @@ const AdminTransactions = () => {
   };
 
   // État de chargement
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <RefreshCw className="w-8 h-8 text-[#006B3F] animate-spin mx-auto mb-4" />
-          <p className="text-gray-500">Chargement des transactions...</p>
-        </div>
-      </div>
-    );
+  if (isLoading) {
+    return <LoadingData message="Chargement des transactions..." />;
   }
 
   // État d'erreur
-  if (error) {
+  if (isError) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
           <AlertCircle className="w-8 h-8 text-red-500 mx-auto mb-4" />
-          <p className="text-red-600 mb-2">{error}</p>
+          <p className="text-red-600 mb-2">{errorMessage}</p>
           <button
             onClick={loadAllData}
             className="px-4 py-2 bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors"

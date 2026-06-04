@@ -5,6 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { TrendingUp, Filter } from 'lucide-react';
+import { LoadingData } from '@/components/ui/LoadingData';
 
 // Types
 interface Match {
@@ -327,13 +328,7 @@ export const AdminBets: React.FC<AdminBetsProps> = ({ onStatsUpdate }) => {
   };
 
   if (loading) {
-    return (
-      <div className="p-6 text-center">
-        <div className="animate-pulse text-muted-foreground">
-          Chargement des paris combinés...
-        </div>
-      </div>
-    );
+    return <LoadingData message="Chargement des paris combinés..." />;
   }
 
   return (

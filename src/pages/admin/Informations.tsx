@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { LoadingData } from "@/components/ui/LoadingData";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -17,6 +18,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { useInformations } from "@/hooks/useAdminQueries";
 import infoService from "@/api/services/infoService";
 import { InfoDisplay } from "@/data/models/Info";
 
@@ -320,10 +322,8 @@ const DeleteInfoModal = ({
 // ============================================
 
 const AdminInformations = () => {
-  const [infos, setInfos] = useState<InfoDisplay[]>([]);
+  const { data: infos = [], isLoading, isError, error, refetch } = useInformations();
   const [filteredInfos, setFilteredInfos] = useState<InfoDisplay[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
 
   // Pagination
@@ -336,8 +336,6 @@ const AdminInformations = () => {
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
-
-  useEffect(() => { loadData(); }, []);
 
   useEffect(() => {
     if (!search.trim()) {
@@ -352,18 +350,7 @@ const AdminInformations = () => {
     setCurrentPage(1);
   }, [search, infos]);
 
-  const loadData = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await infoService.getAllInfos();
-      setInfos(data);
-    } catch {
-      setError("Erreur lors du chargement des informations");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const loadData = () => refetch();
 
   const totalPages = Math.ceil(filteredInfos.length / itemsPerPage);
   const paginatedInfos = filteredInfos.slice(
@@ -401,24 +388,17 @@ const AdminInformations = () => {
   };
 
   // ---- États de chargement / erreur ----
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <Loader className="w-10 h-10 animate-spin text-primary mx-auto mb-4" />
-          <p className="text-sm text-gray-500">Chargement des informations...</p>
-        </div>
-      </div>
-    );
+  if (isLoading) {
+    return <LoadingData message="Chargement des informations..." />;
   }
 
-  if (error) {
+  if (isError) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
           <AlertCircle className="w-10 h-10 text-red-500 mx-auto mb-4" />
-          <p className="text-red-600 font-medium mb-3">{error}</p>
-          <Button onClick={loadData} className="bg-primary text-white">Réessayer</Button>
+          <p className="text-red-600 font-medium mb-2">{error?.message ?? 'Erreur lors du chargement des informations'}</p>
+          <Button onClick={() => refetch()} className="bg-primary text-white">Réessayer</Button>
         </div>
       </div>
     );
