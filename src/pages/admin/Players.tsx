@@ -1,4 +1,4 @@
-// AdminPlayers.tsx (version avec formulaires complets)
+// AdminPlayers.tsx (version avec pagination améliorée)
 import { useState, useEffect } from "react";
 import { 
   Search, Plus, Edit, Trash2, Users, 
@@ -35,7 +35,7 @@ const AdminPlayers = () => {
     topScorer: null as PlayerDisplay | null,
   });
 
-  const itemsPerPage = 10;
+  const itemsPerPage = 50; // Changé de 10 à 50
 
   useEffect(() => {
     setStats(playerService.calculateGlobalStats(players));
@@ -69,11 +69,9 @@ const AdminPlayers = () => {
   const handleFormSubmit = async (formData: FormData) => {
     try {
       if (selectedPlayer) {
-        // Modification - l'ID est dans l'URL, pas dans le FormData
         await playerService.updatePlayer(selectedPlayer.id, formData);
         toast.success('Joueur modifié avec succès');
       } else {
-        // Création
         await playerService.createPlayer(formData);
         toast.success('Joueur créé avec succès');
       }
@@ -101,6 +99,7 @@ const AdminPlayers = () => {
 
   // Extraire les équipes uniques pour le filtre
   const uniqueTeams = ['Toutes équipes', ...new Set(players.map(p => p.team?.name || 'Sans équipe'))];
+  
   // Filtrage et tri
   const filteredPlayers = players
     .filter(player => {
@@ -133,6 +132,25 @@ const AdminPlayers = () => {
   useEffect(() => {
     setCurrentPage(1);
   }, [search, teamFilter, sortBy]);
+
+  // Fonction pour générer les numéros de page (comme dans AdminTeams)
+  const getPageNumbers = () => {
+    const pages: number[] = [];
+    const maxVisible = 5;
+    
+    if (totalPages <= maxVisible) {
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
+    } else {
+      if (currentPage <= 3) {
+        for (let i = 1; i <= maxVisible; i++) pages.push(i);
+      } else if (currentPage >= totalPages - 2) {
+        for (let i = totalPages - maxVisible + 1; i <= totalPages; i++) pages.push(i);
+      } else {
+        for (let i = currentPage - 2; i <= currentPage + 2; i++) pages.push(i);
+      }
+    }
+    return pages;
+  };
 
   if (isLoading) {
     return <LoadingData message="Chargement des joueurs..." />;
@@ -371,44 +389,44 @@ const AdminPlayers = () => {
             </div>
           </div>
 
-          {/* Pagination */}
+          {/* Pagination améliorée - style AdminTeams */}
           {totalPages > 1 && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white rounded-xl border border-gray-100 shadow-sm px-4 py-3">
-              <p className="text-xs text-gray-500">
-                Affichage <span className="font-medium text-[#1E293B]">{(currentPage - 1) * itemsPerPage + 1}</span> à{' '}
-                <span className="font-medium text-[#1E293B]">
-                  {Math.min(currentPage * itemsPerPage, filteredPlayers.length)}
-                </span>{' '}
-                sur <span className="font-medium text-[#1E293B]">{filteredPlayers.length}</span> joueurs
-              </p>
-              <div className="flex items-center gap-1 sm:gap-2">
-                <button
-                  onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                  disabled={currentPage === 1}
-                  className="p-1.5 sm:p-2 rounded-lg border border-gray-200 text-gray-500 hover:border-[#006B3F] hover:text-[#006B3F] transition-colors disabled:opacity-50"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                </button>
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+            <div className="bg-white rounded-xl border border-gray-100 shadow-sm px-4 py-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="text-xs text-gray-500">
+                  <b>{(currentPage - 1) * itemsPerPage + 1}</b>–<b>{Math.min(currentPage * itemsPerPage, filteredPlayers.length)}</b> sur <b>{filteredPlayers.length}</b> joueurs
+                </p>
+                <div className="flex items-center gap-1">
                   <button
-                    key={page}
-                    onClick={() => setCurrentPage(page)}
-                    className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg text-xs sm:text-sm font-medium transition-colors ${
-                      currentPage === page
-                        ? 'bg-[#006B3F] text-white'
-                        : 'text-gray-600 hover:bg-gray-100'
-                    }`}
+                    onClick={() => setCurrentPage(p => p - 1)}
+                    disabled={currentPage === 1}
+                    className="min-w-[28px] h-7 rounded-md border border-gray-200 text-gray-500 hover:border-[#006B3F] hover:text-[#006B3F] transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center px-2"
                   >
-                    {page}
+                    <ChevronLeft className="w-3.5 h-3.5" />
                   </button>
-                ))}
-                <button
-                  onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                  disabled={currentPage === totalPages}
-                  className="p-1.5 sm:p-2 rounded-lg border border-gray-200 text-gray-500 hover:border-[#006B3F] hover:text-[#006B3F] transition-colors disabled:opacity-50"
-                >
-                  <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                </button>
+                  
+                  {getPageNumbers().map(page => (
+                    <button
+                      key={page}
+                      onClick={() => setCurrentPage(page)}
+                      className={`min-w-[28px] h-7 rounded-md text-xs font-medium transition-colors ${
+                        currentPage === page
+                          ? 'bg-[#006B3F] text-white'
+                          : 'border border-gray-200 text-gray-600 hover:border-[#006B3F] hover:text-[#006B3F]'
+                      }`}
+                    >
+                      {page}
+                    </button>
+                  ))}
+                  
+                  <button
+                    onClick={() => setCurrentPage(p => p + 1)}
+                    disabled={currentPage === totalPages}
+                    className="min-w-[28px] h-7 rounded-md border border-gray-200 text-gray-500 hover:border-[#006B3F] hover:text-[#006B3F] transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center px-2"
+                  >
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             </div>
           )}
