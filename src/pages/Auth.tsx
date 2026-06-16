@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -6,16 +6,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Home } from 'lucide-react';
 import { PhonePasswordForm } from '@/components/auth/PhonePasswordForm';
-import { SMSVerificationForm } from '@/components/auth/SMSVerificationForm';
+import { EmailVerificationForm } from '@/components/auth/SMSVerificationForm';
 import { PersonalInfoForm } from '@/components/auth/PersonalInfoForm';
 import { LoginForm } from '@/components/auth/LoginForm';
 
 type AuthStep = 'login' | 'signup-phone' | 'signup-verification' | 'signup-info';
 
 interface SignupData {
-  phoneNumber: string;
+  email: string;
   password: string;
-  verifiedOtp?: string;
 }
 
 const Auth = () => {
@@ -24,7 +23,7 @@ const Auth = () => {
   
   const [currentStep, setCurrentStep] = useState<AuthStep>('login');
   const [signupData, setSignupData] = useState<SignupData>({
-    phoneNumber: '',
+    email: '',
     password: ''
   });
 
@@ -34,19 +33,17 @@ const Auth = () => {
   }
 
   // Step navigation handlers
-  const handlePhonePasswordNext = (phoneNumber: string, password: string) => {
-    setSignupData({ phoneNumber, password });
+  const handlePhonePasswordNext = (email: string, password: string) => {
+    setSignupData({ email, password });
     setCurrentStep('signup-verification');
   };
 
-  const handleSMSVerified = (otpCode: string) => {
-    setSignupData(prev => ({ ...prev, verifiedOtp: otpCode }));
+  const handleSMSVerified = () => {
     setCurrentStep('signup-info');
   };
 
   const handleSignupSuccess = () => {
-    // Reset state and go to login
-    setSignupData({ phoneNumber: '', password: '' });
+    setSignupData({ email: '', password: '' });
     setCurrentStep('login');
   };
 
@@ -73,19 +70,18 @@ const Auth = () => {
       
       case 'signup-verification':
         return (
-          <SMSVerificationForm
-            phoneNumber={signupData.phoneNumber}
+          <EmailVerificationForm
+            email={signupData.email}
             onVerified={handleSMSVerified}
             onBack={handleBackToPhonePassword}
           />
         );
-      
+
       case 'signup-info':
         return (
           <PersonalInfoForm
-            phoneNumber={signupData.phoneNumber}
+            email={signupData.email}
             password={signupData.password}
-            verifiedOtp={signupData.verifiedOtp || ''}
             onSuccess={handleSignupSuccess}
             onBack={handleBackToVerification}
           />
@@ -107,7 +103,7 @@ const Auth = () => {
       case 'signup-phone':
         return {
           title: "Créer un compte",
-          description: "Étape 1/3 : Numéro et mot de passe"
+          description: "Étape 1/3 : Email et mot de passe"
         };
       case 'signup-verification':
         return {

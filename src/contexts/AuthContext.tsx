@@ -15,7 +15,7 @@ interface AuthContextType {
   user: AuthenticatedUser | null;
   loading: boolean;
   signOut: () => void;
-  signInWithPhone: (phone: string, password: string) => Promise<{ error: any }>;
+  signInWithEmail: (email: string, password: string) => Promise<{ error: any }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -63,10 +63,10 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     setLoading(false);
   }, []);
 
-  const signInWithPhone = async (phone: string, password: string) => {
+  const signInWithEmail = async (email: string, password: string) => {
     try {
       const { data } = await api.post('/auth/login', {
-        phone: phone,
+        email: email,
         password: password,
       });
 
@@ -117,7 +117,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     user,
     loading,
     signOut,
-    signInWithPhone,
+    signInWithEmail,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

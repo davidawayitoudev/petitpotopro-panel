@@ -3,14 +3,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
-import { CheckCircle, AlertCircle, Loader2, User, Mail, Calendar, MapPin } from 'lucide-react';
-import { useToast } from '@/hooks/use-toast';
+import { CheckCircle, AlertCircle, Loader2, User, Phone, Calendar } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast'; // Importer notre nouveau client API
 import { api } from '@/lib/api'; // Importer notre nouveau client API
-
 interface PersonalInfoFormProps {
-  phoneNumber: string;
+  email: string; // L'email vérifié de l'étape précédente
   password: string;
-  verifiedOtp: string;
   onSuccess: () => void;
   onBack: () => void;
 }
@@ -20,27 +18,16 @@ interface FormData {
   lastName: string;
   age: string;
   email: string;
+  phone: string; // Nouveau champ optionnel
   acceptTerms: boolean;
 }
 
 interface ValidationState {
   [key: string]: boolean | null;
 }
-
-// Simuler un stockage local des utilisateurs
-const mockUserDatabase: Array<{
-  phoneNumber: string;
-  password: string;
-  firstName: string;
-  lastName: string;
-  age: number;
-  email?: string;
-}> = [];
-
 export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({
-  phoneNumber,
+  email: verifiedEmail, // Renommé pour éviter la confusion avec le champ email du formulaire
   password,
-  verifiedOtp,
   onSuccess,
   onBack
 }) => {
@@ -50,7 +37,8 @@ export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({
     firstName: '',
     lastName: '',
     age: '',
-    email: '',
+    email: verifiedEmail, // L'email est pré-rempli et obligatoire
+    phone: '', // Le téléphone est optionnel
     acceptTerms: false
   });
 
@@ -58,12 +46,16 @@ export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({
     firstName: null,
     lastName: null,
     age: null,
-    email: null
+    phone: null,
   });
 
   const validateEmail = (email: string) => {
-    if (!email) return true; // Email is optional
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  };
+
+  const validateTogoPhone = (phone: string) => {
+    const digits = phone.replace(/\s/g, '');
+    return /^[79][0-9]{7}$/.test(digits);
   };
 
   const validateAge = (age: string) => {
@@ -86,6 +78,9 @@ export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({
         break;
       case 'email':
         isValid = validateEmail(value);
+        break;
+      case 'phone':
+        isValid = validateTogoPhone(value);
         break;
     }
     
@@ -110,19 +105,18 @@ export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({
     const userData = {
       firstname: formData.firstName.trim(),
       lastname: formData.lastName.trim(),
-      email: formData.email.trim() || null,
-      phone: phoneNumber,
+      email: verifiedEmail,
+      phone: `+228${formData.phone.replace(/\s/g, '')}`,
       password: password,
-      confirmPass: password, // L'API attend une confirmation
-      sex: 'MALE', // Valeur par défaut requise par l'API (ou ajouter un champ dans le formulaire)
-      country: 'Togo', // Valeur par défaut
-      avatar: '', // Chaîne vide pour l'instant
+      confirmPass: password,
+      sex: 'MALE',
+      country: 'Togo',
+      avatar: '',
     };
 
     try {
       console.log('Creating account with data:', userData);
       
-      // Remplacer l'appel de la fonction Supabase par un appel à l'API
       // L'OTP a déjà été vérifié à l'étape précédente avec /auth/verifyOtp
       const { data } = await api.post('/users/register', userData);
 
@@ -150,10 +144,14 @@ export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({
         errorMessage = error.message;
       }
       
+      const serverMessage = error.response?.data?.message || "Une erreur inattendue s'est produite.";
+      const displayMessage = error.response?.status === 409
+        ? "Ce numéro de téléphone ou cet email est déjà associé à un compte. Veuillez vous connecter."
+        : serverMessage;
       toast({
         variant: "destructive",
         title: "Erreur d'inscription",
-        description: error.response?.data?.message || "Une erreur inattendue s'est produite.",
+        description: displayMessage,
       });
     } finally {
       setLoading(false);
@@ -172,11 +170,11 @@ export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({
     return null;
   };
 
-  const isFormValid = 
+  const isFormValid =
     validation.firstName === true &&
     validation.lastName === true &&
     validation.age === true &&
-    validation.email !== false && // null (empty) or true (valid email)
+    validation.phone === true &&
     formData.acceptTerms;
 
   return (
@@ -259,25 +257,28 @@ export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="email">Email (optionnel)</Label>
+          <Label htmlFor="phone">Numéro de téléphone *</Label>
           <div className="relative">
-            <div className="absolute left-3 top-3">
-              <Mail className="w-4 h-4 text-muted-foreground" />
+            <div className="absolute left-3 top-3 flex items-center">
+              <Phone className="w-4 h-4 text-muted-foreground mr-2" />
+              <span className="text-sm text-muted-foreground">+228</span>
             </div>
             <Input
-              id="email"
-              type="email"
-              value={formData.email}
-              onChange={(e) => handleInputChange('email', e.target.value)}
-              placeholder="votre.email@exemple.com"
-              className="pl-10 pr-10"
+              id="phone"
+              type="tel"
+              value={formData.phone}
+              onChange={(e) => handleInputChange('phone', e.target.value)}
+              placeholder="90 08 75 74"
+              className="pl-20 pr-10"
+              maxLength={11}
+              required
             />
             <div className="absolute right-3 top-3">
-              {getValidationIcon('email')}
+              {getValidationIcon('phone')}
             </div>
           </div>
           <p className="text-xs text-muted-foreground">
-            L'email est optionnel mais recommandé pour la récupération de compte
+            Numéro togolais commençant par 7 ou 9 (8 chiffres)
           </p>
         </div>
 
@@ -332,7 +333,7 @@ export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({
           )}
         </Button>
       </div>
-      
+
       {/* Logo TJ en bas du formulaire */}
       <div className="flex justify-center mt-6 pt-4 border-t border-gray-100">
         <div className="w-16 h-16 rounded-lg overflow-hidden shadow-sm bg-white p-1">

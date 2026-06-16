@@ -1,8 +1,8 @@
 import axios from 'axios';
 
-// L'URL de base de votre API sur Render
-const API_URL = 'https://zemoz-api-oxtf.onrender.com/api/v1';
-// const API_URL = 'http://localhost:3333/api/v1';
+const API_URL = import.meta.env.DEV
+  ? '/api/v1'
+  : 'https://zemoz-api-oxtf.onrender.com/api/v1';
 
 export const api = axios.create({
   baseURL: API_URL,
