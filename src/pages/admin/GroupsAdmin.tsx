@@ -23,6 +23,78 @@ const PALETTE = ["#7367F0", "#28C76F", "#FF9F43", "#EA5455", "#00CFE8", "#1E9FF2
    Utilise : butMarques, butConcedes, matchJoues, points
    directement sur chaque objet Team retourné par l'API
 ══════════════════════════════════════════ */
+
+// Ajoutez cette fonction en haut du fichier, après les imports
+const extractLetter = (name: string): string => {
+  if (!name) return '';
+  
+  // Nettoyer le nom : enlever les espaces superflus
+  const cleanName = name.trim().toUpperCase();
+  
+  // Chercher une lettre unique (A-Z) qui pourrait être l'identifiant de la poule
+  // Patterns possibles : "POULE A", "A", "GROUPE A", "POULE A - Groupe 1", etc.
+  
+  // 1. Si le nom est une seule lettre (ex: "A", "B", "C")
+  if (/^[A-Z]$/.test(cleanName)) {
+    return cleanName;
+  }
+  
+  // 2. Chercher une lettre après "POULE" ou "GROUPE"
+  const match = cleanName.match(/(?:POULE|GROUPE)\s*([A-Z])/i);
+  if (match) {
+    return match[1];
+  }
+  
+  // 3. Chercher une lettre seule avec des séparateurs (ex: "A - Groupe 1")
+  const letterMatch = cleanName.match(/^([A-Z])\s*[-–—]/);
+  if (letterMatch) {
+    return letterMatch[1];
+  }
+  
+  // 4. Si rien ne correspond, retourner les 2 premières lettres en majuscule
+  // (pour les cas comme "POULE A" -> "PO" ne serait pas bon, mais on garde en fallback)
+  // On va plutôt chercher la première lettre qui n'est pas un préfixe commun
+  const commonPrefixes = ['POULE', 'GROUPE', 'GROUPE'];
+  let remaining = cleanName;
+  for (const prefix of commonPrefixes) {
+    if (remaining.startsWith(prefix)) {
+      remaining = remaining.replace(prefix, '').trim();
+      break;
+    }
+  }
+  
+  // Si après avoir enlevé le préfixe, on a une seule lettre
+  if (/^[A-Z]$/.test(remaining)) {
+    return remaining;
+  }
+  
+  // 5. Fallback : retourner le premier caractère qui est une lettre
+  const firstLetter = cleanName.match(/[A-Z]/);
+  return firstLetter ? firstLetter[0] : cleanName.slice(0, 1);
+};
+
+// Version simplifiée si vos noms sont toujours "POULE A", "POULE B", etc.
+const extractLetterSimple = (name: string): string => {
+  if (!name) return '';
+  
+  // Nettoyer et mettre en majuscule
+  const clean = name.trim().toUpperCase();
+  
+  // Enlever "POULE" ou "GROUPE" et garder la lettre
+  const withoutPrefix = clean
+    .replace(/^(POULE|GROUPE)\s*/i, '')
+    .trim();
+  
+  // Si après enlèvement du préfixe, on a une seule lettre
+  if (/^[A-Z]$/.test(withoutPrefix)) {
+    return withoutPrefix;
+  }
+  
+  // Sinon, chercher une lettre unique dans le nom
+  const match = clean.match(/\b([A-Z])\b/);
+  return match ? match[1] : clean.charAt(0);
+};
+
 const calculateClassement = (equipes: Team[]): ClassementEntry[] => {
   const entries: ClassementEntry[] = equipes.map(equipe => {
     const bp = (equipe as any).butMarques ?? 0;
@@ -704,7 +776,7 @@ const AdminGroups = () => {
                     justifyContent: "center",
                   }}
                 >
-                  <span style={{ fontSize: 15, fontWeight: 800, color }}>P{poule.name}</span>
+                  <span style={{ fontSize: 15, fontWeight: 800, color }}>P{extractLetter(poule.name)}</span>
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div
@@ -716,7 +788,7 @@ const AdminGroups = () => {
                     }}
                   >
                     <span style={{ fontWeight: 800, fontSize: 15, color: "#3E3E4A" }}>
-                      Poule {poule.name}
+                      {poule.name}
                     </span>
                     <StatusBadge pct={pct} />
                   </div>
@@ -805,7 +877,7 @@ const AdminGroups = () => {
               }
             : null
         }
-        title={editPoule ? `Modifier Poule ${editPoule.name}` : "Créer une poule"}
+        title={editPoule ? `Modifier ${editPoule.name}` : "Créer une poule"}
       />
 
       <DeletePouleModal
