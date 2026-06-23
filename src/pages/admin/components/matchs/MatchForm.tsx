@@ -427,10 +427,8 @@ const MatchForm = ({ isOpen, onClose, onSubmit, initialData, title }: MatchFormP
       else await onSubmit(submitData);
 
       handleClose();
-      // toast.success(initialData ? 'Match modifié avec succès' : 'Match créé avec succès');
     } catch (error) {
       console.error('Erreur:', error);
-      // toast.error('Erreur lors de l\'enregistrement');
     } finally {
       setLoading(false);
     }
