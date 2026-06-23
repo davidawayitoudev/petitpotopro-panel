@@ -27,6 +27,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import ProtectedRoute from "./admin/ProtectedRoute";
 import { useAdminAuth } from "@/contexts/AdminAuthContext";
 import authService from "@/api/services/adminAuthService";
+import { AdminToastProvider } from "@/components/ui/AdminToast";
 
 const menuGroups = [
   {
@@ -148,6 +149,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
   if (!localAdmin && !admin) return null;
 
   return (
+    <AdminToastProvider>
     <ProtectedRoute>
       <>
         <style>{`
@@ -509,6 +511,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
         )}
       </>
     </ProtectedRoute>
+    </AdminToastProvider>
   );
 };
 

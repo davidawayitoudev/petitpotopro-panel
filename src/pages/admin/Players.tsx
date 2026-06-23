@@ -12,7 +12,7 @@ import playerService from "@/api/services/playerService";
 import { PlayerDisplay } from "@/data/models/Player";
 import PlayerForm from "./components/players/PlayerForm";
 import DeletePlayerModal from "./components/players/DeletePlayerModal";
-import { toast } from "sonner";
+import { useAdminToast } from "@/components/ui/AdminToast";
 
 const AdminPlayers = () => {
   const [search, setSearch] = useState("");
@@ -27,6 +27,7 @@ const AdminPlayers = () => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [formTitle, setFormTitle] = useState("");
   
+  const toast = useAdminToast();
   const { data: players = [], isLoading, isError, error, refetch } = usePlayers();
   const [stats, setStats] = useState({
     totalPlayers: 0,
@@ -102,24 +103,24 @@ const AdminPlayers = () => {
   
   // Filtrage et tri
   const filteredPlayers = players
-    .filter(player => {
-      const playerTeamName = player.team?.name || 'Sans équipe';
-      if (teamFilter !== "Toutes équipes" && playerTeamName !== teamFilter) return false;
-      if (search) {
-        const query = search.toLowerCase();
-        return (
-          player.name.toLowerCase().includes(query) ||
-          (player.team?.name || '').toLowerCase().includes(query) ||
-          player.phone.includes(query)
-        );
-      }
-      return true;
-    })
-    .sort((a, b) => {
-      if (sortBy === "goals") return b.buts - a.buts;
-      if (sortBy === "assists") return b.passes - a.passes;
-      return a.name.localeCompare(b.name);
-    });
+  .filter(player => {
+    const playerTeamName = player.team?.name || 'Sans équipe';
+    if (teamFilter !== "Toutes équipes" && playerTeamName !== teamFilter) return false;
+    if (search) {
+      const query = search.toLowerCase();
+      return (
+        player.name.toLowerCase().includes(query) ||
+        (player.team?.name || '').toLowerCase().includes(query) ||
+        (player.phone || '').toLowerCase().includes(query)
+      );
+    }
+    return true;
+  })
+  .sort((a, b) => {
+    if (sortBy === "goals") return b.buts - a.buts;
+    if (sortBy === "assists") return b.passes - a.passes;
+    return a.name.localeCompare(b.name);
+  });
 
   // Pagination
   const totalPages = Math.ceil(filteredPlayers.length / itemsPerPage);

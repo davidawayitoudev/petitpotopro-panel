@@ -1,4 +1,4 @@
-// AdminMatches.tsx
+// AdminMatches.tsx - Version avec useAdminToast()
 import { useState, useEffect } from "react";
 import {
   Plus, Edit, Trash2, Play, Clock, CheckCircle,
@@ -16,7 +16,7 @@ import MatchForm from "./components/matchs/MatchForm";
 import DeleteMatchModal from "./components/matchs/DeleteMatchModal";
 import BetFormModal from "./components/bets/BetForm.tsx";
 import LiveMatchControl from "./components/matchs/LiveMatchControl";
-import { toast } from "sonner";
+import { useAdminToast } from "@/components/ui/AdminToast";
 import { useWebSocket } from "@/contexts/WebSocketContext.tsx";
 
 const statusConfig = {
@@ -45,6 +45,7 @@ const AdminMatches = () => {
   const [matches, setMatches] = useState<MatchDisplay[]>(matchesData);
   const [filteredMatches, setFilteredMatches] = useState<MatchDisplay[]>([]);
   
+  const toast = useAdminToast(); // ✅ Utilisation de useAdminToast
   const { isConnected, lastMatchUpdate, startMatch } = useWebSocket();
   const [liveMatchId, setLiveMatchId] = useState<string | null>(null);
   const [showLiveControl, setShowLiveControl] = useState(false);
@@ -60,7 +61,7 @@ const AdminMatches = () => {
   const [selectedMatch, setSelectedMatch] = useState<MatchDisplay | null>(null);
   const [formTitle, setFormTitle] = useState("");
 
-  // ✅ Modal de création de bet
+  // Modal de création de bet
   const [showBetModal, setShowBetModal] = useState(false);
   const [betTargetMatch, setBetTargetMatch] = useState<MatchDisplay | null>(null);
 
@@ -110,12 +111,15 @@ const AdminMatches = () => {
   };
 
   const handleStartMatch = (matchId: string) => {
-    if (!isConnected) { toast.error('WebSocket non connecté'); return; }
+    if (!isConnected) { 
+      toast.error('WebSocket non connecté'); 
+      return; 
+    }
     startMatch(matchId);
     toast.success('Match démarré avec succès');
   };
 
-  // ✅ Ouvrir le modal bet (garde-fou sur l'état du match)
+  // Ouvrir le modal bet
   const handleOpenBetModal = (match: MatchDisplay) => {
     const check = betService.canCreateBetForMatch(match as unknown as Match);
     if (!check.allowed) {
@@ -129,7 +133,6 @@ const AdminMatches = () => {
   const handleBetSubmit = async (bets: CreateBetDTO[]) => {
     if (!betTargetMatch || bets.length === 0) return;
 
-    const loadingToast = toast.loading(`Création de ${bets.length} bet(s)...`);
     const results = {
       success: [] as string[],
       exists: [] as string[],
@@ -153,38 +156,28 @@ const AdminMatches = () => {
         }
       }
 
-      toast.dismiss(loadingToast);
-
       // Construire le message de résumé
       const totalCreated = results.success.length;
       const totalExists = results.exists.length;
       const totalErrors = results.error.length;
 
       if (totalCreated > 0) {
-        toast.success(
-          <div>
-            <p className="font-semibold">{totalCreated} bet(s) créé(s) avec succès</p>
-            {totalExists > 0 && (
-              <p className="text-xs mt-1 text-amber-600">{totalExists} bet(s) déjà existant(s)</p>
-            )}
-            {totalErrors > 0 && (
-              <p className="text-xs mt-1 text-red-600">{totalErrors} erreur(s)</p>
-            )}
-          </div>
-        );
+        let msg = `${totalCreated} bet(s) créé(s) avec succès`;
+        if (totalExists > 0) msg += ` · ${totalExists} déjà existant(s)`;
+        if (totalErrors > 0) msg += ` · ${totalErrors} erreur(s)`;
+        toast.success(msg);
 
         // Fermer le modal et recharger
         setShowBetModal(false);
         setBetTargetMatch(null);
         await loadMatches();
       } else if (totalExists > 0 && totalCreated === 0) {
-        toast.warning(`Tous les bets (${totalExists}) existent déjà pour ce match`);
+        toast.error(`Tous les bets (${totalExists}) existent déjà pour ce match`);
       } else {
         toast.error("Échec de la création des bets");
       }
 
     } catch (error) {
-      toast.dismiss(loadingToast);
       console.error("Erreur lors de la création multiple:", error);
       toast.error("Erreur lors de la création des bets");
     }
@@ -214,22 +207,51 @@ const AdminMatches = () => {
   const totalPages = Math.ceil(filteredMatches.length / itemsPerPage);
   const toggleExpand = (id: string) => setExpandedMatch(expandedMatch === id ? null : id);
 
-  const handleCreate = () => { setSelectedMatch(null); setFormTitle("Nouveau match"); setShowForm(true); };
-  const handleEdit = (match: MatchDisplay) => { setSelectedMatch(match); setFormTitle("Modifier le match"); setShowForm(true); };
-  const handleDelete = (match: MatchDisplay) => { setSelectedMatch(match); setShowDeleteModal(true); };
+  const handleCreate = () => { 
+    setSelectedMatch(null); 
+    setFormTitle("Nouveau match"); 
+    setShowForm(true); 
+  };
+  
+  const handleEdit = (match: MatchDisplay) => { 
+    setSelectedMatch(match); 
+    setFormTitle("Modifier le match"); 
+    setShowForm(true); 
+  };
+  
+  const handleDelete = (match: MatchDisplay) => { 
+    setSelectedMatch(match); 
+    setShowDeleteModal(true); 
+  };
 
   const handleFormSubmit = async (data: any) => {
-    if (selectedMatch) await matchService.updateMatch(data);
-    else await matchService.createMatch(data);
-    await loadMatches();
-    setShowForm(false);
+    try {
+      if (selectedMatch) {
+        await matchService.updateMatch(data);
+        toast.success('Match modifié avec succès');
+      } else {
+        await matchService.createMatch(data);
+        toast.success('Match créé avec succès');
+      }
+      await loadMatches();
+      setShowForm(false);
+    } catch (error: any) {
+      toast.error(error.message || 'Erreur lors de l\'opération');
+      console.error(error);
+    }
   };
 
   const handleDeleteConfirm = async () => {
-    if (selectedMatch) {
+    if (!selectedMatch) return;
+    try {
       await matchService.deleteMatch(selectedMatch.id);
       await loadMatches();
       setShowDeleteModal(false);
+      toast.success(`Match "${selectedMatch.homeName} vs ${selectedMatch.awayName}" supprimé avec succès`);
+      setSelectedMatch(null);
+    } catch (error: any) {
+      toast.error(error.message || 'Erreur lors de la suppression');
+      console.error(error);
     }
   };
 
@@ -303,7 +325,6 @@ const AdminMatches = () => {
                           >
                             <Play className="w-4 h-4" />
                           </button>
-                          {/* ✅ Bouton bet → ouvre BetFormModal dynamique */}
                           <button
                             onClick={() => handleOpenBetModal(match)}
                             className="p-2 rounded-lg bg-amber-50 text-amber-600 hover:bg-amber-100 transition-colors"
@@ -448,7 +469,6 @@ const AdminMatches = () => {
                       >
                         <Play className="w-3 h-3" /> Démarrer
                       </button>
-                      {/* ✅ Créer un bet dans la grid view */}
                       <button
                         onClick={() => handleOpenBetModal(match)}
                         className="px-3 py-1.5 text-xs bg-amber-50 text-amber-600 rounded-lg hover:bg-amber-100 flex items-center gap-1"
@@ -613,11 +633,22 @@ const AdminMatches = () => {
       )}
 
       {/* ── Modals ── */}
-      <MatchForm isOpen={showForm} onClose={() => setShowForm(false)} onSubmit={handleFormSubmit} initialData={selectedMatch} title={formTitle} />
-      <DeleteMatchModal isOpen={showDeleteModal} onClose={() => setShowDeleteModal(false)} onConfirm={handleDeleteConfirm}
-        matchInfo={`${selectedMatch?.homeName} vs ${selectedMatch?.awayName}`} />
+      <MatchForm 
+        isOpen={showForm} 
+        onClose={() => setShowForm(false)} 
+        onSubmit={handleFormSubmit} 
+        initialData={selectedMatch} 
+        title={formTitle} 
+      />
+      
+      <DeleteMatchModal 
+        isOpen={showDeleteModal} 
+        onClose={() => setShowDeleteModal(false)} 
+        onConfirm={handleDeleteConfirm}
+        matchInfo={`${selectedMatch?.homeName} vs ${selectedMatch?.awayName}`} 
+      />
 
-      {/* ✅ BetFormModal : catégorie + odds 100% dynamiques, typés CreateBetDTO */}
+      {/* BetFormModal */}
       {showBetModal && betTargetMatch && (
         <BetFormModal
           isOpen={showBetModal}

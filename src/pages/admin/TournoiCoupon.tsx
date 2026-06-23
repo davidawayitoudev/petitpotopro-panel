@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { toast } from "sonner";
+import { useAdminToast } from "@/components/ui/AdminToast";
 import { useTournoiCoupons } from "@/hooks/useAdminQueries";
 
 // Services
@@ -68,6 +68,7 @@ const StatusBadge = ({ status }: { status: TournoiCouponState }) => {
 // ============================================
 
 const AdminTournoiCoupons = () => {
+  const toast = useAdminToast();
   const {
     data: coupons = [],
     isLoading,

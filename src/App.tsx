@@ -1,5 +1,6 @@
 // App.tsx (fusionné)
 import { Toaster } from "@/components/ui/toaster";
+import { Toaster as SonnerToaster } from "@/components/ui/sonner";
 import { Toaster as HotToaster } from "react-hot-toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -231,6 +232,7 @@ const App = () => {
               <WebSocketProvider>
                 <TooltipProvider>
                   <Toaster />
+                  <SonnerToaster position="top-right" richColors closeButton />
                   <HotToaster position="top-right" toastOptions={{ duration: 3000 }} />
                   <BrowserRouter>
                     <AppRoutes />

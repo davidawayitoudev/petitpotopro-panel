@@ -9,7 +9,6 @@ import { CategoryName, getCategoryLabel, getCategoryColor } from "@/data/models/
 import teamService from "@/api/services/teamService";
 import arbitreService from "@/api/services/refereeService";
 import pouleService from "@/api/services/pouleService";
-import { toast } from "sonner";
 
 // Interface pour le joueur
 interface ApiPlayer {
@@ -184,7 +183,6 @@ const MatchForm = ({ isOpen, onClose, onSubmit, initialData, title }: MatchFormP
       setPoules(poulesData);
     } catch (error) {
       console.error('Erreur chargement données:', error);
-      toast.error('Erreur lors du chargement des données');
     }
   };
 
@@ -429,10 +427,10 @@ const MatchForm = ({ isOpen, onClose, onSubmit, initialData, title }: MatchFormP
       else await onSubmit(submitData);
 
       handleClose();
-      toast.success(initialData ? 'Match modifié avec succès' : 'Match créé avec succès');
+      // toast.success(initialData ? 'Match modifié avec succès' : 'Match créé avec succès');
     } catch (error) {
       console.error('Erreur:', error);
-      toast.error('Erreur lors de l\'enregistrement');
+      // toast.error('Erreur lors de l\'enregistrement');
     } finally {
       setLoading(false);
     }

@@ -17,7 +17,7 @@ import {
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
-import { toast } from "sonner";
+import { useAdminToast } from "@/components/ui/AdminToast";
 import { useInformations } from "@/hooks/useAdminQueries";
 import infoService from "@/api/services/infoService";
 import { InfoDisplay } from "@/data/models/Info";
@@ -103,6 +103,7 @@ const InfoFormDialog = ({
   initialData?: InfoDisplay | null;
   mode: "create" | "edit";
 }) => {
+  const toast = useAdminToast();
   const [title, setTitle] = useState("");
   const [desc, setDesc] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -322,6 +323,7 @@ const DeleteInfoModal = ({
 // ============================================
 
 const AdminInformations = () => {
+  const toast = useAdminToast();
   const { data: infos = [], isLoading, isError, error, refetch } = useInformations();
   const [filteredInfos, setFilteredInfos] = useState<InfoDisplay[]>([]);
   const [search, setSearch] = useState("");
