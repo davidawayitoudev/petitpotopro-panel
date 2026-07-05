@@ -185,21 +185,6 @@ const AdminMatches = () => {
 
   const loadMatches = () => refetch();
 
-  // const filterMatches = () => {
-  //   let filtered = [...matches];
-  //   if (filterStatus !== "all") filtered = filtered.filter(m => m.etat === filterStatus);
-  //   if (searchQuery) {
-  //     const q = searchQuery.toLowerCase();
-  //     filtered = filtered.filter(m =>
-  //       m.homeName.toLowerCase().includes(q) ||
-  //       m.awayName.toLowerCase().includes(q) ||
-  //       m.lieu.toLowerCase().includes(q)
-  //     );
-  //   }
-  //   setFilteredMatches(filtered);
-  //   setCurrentPage(1);
-  // };
-
   const filterMatches = () => {
     let filtered = [...matches];
     
