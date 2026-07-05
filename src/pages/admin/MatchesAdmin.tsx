@@ -185,9 +185,28 @@ const AdminMatches = () => {
 
   const loadMatches = () => refetch();
 
+  // const filterMatches = () => {
+  //   let filtered = [...matches];
+  //   if (filterStatus !== "all") filtered = filtered.filter(m => m.etat === filterStatus);
+  //   if (searchQuery) {
+  //     const q = searchQuery.toLowerCase();
+  //     filtered = filtered.filter(m =>
+  //       m.homeName.toLowerCase().includes(q) ||
+  //       m.awayName.toLowerCase().includes(q) ||
+  //       m.lieu.toLowerCase().includes(q)
+  //     );
+  //   }
+  //   setFilteredMatches(filtered);
+  //   setCurrentPage(1);
+  // };
+
   const filterMatches = () => {
     let filtered = [...matches];
+    
+    // Filtrer par statut
     if (filterStatus !== "all") filtered = filtered.filter(m => m.etat === filterStatus);
+    
+    // Filtrer par recherche
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
       filtered = filtered.filter(m =>
@@ -196,6 +215,23 @@ const AdminMatches = () => {
         m.lieu.toLowerCase().includes(q)
       );
     }
+
+    // 🔥 TRIER LES MATCHS TERMINÉS PAR DATE DÉCROISSANTE (du plus récent au plus ancien)
+    if (filterStatus === MatchState.TERMINER) {
+      filtered.sort((a, b) => {
+        const dateA = new Date(a.date).getTime();
+        const dateB = new Date(b.date).getTime();
+        return dateB - dateA; // Décroissant : du plus récent au plus ancien
+      });
+    } else {
+      // Pour les autres statuts, tri par date croissante (optionnel)
+      filtered.sort((a, b) => {
+        const dateA = new Date(a.date).getTime();
+        const dateB = new Date(b.date).getTime();
+        return dateA - dateB;
+      });
+    }
+
     setFilteredMatches(filtered);
     setCurrentPage(1);
   };
