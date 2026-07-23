@@ -41,6 +41,47 @@ export default function Wallet() {
     }
   }, [user]);
 
+  // const fetchWalletData = async () => {
+  //   if (!user) {
+  //     setTransactions([]);
+  //     setLoading(false);
+  //     return;
+  //   }
+
+  //   setLoading(true);
+  //   try {
+  //     await refreshWallet(); 
+      
+  //     // On essaie la route principale des transactions (ou une route spécifique à l'utilisateur si elle existe, ex: /transactions/user/${user.id})
+  //     const txRes = await api.get('/transactions').catch(() => api.get('/transactions/search'));
+      
+
+  //     let txData = [];
+  //     if (Array.isArray(txRes.data)) {
+  //       txData = txRes.data;
+  //     } else if (txRes.data && Array.isArray(txRes.data.data)) {
+  //       txData = txRes.data.data;
+  //     } else if (txRes.data && Array.isArray(txRes.data.transactions)) {
+  //        txData = txRes.data.transactions;
+  //     } else {
+  //        txData = []; // On ne crashe pas, on met un tableau vide
+  //     }
+      
+  //     setTransactions(txData.map((t: any) => ({
+  //       id: t.id,
+  //       type: t.type, 
+  //       amount: t.amount,
+  //       created_at: t.Created_At || t.createdAt || t.created_at || new Date().toISOString(),
+  //     })).reverse()); // Reverse pour avoir les plus récents en haut
+
+  //   } catch (error: any) {
+  //     // On retire le toast rouge d'erreur pour la démo. 
+  //     // Si la route n'existe pas, l'utilisateur verra simplement "Aucune transaction".
+  //   } finally {
+  //     setLoading(false);
+  //   }
+  // };
+
   const fetchWalletData = async () => {
     if (!user) {
       setTransactions([]);
@@ -50,33 +91,40 @@ export default function Wallet() {
 
     setLoading(true);
     try {
-      await refreshWallet(); 
+      await refreshWallet();
       
-      // On essaie la route principale des transactions (ou une route spécifique à l'utilisateur si elle existe, ex: /transactions/user/${user.id})
+      // Récupérer toutes les transactions
       const txRes = await api.get('/transactions').catch(() => api.get('/transactions/search'));
       
-
       let txData = [];
       if (Array.isArray(txRes.data)) {
         txData = txRes.data;
       } else if (txRes.data && Array.isArray(txRes.data.data)) {
         txData = txRes.data.data;
       } else if (txRes.data && Array.isArray(txRes.data.transactions)) {
-         txData = txRes.data.transactions;
-      } else {
-         txData = []; // On ne crashe pas, on met un tableau vide
+        txData = txRes.data.transactions;
       }
       
-      setTransactions(txData.map((t: any) => ({
+      // FILTRER : Ne garder que les transactions de l'utilisateur connecté
+      const userTransactions = txData.filter((t: any) => {
+        // Vérifier si la transaction a un objet user avec l'ID correspondant
+        return t.user && t.user.id === user.id;
+      });
+      
+      setTransactions(userTransactions.map((t: any) => ({
         id: t.id,
-        type: t.type, 
-        amount: t.amount,
-        created_at: t.Created_At || t.createdAt || t.created_at || new Date().toISOString(),
-      })).reverse()); // Reverse pour avoir les plus récents en haut
+        type: t.type,
+        amount: parseFloat(t.amount) || 0, // Convertir en nombre
+        created_at: t.createdAt || t.created_at || new Date().toISOString(),
+        // Optionnel : garder d'autres infos utiles
+        phone: t.phone,
+        frais: t.frais,
+        admin: t.admin
+      })).reverse()); // Plus récent en premier
 
     } catch (error: any) {
-      // On retire le toast rouge d'erreur pour la démo. 
-      // Si la route n'existe pas, l'utilisateur verra simplement "Aucune transaction".
+      console.error('Erreur lors de la récupération des transactions:', error);
+      // Optionnel : afficher un toast silencieux
     } finally {
       setLoading(false);
     }

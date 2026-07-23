@@ -5,7 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Plus, Search, User, ArrowLeft, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NotificationCenter } from "@/components/NotificationCenter";
+// import { NotificationCenter } from "@/components/NotificationCenter";
 import { cn } from "@/lib/utils";
 
 interface HeaderProps {
@@ -154,11 +154,11 @@ const Header = ({
                     </Button>
                   )}
 
-                  {showNotif && (
+                  {/* {showNotif && (
                     <div className="text-white [&_button]:text-white [&_button]:hover:bg-white/10 [&_button]:rounded-full [&_button]:h-9 [&_button]:w-9">
                       <NotificationCenter />
                     </div>
-                  )}
+                  )} */}
                 </>
               )}
             </div>

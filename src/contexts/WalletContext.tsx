@@ -48,7 +48,7 @@ interface WalletContextType {
   bets: Bet[];
   combo_bets: ComboBet[];
   loading: boolean;
-  placeBet: (matchId: string, homeTeam: string, awayTeam: string, betType: '1' | 'X' | '2', amount: number, odds: number) => Promise<boolean>;
+  // placeBet: (matchId: string, homeTeam: string, awayTeam: string, betType: '1' | 'X' | '2', amount: number, odds: number) => Promise<boolean>;
   addToWallet: (amount: number) => Promise<void>;
   settleBet: (betId: string, won: boolean) => void;
   refreshWallet: () => Promise<void>;
@@ -156,39 +156,39 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     setLoading(false);
   };
 
-  const placeBet = async (matchId: string, homeTeam: string, awayTeam: string, betType: '1' | 'X' | '2', amount: number, odds: number): Promise<boolean> => {
-    if (!user) {
-      toast({ title: "Mode Test", description: "Pari simulé (non connecté)" });
-      return true;
-    }
+  // const placeBet = async (matchId: string, homeTeam: string, awayTeam: string, betType: '1' | 'X' | '2', amount: number, odds: number): Promise<boolean> => {
+  //   if (!user) {
+  //     toast({ title: "Mode Test", description: "Pari simulé (non connecté)" });
+  //     return true;
+  //   }
 
-    try {
-      await api.post('/paris', {
-        match: matchId,
-        odd: odds,
-        type: betType === '1' ? 'V1' : betType === '2' ? 'V2' : 'X',
-        amount: amount,
-        user: user.id,
-        state: 'Pending',
-        potentialGain: Math.round(amount * odds),
-        isWon: false,
-        isPaid: false
-      });
+  //   try {
+  //     await api.post('/paris', {
+  //       match: matchId,
+  //       odd: odds,
+  //       type: betType === '1' ? 'V1' : betType === '2' ? 'V2' : 'X',
+  //       amount: amount,
+  //       user: user.id,
+  //       state: 'Pending',
+  //       potentialGain: Math.round(amount * odds),
+  //       isWon: false,
+  //       isPaid: false
+  //     });
 
-      const betTypeText = betType === '1' ? homeTeam : betType === 'X' ? 'Match nul' : awayTeam;
+  //     const betTypeText = betType === '1' ? homeTeam : betType === 'X' ? 'Match nul' : awayTeam;
       
-      toast({
-        title: "Pari placé avec succès!",
-        description: `${amount} FCFA sur ${betTypeText} - Gain potentiel: ${Math.round(amount * odds)} FCFA`,
-      });
+  //     toast({
+  //       title: "Pari placé avec succès!",
+  //       description: `${amount} FCFA sur ${betTypeText} - Gain potentiel: ${Math.round(amount * odds)} FCFA`,
+  //     });
 
-      await refreshWallet();
-      return true;
-    } catch (error: any) {
-      toast({ title: "Erreur", description: error.response?.data?.message || "Impossible de placer le pari", variant: "destructive" });
-      return false;
-    }
-  };
+  //     await refreshWallet();
+  //     return true;
+  //   } catch (error: any) {
+  //     toast({ title: "Erreur", description: error.response?.data?.message || "Impossible de placer le pari", variant: "destructive" });
+  //     return false;
+  //   }
+  // };
 
   const addToWallet = async (amount: number) => {
     toast({ title: "Info", description: "Veuillez contacter l'administrateur pour recharger." });
@@ -224,7 +224,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   }, [user]);
 
   return (
-    <WalletContext.Provider value={{ balance, bets, combo_bets, loading, placeBet, addToWallet, settleBet, refreshWallet }}>
+    <WalletContext.Provider value={{ balance, bets, combo_bets, loading, addToWallet, settleBet, refreshWallet }}>
       {children}
     </WalletContext.Provider>
   );
