@@ -21,6 +21,10 @@ export const sanitizePhoneNumber = (phone: string): string => {
     .slice(0, 20);
 };
 
+export const sanitizeAmounts = (amount: string | number): any => {
+  }
+  
+
 export const sanitizeAmount = (amount: string | number): number => {
   if (typeof amount === 'number') {
     return Math.max(0, Math.floor(Math.abs(amount)));
