@@ -20,9 +20,6 @@ export const sanitizePhoneNumber = (phone: string): string => {
     .trim()
     .slice(0, 20);
 };
-
-export const sanitizeAmounts = (amount: string | number): any => {
-  }
   
 
 export const sanitizeAmount = (amount: string | number): number => {
