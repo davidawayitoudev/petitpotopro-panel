@@ -1,5 +1,5 @@
 // pages/admin/AdminTournoiCoupons.tsx
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { 
   Search, MoreVertical, Eye, Trash2, Edit, Plus,
   Loader, AlertCircle, Clock, CheckCircle, XCircle,
@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAdminToast } from "@/components/ui/AdminToast";
 import { useTournoiCoupons } from "@/hooks/useAdminQueries";
+import { useAdminAuth } from "@/contexts/AdminAuthContext";
+import { useTournament } from "@/contexts/TournamentContext";
 
 // Services
 import tournoiCouponService from "@/api/services/tournoiCouponService";
@@ -28,6 +30,8 @@ import CreateTournoiCouponDialog from "./components/tournoiCoupon/CreateTournoiC
 import DeleteTournoiCouponModal from "./components/tournoiCoupon/DeleteTournoiCouponModal";
 import EditTournoiCouponDialog from "./components/tournoiCoupon/EditTournoiCouponDialog";
 import ViewTournoiCouponDialog from "./components/tournoiCoupon/ViewTournoiCouponDialog";
+
+const EMPTY_TOURNOI_COUPONS: TournoiCouponDisplay[] = [];
 
 // ============================================
 // COMPOSANTS UTILITAIRES
@@ -69,14 +73,22 @@ const StatusBadge = ({ status }: { status: TournoiCouponState }) => {
 
 const AdminTournoiCoupons = () => {
   const toast = useAdminToast();
+  const { role } = useAdminAuth();
+  const { activeOrganization, activeTournoi } = useTournament();
+  const isSuperAdmin = role === "SUPER_ADMIN";
+  const organizationId = isSuperAdmin ? undefined : activeOrganization?.id;
   const {
-    data: coupons = [],
+    data: couponsData,
     isLoading,
     isError,
     error,
     refetch,
-  } = useTournoiCoupons();
-  const [filteredCoupons, setFilteredCoupons] = useState<TournoiCouponDisplay[]>([]);
+  } = useTournoiCoupons(
+    organizationId,
+    isSuperAdmin || Boolean(organizationId),
+    isSuperAdmin ? undefined : activeTournoi?.id,
+  );
+  const coupons = couponsData ?? EMPTY_TOURNOI_COUPONS;
   const [validatingCoupons, setValidatingCoupons] = useState(false);
   const [tournamentFinished, setTournamentFinished] = useState(false);
   
@@ -100,12 +112,13 @@ const AdminTournoiCoupons = () => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   useEffect(() => {
-    checkTournamentStatus();
-  }, []);
+    if (isSuperAdmin && activeTournoi) void checkTournamentStatus();
+    else setTournamentFinished(false);
+  }, [isSuperAdmin, activeTournoi?.id]);
 
   useEffect(() => {
-    filterCoupons();
-  }, [coupons, search, statusFilter]);
+    setCurrentPage(1);
+  }, [search, statusFilter]);
 
   useEffect(() => {
     if (coupons.length > 0) {
@@ -119,7 +132,7 @@ const AdminTournoiCoupons = () => {
    */
   const checkTournamentStatus = async () => {
     try {
-      const matches = await matchService.getAllMatches();
+      const matches = await matchService.getAllMatches(activeTournoi?.id);
       const finalFinished = matches.some(
         (match: any) =>
           match.type === MatchType.FINALE &&
@@ -202,6 +215,7 @@ const AdminTournoiCoupons = () => {
   };
 
   const handleValidateCoupons = async () => {
+    if (!isSuperAdmin) return;
     if (!tournamentFinished) {
       toast.warning("Le tournoi n'est pas encore terminé");
       return;
@@ -220,7 +234,7 @@ const AdminTournoiCoupons = () => {
     }
   };
 
-  const filterCoupons = () => {
+  const filteredCoupons = useMemo(() => {
     let filtered = [...coupons];
     if (statusFilter !== "all") filtered = filtered.filter(c => c.etat === statusFilter);
     if (search) {
@@ -231,9 +245,8 @@ const AdminTournoiCoupons = () => {
         c.id.toLowerCase().includes(query)
       );
     }
-    setFilteredCoupons(filtered);
-    setCurrentPage(1);
-  };
+    return filtered;
+  }, [coupons, search, statusFilter]);
 
   const totalPages = Math.ceil(filteredCoupons.length / itemsPerPage);
   const paginatedCoupons = filteredCoupons.slice(
@@ -247,7 +260,7 @@ const AdminTournoiCoupons = () => {
   const handleCreate = () => { setSelectedCoupon(null); setShowCreateDialog(true); };
 
   const handleDeleteConfirm = async () => {
-    if (!selectedCoupon) return;
+    if (!isSuperAdmin || !selectedCoupon) return;
     try {
       await tournoiCouponService.deleteTournoiCoupon(selectedCoupon.id);
       toast.success('Coupon de tournoi supprimé avec succès');
@@ -260,7 +273,7 @@ const AdminTournoiCoupons = () => {
   };
 
   const handleEditSubmit = async (data: any) => {
-    if (!selectedCoupon) return;
+    if (!isSuperAdmin || !selectedCoupon) return;
     try {
       await tournoiCouponService.updateTournoiCoupon(data);
       toast.success('Coupon de tournoi modifié avec succès');
@@ -273,6 +286,7 @@ const AdminTournoiCoupons = () => {
   };
 
   const handleCreateSubmit = async (data: any) => {
+    if (!isSuperAdmin) return;
     try {
       await tournoiCouponService.createTournoiCoupon(data);
       toast.success('Coupon de tournoi créé avec succès');
@@ -336,12 +350,16 @@ const AdminTournoiCoupons = () => {
                     <DropdownMenuItem className="text-xs" onClick={() => handleView(coupon)}>
                       <Eye className="w-3.5 h-3.5 mr-2" />Voir détails
                     </DropdownMenuItem>
-                    <DropdownMenuItem className="text-xs" onClick={() => handleEdit(coupon)}>
-                      <Edit className="w-3.5 h-3.5 mr-2" />Modifier
-                    </DropdownMenuItem>
-                    <DropdownMenuItem className="text-xs text-destructive" onClick={() => handleDelete(coupon)}>
-                      <Trash2 className="w-3.5 h-3.5 mr-2" />Supprimer
-                    </DropdownMenuItem>
+                    {isSuperAdmin && (
+                      <>
+                        <DropdownMenuItem className="text-xs" onClick={() => handleEdit(coupon)}>
+                          <Edit className="w-3.5 h-3.5 mr-2" />Modifier
+                        </DropdownMenuItem>
+                        <DropdownMenuItem className="text-xs text-destructive" onClick={() => handleDelete(coupon)}>
+                          <Trash2 className="w-3.5 h-3.5 mr-2" />Supprimer
+                        </DropdownMenuItem>
+                      </>
+                    )}
                   </DropdownMenuContent>
                 </DropdownMenu>
               </td>
@@ -351,6 +369,10 @@ const AdminTournoiCoupons = () => {
       </table>
     </div>
   );
+
+  if (!isSuperAdmin && !organizationId) {
+    return <div className="p-6 text-sm text-muted-foreground">Aucune organisation sélectionnée.</div>;
+  }
 
   if (isLoading) {
     return <LoadingData message="Chargement des coupons de tournoi..." />;
@@ -373,14 +395,18 @@ const AdminTournoiCoupons = () => {
       {/* En-tête */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-[#1E293B]">Gestion des Coupons Tournoi</h1>
+          <h1 className="text-2xl font-bold text-[#1E293B]">
+            {isSuperAdmin ? "Gestion des Coupons Tournoi" : "Coupons de tournoi"}
+          </h1>
           <p className="text-sm text-gray-500 mt-1">
-            {filteredCoupons.length} coupons sur {coupons.length}
+            {isSuperAdmin
+              ? `${filteredCoupons.length} coupons sur ${coupons.length} — toutes organisations et tous tournois`
+              : `Coupons de tournoi${activeTournoi ? ` du tournoi ${activeTournoi.name}` : ` placés dans les tournois de ${activeOrganization?.name ?? "votre organisation"}`}`}
           </p>
         </div>
         <div className="flex items-center gap-3">
           {/* Affiché uniquement si un match FINALE est à l'état TERMINER */}
-          {tournamentFinished && (
+          {isSuperAdmin && tournamentFinished && (
             <Button
               onClick={handleValidateCoupons}
               disabled={validatingCoupons}
@@ -393,10 +419,10 @@ const AdminTournoiCoupons = () => {
               )}
             </Button>
           )}
-          <Button onClick={handleCreate} className="bg-primary text-white">
+          {isSuperAdmin && <Button onClick={handleCreate} className="bg-primary text-white">
             <Plus className="w-4 h-4 mr-2" />
             Nouveau coupon
-          </Button>
+          </Button>}
         </div>
       </div>
 
@@ -543,23 +569,23 @@ const AdminTournoiCoupons = () => {
         onClose={() => { setShowViewDialog(false); setSelectedCoupon(null); }}
         coupon={selectedCoupon}
       />
-      <EditTournoiCouponDialog
+      {isSuperAdmin && <EditTournoiCouponDialog
         isOpen={showEditDialog}
         onClose={() => { setShowEditDialog(false); setSelectedCoupon(null); }}
         onSubmit={handleEditSubmit}
         initialData={selectedCoupon}
-      />
-      <CreateTournoiCouponDialog
+      />}
+      {isSuperAdmin && <CreateTournoiCouponDialog
         isOpen={showCreateDialog}
         onClose={() => setShowCreateDialog(false)}
         onSubmit={handleCreateSubmit}
-      />
-      <DeleteTournoiCouponModal
+      />}
+      {isSuperAdmin && <DeleteTournoiCouponModal
         isOpen={showDeleteModal}
         onClose={() => { setShowDeleteModal(false); setSelectedCoupon(null); }}
         onConfirm={handleDeleteConfirm}
         couponInfo={selectedCoupon ? `${selectedCoupon.userName} - ${selectedCoupon.amountFormatted}` : ''}
-      />
+      />}
     </div>
   );
 };

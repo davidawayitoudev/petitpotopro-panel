@@ -15,6 +15,11 @@ export interface User {
     sex?: SexEnum;
     country?: string;
     isActivated: boolean;
+    isBlocked?: boolean;
+    role?: string;
+    organizationId?: string;
+    organization?: { id: string; name?: string };
+    status?: string;
     password: string;
     askForReset: boolean;
     avatar?: string;
@@ -35,6 +40,7 @@ export interface UserDisplay extends User {
 
 // Fonction pour transformer un utilisateur API en format d'affichage
 export const transformUserForDisplay = (user: User): UserDisplay => {
+    const blocked = user.isBlocked === true || user.status?.toLowerCase() === 'blocked';
     const getInitiales = (firstname: string, lastname: string): string => {
         return `${firstname.charAt(0)}${lastname.charAt(0)}`.toUpperCase();
     };
@@ -43,13 +49,15 @@ export const transformUserForDisplay = (user: User): UserDisplay => {
         return solde.toLocaleString('fr-FR') + ' FCFA';
     };
 
-    const getStatusLabel = (isActivated: boolean, askForReset: boolean): string => {
+    const getStatusLabel = (isActivated: boolean, askForReset: boolean, isBlocked?: boolean): string => {
+        if (isBlocked) return 'Bloqué';
         if (!isActivated) return 'Inactif';
         if (askForReset) return 'Reset demandé';
         return 'Actif';
     };
 
-    const getStatusColor = (isActivated: boolean, askForReset: boolean): string => {
+    const getStatusColor = (isActivated: boolean, askForReset: boolean, isBlocked?: boolean): string => {
+        if (isBlocked) return 'bg-red-100 text-red-700 border-red-200';
         if (!isActivated) return 'bg-gray-100 text-gray-600 border-gray-200';
         if (askForReset) return 'bg-yellow-100 text-yellow-600 border-yellow-200';
         return 'bg-green-100 text-green-600 border-green-200';
@@ -61,8 +69,10 @@ export const transformUserForDisplay = (user: User): UserDisplay => {
         initiales: getInitiales(user.firstname, user.lastname),
         avatarUrl: user.avatar ? `/uploads/files/${user.avatar}` : '/default-avatar.png',
         soldeFormatted: formatSolde(user.solde || 0),
-        statusLabel: getStatusLabel(user.isActivated, user.askForReset),
-        statusColor: getStatusColor(user.isActivated, user.askForReset),
+        isBlocked: blocked,
+        organizationId: user.organizationId ?? user.organization?.id,
+        statusLabel: getStatusLabel(user.isActivated, user.askForReset, blocked),
+        statusColor: getStatusColor(user.isActivated, user.askForReset, blocked),
     };
 };
 

@@ -5,7 +5,12 @@ const COUPONS_ENDPOINT = '/coupons';
 
 export const couponEndpoints = {
     // Récupérer tous les coupons
-    getAll: () => api.get(COUPONS_ENDPOINT),
+    getAll: (tournoiId?: string) =>
+        api.get(COUPONS_ENDPOINT, { params: { limit: 100, ...(tournoiId ? { tournoiId } : {}) } }),
+    getByOrganization: (organizationId: string, tournoiId?: string) =>
+        api.get(`${COUPONS_ENDPOINT}/organization/${organizationId}`, {
+            params: { limit: 100, ...(tournoiId ? { tournoiId } : {}) },
+        }),
     
     // Récupérer les coupons en attente
     getPending: () => api.get(`${COUPONS_ENDPOINT}/pending-coupons`),

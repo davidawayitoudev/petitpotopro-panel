@@ -27,12 +27,14 @@ export interface PlayerDisplay extends Player {
 
 // Fonction pour transformer un joueur API en format d'affichage
 export const transformPlayerForDisplay = (player: Player): PlayerDisplay => {
+  const safeName = player?.name || 'Joueur';
   return {
     ...player,
-    fullName: `${player.name}`,
-    totalContributions: (player.buts || 0) + (player.passes || 0),
-    teamName: player.team?.name || 'Sans équipe',
-    avatarUrl: player.avatar ? `/uploads/${player.avatar}` : undefined,
+    name: safeName,
+    fullName: safeName,
+    totalContributions: (player?.buts || 0) + (player?.passes || 0),
+    teamName: player?.team?.name || 'Sans équipe',
+    avatarUrl: player?.avatar ? `/uploads/${player.avatar}` : undefined,
   };
 };
 

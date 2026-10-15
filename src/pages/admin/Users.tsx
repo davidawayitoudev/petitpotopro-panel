@@ -480,25 +480,32 @@ import {
   Edit, Download, Mail, MapPin, Award, UserPlus
 } from "lucide-react";
 import { LoadingData } from "@/components/ui/LoadingData";
-import { useUsers } from "@/hooks/useAdminQueries";
+import { useOrganizations, useUsers } from "@/hooks/useAdminQueries";
 import { UserDisplay, SexEnum } from "@/data/models/User";
+import userService from "@/api/services/userServices";
+import { toast } from "sonner";
 import CreateUserForm from "./components/users/CreateUserModal";
 import Modal from "./components/users/Modal";
 import UpdateUserForm from "./components/users/UpdateUserForm";
 import DeleteConfirmation from "./components/users/DeleteModal";
 
 // Types pour les filtres
-type FilterType = "all" | "active" | "inactive" | "reset";
+type FilterType = "all" | "active" | "inactive" | "blocked" | "reset";
 type SortType = "name" | "date" | "balance";
 
 const AdminUsers = () => {
   const { data: users = [], isLoading, isError, error, refetch } = useUsers();
+  const { data: organizations = [] } = useOrganizations();
   const [filteredUsers, setFilteredUsers] = useState<UserDisplay[]>([]);
 
   // Filtres
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState<FilterType>("all");
   const [sortBy, setSortBy] = useState<SortType>("date");
+  const [filterRole, setFilterRole] = useState("");
+  const [filterOrganization, setFilterOrganization] = useState("");
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [updatingAccountId, setUpdatingAccountId] = useState<string | null>(null);
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
@@ -519,7 +526,7 @@ const AdminUsers = () => {
   // Appliquer les filtres
   useEffect(() => {
     filterUsers();
-  }, [users, search, filterStatus, sortBy]);
+  }, [users, search, filterStatus, sortBy, filterRole, filterOrganization]);
 
   const loadUsers = () => refetch();
 
@@ -540,12 +547,15 @@ const AdminUsers = () => {
     // Filtre par statut
     if (filterStatus !== "all") {
       filtered = filtered.filter(u => {
+        if (filterStatus === "blocked") return u.isBlocked === true || u.status?.toLowerCase() === "blocked";
         if (filterStatus === "active") return u.isActivated && !u.askForReset;
-        if (filterStatus === "inactive") return !u.isActivated;
+        if (filterStatus === "inactive") return !u.isActivated && !u.isBlocked;
         if (filterStatus === "reset") return u.askForReset;
         return true;
       });
     }
+    if (filterRole) filtered = filtered.filter((user) => user.role === filterRole);
+    if (filterOrganization) filtered = filtered.filter((user) => user.organizationId === filterOrganization);
 
     // Tri
     filtered.sort((a, b) => {
@@ -583,7 +593,7 @@ const AdminUsers = () => {
       setShowDeleteModal(false);
       setSelectedUser(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur lors de la suppression");
+      setActionError(err instanceof Error ? err.message : "Erreur lors de la suppression");
     } finally {
       setDeleteLoading(false);
     }
@@ -593,6 +603,40 @@ const AdminUsers = () => {
     setShowCreateModal(false);
     setShowUpdateModal(false);
     loadUsers();
+  };
+
+  const handleAccountStatus = async (user: UserDisplay) => {
+    setUpdatingAccountId(user.id);
+    setActionError(null);
+    try {
+      const isBlocked = user.isBlocked === true || user.status?.toLowerCase() === 'blocked';
+      await userService.updateAccountStatus(user.id, isBlocked ? 'ACTIVE' : 'BLOCKED');
+      toast.success(isBlocked ? 'Compte débloqué' : 'Compte bloqué');
+      await loadUsers();
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : 'Impossible de modifier le statut du compte.';
+      setActionError(message);
+      toast.error(message);
+    } finally {
+      setUpdatingAccountId(null);
+    }
+  };
+
+  const handleAccountRole = async (user: UserDisplay, value: string) => {
+    if (value !== 'SUPER_ADMIN' && value !== 'ORGANISATION') return;
+    setUpdatingAccountId(user.id);
+    setActionError(null);
+    try {
+      await userService.updateAccountRole(user.id, value);
+      toast.success('Rôle mis à jour');
+      await loadUsers();
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : 'Impossible de modifier le rôle.';
+      setActionError(message);
+      toast.error(message);
+    } finally {
+      setUpdatingAccountId(null);
+    }
   };
 
   // Pagination
@@ -605,7 +649,8 @@ const AdminUsers = () => {
   // Statistiques
   const totalBalance = users.reduce((sum, u) => sum + u.solde, 0);
   const activeUsers = users.filter(u => u.isActivated && !u.askForReset).length;
-  const inactiveUsers = users.filter(u => !u.isActivated).length;
+  const inactiveUsers = users.filter(u => !u.isActivated && !u.isBlocked).length;
+  const blockedUsers = users.filter(u => u.isBlocked === true || u.status?.toLowerCase() === 'blocked').length;
   const resetRequests = users.filter(u => u.askForReset).length;
 
   if (isLoading) {
@@ -739,6 +784,15 @@ const AdminUsers = () => {
               Inactifs ({inactiveUsers})
             </button>
             <button
+              onClick={() => setFilterStatus("blocked")}
+              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                filterStatus === "blocked" ? "bg-red-600 text-white" : "text-gray-600 hover:bg-gray-100"
+              }`}
+            >
+              <Ban className="w-4 h-4 inline mr-1" />
+              Bloqués ({blockedUsers})
+            </button>
+            <button
               onClick={() => setFilterStatus("reset")}
               className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                 filterStatus === "reset"
@@ -752,6 +806,27 @@ const AdminUsers = () => {
           </div>
 
           <div className="flex items-center gap-3">
+            <select
+              aria-label="Filtrer par rôle"
+              value={filterRole}
+              onChange={(event) => setFilterRole(event.target.value)}
+              className="px-3 py-2 rounded-lg border border-gray-200 text-sm"
+            >
+              <option value="">Tous les rôles</option>
+              <option value="SUPER_ADMIN">Super administrateur</option>
+              <option value="ORGANISATION">Organisation</option>
+            </select>
+            <select
+              aria-label="Filtrer par organisation"
+              value={filterOrganization}
+              onChange={(event) => setFilterOrganization(event.target.value)}
+              className="px-3 py-2 rounded-lg border border-gray-200 text-sm"
+            >
+              <option value="">Toutes les organisations</option>
+              {organizations.map((organization) => (
+                <option key={organization.id} value={organization.id}>{organization.name}</option>
+              ))}
+            </select>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
               <input
@@ -775,6 +850,8 @@ const AdminUsers = () => {
           </div>
         </div>
       </div>
+
+      {actionError && <p role="alert" className="text-sm text-red-600">{actionError}</p>}
 
       {/* Tableau des utilisateurs */}
       {filteredUsers.length === 0 ? (
@@ -807,6 +884,7 @@ const AdminUsers = () => {
                     <th className="text-left py-3 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Contact</th>
                     <th className="text-right py-3 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Solde</th>
                     <th className="text-left py-3 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Statut</th>
+                    <th className="text-left py-3 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Rôle / Organisation</th>
                     <th className="text-left py-3 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Inscription</th>
                     <th className="text-right py-3 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Actions</th>
                   </tr>
@@ -870,6 +948,12 @@ const AdminUsers = () => {
                           {user.statusLabel}
                         </span>
                       </td>
+                      <td className="py-3 px-4">
+                        <p className="text-xs font-medium">{user.role || "Utilisateur"}</p>
+                        <p className="text-xs text-gray-500">
+                          {organizations.find((organization) => organization.id === user.organizationId)?.name ?? user.organizationId ?? "—"}
+                        </p>
+                      </td>
 
                       {/* Inscription */}
                       <td className="py-3 px-4">
@@ -882,6 +966,25 @@ const AdminUsers = () => {
                       {/* Actions */}
                       <td className="py-3 px-4 text-right">
                         <div className="flex items-center justify-end gap-1">
+                          <select
+                            aria-label={`Rôle de ${user.nomComplet}`}
+                            className="max-w-32 rounded border px-1.5 py-1 text-xs"
+                            value={user.role === "SUPER_ADMIN" || user.role === "ORGANISATION" ? user.role : ""}
+                            disabled={updatingAccountId === user.id}
+                            onChange={(event) => void handleAccountRole(user, event.target.value)}
+                          >
+                            <option value="">Rôle…</option>
+                            <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+                            <option value="ORGANISATION">ORGANISATION</option>
+                          </select>
+                          <button
+                            onClick={() => void handleAccountStatus(user)}
+                            disabled={updatingAccountId === user.id}
+                            className="p-1.5 rounded-lg hover:bg-red-50 text-gray-500 hover:text-red-600 disabled:opacity-50"
+                            title={user.isBlocked ? "Débloquer le compte" : "Bloquer le compte"}
+                          >
+                            {user.isBlocked ? <UserPlus className="w-4 h-4" /> : <Ban className="w-4 h-4" />}
+                          </button>
                           {/* <button 
                             className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-[#006B3F] transition-colors"
                             title="Voir détails"

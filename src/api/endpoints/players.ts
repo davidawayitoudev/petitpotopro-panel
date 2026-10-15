@@ -1,28 +1,58 @@
-// api/endpoints/teams.ts
+// api/endpoints/players.ts — enrichi avec tournoiId
 import api from '../config/axios';
 
 const PLAYERS_ENDPOINT = '/players';
 
 export const playerEndpoints = {
-  // Récupérer toutes les équipes
-  getAll: () => api.get(PLAYERS_ENDPOINT),
-  
-  // Récupérer une équipe par ID
-  getById: (id: string) => api.get(`${PLAYERS_ENDPOINT}/${id}`),
-  
-  // Créer une nouvelle équipe
-  create: (playerData: FormData) => api.post(PLAYERS_ENDPOINT, playerData, {
-    headers: { 'Content-Type': 'multipart/form-data' }
-  }),
-  
-  // Mettre à jour une équipe
-  update: (playerData: FormData) => api.patch(PLAYERS_ENDPOINT, playerData, {
-    headers: { 'Content-Type': 'multipart/form-data' }
-  }),
-  
-  // Supprimer une équipe (soft delete)
-  delete: (id: string) => api.delete(`${PLAYERS_ENDPOINT}/${id}`),
-  
-  // Rechercher des équipes
-  search: (query: string) => api.get(`${PLAYERS_ENDPOINT}/search?q=${query}`),
+  // Récupérer tous les joueurs
+  getAll: (params?: { tournoiId?: string }) =>
+    api.get(PLAYERS_ENDPOINT, { params }),
+
+  // Récupérer les joueurs d'un tournoi
+  getByTournoi: (tournoiId: string) =>
+    api.get(`${PLAYERS_ENDPOINT}/tournoi/${tournoiId}`),
+
+  // Récupérer un joueur par ID
+  getById: (id: string) =>
+    api.get(`${PLAYERS_ENDPOINT}/${id}`),
+
+  // Historique d'un joueur (multi-tournois)
+  getHistory: (id: string) =>
+    api.get(`${PLAYERS_ENDPOINT}/${id}/history`),
+
+  // Créer un joueur
+  create: (playerData: FormData) =>
+    api.post(PLAYERS_ENDPOINT, playerData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
+
+  // Inscrire un joueur à un tournoi/équipe
+  createInscription: (playerId: string, data: any) =>
+    api.post(`${PLAYERS_ENDPOINT}/${playerId}/inscriptions`, data),
+
+  // Mettre à jour un joueur
+  update: (playerData: FormData) =>
+    api.patch(PLAYERS_ENDPOINT, playerData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
+
+  // Mettre à jour une inscription
+  updateInscription: (data: any) =>
+    api.patch(`${PLAYERS_ENDPOINT}/inscriptions`, data),
+
+  // Changer l'état d'un joueur
+  updateState: (id: string) =>
+    api.patch(`${PLAYERS_ENDPOINT}/state/${id}`),
+
+  // Supprimer une inscription (sans supprimer le joueur)
+  deleteInscription: (inscriptionId: string) =>
+    api.delete(`${PLAYERS_ENDPOINT}/inscriptions/${inscriptionId}`),
+
+  // Supprimer un joueur
+  delete: (id: string) =>
+    api.delete(`${PLAYERS_ENDPOINT}/${id}`),
+
+  // Rechercher des joueurs
+  search: (query: string, params?: { tournoiId?: string }) =>
+    api.get(`${PLAYERS_ENDPOINT}/search?q=${query}`, { params }),
 };

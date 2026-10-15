@@ -1,5 +1,5 @@
 // pages/admin/AdminInformations.tsx
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   Search, Plus, Loader, AlertCircle, MoreVertical,
   Eye, Edit, Trash2, ChevronLeft, ChevronRight,
@@ -21,6 +21,10 @@ import { useAdminToast } from "@/components/ui/AdminToast";
 import { useInformations } from "@/hooks/useAdminQueries";
 import infoService from "@/api/services/infoService";
 import { InfoDisplay } from "@/data/models/Info";
+import { useParams } from "react-router-dom";
+import { useTournament } from "@/contexts/TournamentContext";
+
+const EMPTY_INFOS: InfoDisplay[] = [];
 
 // ============================================
 // IMAGE PLACEHOLDER
@@ -324,9 +328,21 @@ const DeleteInfoModal = ({
 
 const AdminInformations = () => {
   const toast = useAdminToast();
-  const { data: infos = [], isLoading, isError, error, refetch } = useInformations();
-  const [filteredInfos, setFilteredInfos] = useState<InfoDisplay[]>([]);
+  const { tournoiId: paramTournoiId } = useParams<{ tournoiId: string }>();
+  const { activeTournoi } = useTournament();
+  const effectiveTournoiId = paramTournoiId || activeTournoi?.id;
+
+  const { data: queryInfos, isLoading, isError, error, refetch } = useInformations(effectiveTournoiId);
+  const infos = queryInfos ?? EMPTY_INFOS;
   const [search, setSearch] = useState("");
+  const filteredInfos = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return infos;
+    return infos.filter((info) =>
+      info.title.toLowerCase().includes(query)
+      || info.desc.toLowerCase().includes(query)
+    );
+  }, [infos, search]);
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
@@ -339,25 +355,13 @@ const AdminInformations = () => {
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
-  useEffect(() => {
-    if (!search.trim()) {
-      setFilteredInfos(infos);
-    } else {
-      const q = search.toLowerCase();
-      setFilteredInfos(infos.filter(i =>
-        i.title.toLowerCase().includes(q) ||
-        i.desc.toLowerCase().includes(q)
-      ));
-    }
-    setCurrentPage(1);
-  }, [search, infos]);
-
   const loadData = () => refetch();
 
   const totalPages = Math.ceil(filteredInfos.length / itemsPerPage);
+  const visiblePage = Math.min(currentPage, Math.max(totalPages, 1));
   const paginatedInfos = filteredInfos.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
+    (visiblePage - 1) * itemsPerPage,
+    visiblePage * itemsPerPage
   );
 
   const handleView = (info: InfoDisplay) => { setSelectedInfo(info); setShowViewDialog(true); };
@@ -450,7 +454,10 @@ const AdminInformations = () => {
             placeholder="Rechercher une information..."
             className="pl-9 text-sm"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setCurrentPage(1);
+            }}
           />
         </div>
       </div>
@@ -464,7 +471,10 @@ const AdminInformations = () => {
             </p>
             {search ? (
             <button
-                onClick={() => setSearch("")}
+                onClick={() => {
+                  setSearch("");
+                  setCurrentPage(1);
+                }}
                 className="px-4 py-2 bg-primary text-white text-sm rounded-lg hover:bg-primary/90 transition-colors"
             >
                 Réinitialiser
@@ -544,18 +554,18 @@ const AdminInformations = () => {
             <div className="flex items-center justify-between bg-white rounded-xl border border-gray-100 shadow-sm px-5 py-3">
                 <p className="text-xs text-gray-500">
                 Affichage{" "}
-                <span className="font-medium text-[#1E293B]">{(currentPage - 1) * itemsPerPage + 1}</span>{" "}
+                <span className="font-medium text-[#1E293B]">{(visiblePage - 1) * itemsPerPage + 1}</span>{" "}
                 à{" "}
                 <span className="font-medium text-[#1E293B]">
-                    {Math.min(currentPage * itemsPerPage, filteredInfos.length)}
+                    {Math.min(visiblePage * itemsPerPage, filteredInfos.length)}
                 </span>{" "}
                 sur{" "}
                 <span className="font-medium text-[#1E293B]">{filteredInfos.length}</span>
                 </p>
                 <div className="flex items-center gap-2">
                 <button
-                    onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
-                    disabled={currentPage === 1}
+                    onClick={() => setCurrentPage(visiblePage - 1)}
+                    disabled={visiblePage === 1}
                     className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
                 >
                     <ChevronLeft className="w-4 h-4" />
@@ -565,15 +575,15 @@ const AdminInformations = () => {
                     key={page}
                     onClick={() => setCurrentPage(page)}
                     className={`w-8 h-8 rounded-lg text-xs font-medium transition-colors ${
-                        currentPage === page ? "bg-primary text-white" : "text-gray-600 hover:bg-gray-100"
+                        visiblePage === page ? "bg-primary text-white" : "text-gray-600 hover:bg-gray-100"
                     }`}
                     >
                     {page}
                     </button>
                 ))}
                 <button
-                    onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))}
-                    disabled={currentPage === totalPages}
+                    onClick={() => setCurrentPage(visiblePage + 1)}
+                    disabled={visiblePage === totalPages}
                     className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
                 >
                     <ChevronRight className="w-4 h-4" />

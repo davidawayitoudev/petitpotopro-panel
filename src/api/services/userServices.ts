@@ -8,6 +8,8 @@ import {
 } from '@/data/models/User';
 import axios from 'axios';
 import { userEndpoints } from '../endpoints/users';
+import api from '../config/axios';
+import { accountEndpoints } from '../endpoints/accounts';
 
 class UserService {
     // ============================================
@@ -17,18 +19,24 @@ class UserService {
     // Récupérer tous les utilisateurs
     async getAllUsers(): Promise<UserDisplay[]> {
         try {
-            const response = await userEndpoints.getAll();
+            let users: any[] = [];
+            try {
+                const response = await userEndpoints.getAll();
+                users = response.data?.data || response.data || [];
+            } catch (userErr: any) {
+                // Fallback sur /accounts si la route /users n'existe plus
+                if (userErr.response?.status === 404) {
+                    const accResponse = await api.get('/accounts');
+                    users = accResponse.data?.data || accResponse.data || [];
+                } else {
+                    throw userErr;
+                }
+            }
             
-            console.log('API Response:', response.data);
-            
-            const users = response.data.data || response.data;
-            
-            return users.map((user: User) => transformUserForDisplay(user));
+            return Array.isArray(users) ? users.map((user: User) => transformUserForDisplay(user)) : [];
         } catch (error) {
-            console.error('Erreur détaillée:', error);
+            console.error('Erreur chargement utilisateurs:', error);
             if (axios.isAxiosError(error)) {
-                console.error('Status:', error.response?.status);
-                console.error('Data:', error.response?.data);
                 throw new Error(error.response?.data?.message || 'Erreur lors du chargement des utilisateurs');
             }
             throw error;
@@ -158,6 +166,30 @@ class UserService {
             return response.data.data || response.data;
         } catch (error) {
             console.error('Erreur activation utilisateur:', error);
+            throw error;
+        }
+    }
+
+    async updateAccountRole(id: string, role: 'SUPER_ADMIN' | 'ORGANISATION'): Promise<void> {
+        try {
+            await accountEndpoints.updateRole(id, role);
+        } catch (error) {
+            console.error('Erreur changement de rôle:', error);
+            if (axios.isAxiosError(error)) {
+                throw new Error(error.response?.data?.message || 'Erreur lors du changement de rôle');
+            }
+            throw error;
+        }
+    }
+
+    async updateAccountStatus(id: string, status: 'ACTIVE' | 'BLOCKED'): Promise<void> {
+        try {
+            await accountEndpoints.updateStatus(id, status);
+        } catch (error) {
+            console.error('Erreur changement de statut du compte:', error);
+            if (axios.isAxiosError(error)) {
+                throw new Error(error.response?.data?.message || 'Erreur lors du changement de statut');
+            }
             throw error;
         }
     }

@@ -1,544 +1,1208 @@
-// pages/admin/Dashboard.tsx
-import { useState, useEffect } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
-  TrendingUp, TrendingDown, DollarSign, Award,
-  RefreshCw, Download, Wallet, ArrowUpRight,
-  ArrowDownRight, Loader, AlertCircle, Trophy,
-  BarChart2, Activity, Percent
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { toast } from "sonner";
-import * as XLSX from "xlsx";
+  Activity,
+  AlertCircle,
+  ArrowDownLeft,
+  ArrowDownRight,
+  ArrowUpRight,
+  Building2,
+  ChevronDown,
+  CircleDollarSign,
+  Clock3,
+  Flag,
+  MapPin,
+  RefreshCw,
+  Ticket,
+  Trophy,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
+import { formatDistanceToNow, format } from 'date-fns';
+import { fr } from 'date-fns/locale';
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { useAdminAuth } from '@/contexts/AdminAuthContext';
+import { useTournament } from '@/contexts/TournamentContext';
+import { useTournamentStore } from '@/stores/tournamentStore';
+import {
+  DashboardKpi,
+  OrganizationDashboardStats,
+  OrganizationDashboardRange,
+  PlatformDashboardRange,
+  SuperAdminDashboardStats,
+} from '@/data/models/Dashboard';
+import {
+  useOrganizationDashboardStats,
+  useSuperAdminDashboardStats,
+} from '@/hooks/useDashboardStats';
 
-// Services
-import reportService from "@/api/services/reportService";
+/* ──────────────────────────────────────────────────────────────
+   Design tokens
+   Concept : le tableau d'affichage d'un stade.
+   - Un seul élément fort : le bandeau « pelouse » (rayures de tonte + traits du terrain).
+   - Tout le reste est calme : surfaces plates, filets fins, chiffres en police « signalétique ».
+   Le mode sombre s'active avec la classe `dark` sur un ancêtre (darkMode: 'class').
+   ────────────────────────────────────────────────────────────── */
+const styles = `
+.pp {
+  --pp-surface: #ffffff;
+  --pp-sunken: #f4f7f3;
+  --pp-ink: #0c1a14;
+  --pp-ink-2: #5a6a61;
+  --pp-line: #dce4dd;
+  --pp-grass: #0e9f5c;
+  --pp-red: #d93a41;
+  --pp-blue: #3866e6;
+  --pp-card: #e0a000;
+  --pp-on-ink: #ffffff;
+  font-family: 'DM Sans', sans-serif;
+  color: var(--pp-ink);
+}
+.dark .pp {
+  --pp-surface: rgba(255, 255, 255, 0.04);
+  --pp-sunken: rgba(255, 255, 255, 0.03);
+  --pp-ink: #eaf2ee;
+  --pp-ink-2: #93a59b;
+  --pp-line: rgba(255, 255, 255, 0.1);
+  --pp-grass: #33e09a;
+  --pp-red: #ff7c82;
+  --pp-blue: #6c93ff;
+  --pp-card: #ffc93c;
+  --pp-on-ink: #07120d;
+}
+.pp *:focus-visible { outline: 2px solid var(--pp-grass); outline-offset: 2px; }
+.pp-display { font-family: 'DM Sans', sans-serif; letter-spacing: 0.01em; }
+.pp-num { font-variant-numeric: tabular-nums; }
+.pp-muted { color: var(--pp-ink-2); }
+.pp-bc { border-color: var(--pp-line); }
+.pp-divide > * { border-color: var(--pp-line); }
+.pp-up { color: var(--pp-grass); }
+.pp-down { color: var(--pp-red); }
+.pp-track { background: var(--pp-line); }
+.pp-skel { background: var(--pp-line); border-radius: 10px; }
+.pp-panel { background: var(--pp-surface); border: 1px solid var(--pp-line); border-radius: 14px; }
+.pp-sunken { background: var(--pp-sunken); }
+.pp-select, .pp-btn {
+  background: var(--pp-surface); border: 1px solid var(--pp-line); border-radius: 10px;
+  color: var(--pp-ink); font-size: 14px; font-weight: 600; transition: border-color .15s;
+}
+.pp-select:hover, .pp-btn:hover { border-color: var(--pp-grass); }
+.pp-strip { background: var(--pp-surface); border: 1px solid var(--pp-line); border-radius: 14px; overflow: hidden; }
+.pp-strip > div { margin: -1px 0 0 -1px; width: calc(100% + 1px); }
+.pp-cell { border: solid var(--pp-line); border-width: 1px 0 0 1px; }
+.pp-hero {
+  --pp-grass: #4cf0a2;
+  --pp-red: #ff8f94;
+  background-color: #0b3f2f;
+  background-image: repeating-linear-gradient(90deg, rgba(255,255,255,0.035) 0 72px, rgba(255,255,255,0) 72px 144px);
+  color: #f2fbf6;
+  border-radius: 18px;
+}
+`;
 
-// Types
-import { ReportDisplay } from "@/data/models/Report";
+/* ──────────────────────────────────────────────────────────────
+   Helpers
+   ────────────────────────────────────────────────────────────── */
+const money = (value: number): string =>
+  `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(value || 0)} FCFA`;
 
-// ─────────────────────────────────────────────
-// PALETTE
-// Vert    : #006B3F  (bg léger : #E8F5EE)
-// Rouge   : #D21034  (bg léger : #FDEAEA)
-// Jaune   : #FFCB00  (bg léger : #FFFBEA)
-// Bleu    : #1D4ED8  (bg léger : #EFF6FF)
-// Texte   : #1E293B
-// Gris    : #64748B / #F1F5F9 / #E2E8F0
-// ─────────────────────────────────────────────
+const count = (value: number): string =>
+  new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(value || 0);
 
-// ── STAT CARD ──────────────────────────────────
-const StatCard = ({
-  title, value, icon: Icon,
-  iconBg, iconColor, badge, badgeBg, badgeColor,
+const axisTick = (value: number): string => {
+  if (Math.abs(value) >= 1_000_000) return `${(value / 1_000_000).toFixed(1).replace('.0', '')} M`;
+  if (Math.abs(value) >= 1_000) return `${Math.round(value / 1_000)} k`;
+  return String(value);
+};
+
+const safeDate = (date?: string | null): Date | null => {
+  if (!date) return null;
+  const parsed = new Date(date);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
+
+const relativeDate = (date: string): string => {
+  const parsed = safeDate(date);
+  return parsed ? formatDistanceToNow(parsed, { addSuffix: true, locale: fr }) : 'Date inconnue';
+};
+
+const dateLabel = (date: string): string => {
+  const parsed = safeDate(date);
+  return parsed ? format(parsed, 'dd MMM', { locale: fr }) : date;
+};
+
+const TRANSACTION_LABEL: Record<string, string> = {
+  DEPOT: 'Dépôt',
+  RETRAIT: 'Retrait',
+  GAIN: 'Gain',
+};
+
+const getRequestErrorMessage = (error: unknown): string => {
+  if (error && typeof error === 'object' && 'response' in error) {
+    const response = error.response;
+    if (response && typeof response === 'object' && 'data' in response) {
+      const data = response.data;
+      if (data && typeof data === 'object' && 'message' in data) {
+        const message = data.message;
+        if (typeof message === 'string') return message;
+        if (Array.isArray(message)) return message.join(', ');
+      }
+      if (response && typeof response === 'object' && 'status' in response && response.status === 403) {
+        return 'Le serveur a refusé l’accès aux statistiques pour ce rôle. Vérifiez les permissions de l’endpoint pour ORGANIZER.';
+      }
+    }
+  }
+  return error instanceof Error ? error.message : 'Une erreur est survenue.';
+};
+
+/** Le chiffre du bandeau « roule » vers sa valeur, comme un tableau de score. Respecte prefers-reduced-motion. */
+const useCountUp = (target: number, duration = 1000): number => {
+  const [value, setValue] = useState(0);
+  const from = useRef(0);
+
+  useEffect(() => {
+    const safe = Number.isFinite(target) ? target : 0;
+    const reduce =
+      typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) {
+      from.current = safe;
+      setValue(safe);
+      return;
+    }
+    const origin = from.current;
+    const start = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const progress = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const current = Math.round(origin + (safe - origin) * eased);
+      from.current = current;
+      setValue(current);
+      if (progress < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, duration]);
+
+  return value;
+};
+
+/* ──────────────────────────────────────────────────────────────
+   Briques d'interface
+   ────────────────────────────────────────────────────────────── */
+const PitchLines = () => (
+  <svg
+    aria-hidden="true"
+    className="pointer-events-none absolute inset-0 h-full w-full"
+    viewBox="0 0 800 320"
+    preserveAspectRatio="xMidYMid slice"
+    fill="none"
+    stroke="rgba(255,255,255,0.1)"
+    strokeWidth="2"
+  >
+    <rect x="16" y="16" width="768" height="288" rx="4" />
+    <line x1="400" y1="16" x2="400" y2="304" />
+    <circle cx="400" cy="160" r="56" />
+    <circle cx="400" cy="160" r="3" fill="rgba(255,255,255,0.1)" />
+    <rect x="16" y="86" width="104" height="148" />
+    <rect x="16" y="124" width="36" height="72" />
+    <rect x="680" y="86" width="104" height="148" />
+    <rect x="748" y="124" width="36" height="72" />
+  </svg>
+);
+
+const Panel = ({
+  title,
+  subtitle,
+  action,
+  className = '',
+  children,
 }: {
-  title: string; value: string; icon: any;
-  iconBg: string; iconColor: string;
-  badge?: string; badgeBg?: string; badgeColor?: string;
+  title: string;
+  subtitle?: string;
+  action?: ReactNode;
+  className?: string;
+  children: ReactNode;
 }) => (
-  <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 flex flex-col gap-4">
-    <div className="flex items-center justify-between">
-      <span className="text-xs font-semibold uppercase tracking-widest text-[#64748B]">{title}</span>
-      <div className="w-9 h-9 rounded-lg flex items-center justify-center" style={{ backgroundColor: iconBg }}>
-        <Icon className="w-4 h-4" style={{ color: iconColor }} />
+  <section className={`pp-panel p-5 sm:p-6 ${className}`}>
+    <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2 className="pp-display text-[24px] font-bold leading-none">{title}</h2>
+        {subtitle && <p className="pp-muted mt-1.5 text-[13px]">{subtitle}</p>}
       </div>
+      {action}
     </div>
-    <div className="flex items-end justify-between">
-      <p className="text-2xl font-bold text-[#1E293B] leading-none">{value}</p>
-      {badge && (
-        <span className="text-xs font-semibold px-2 py-0.5 rounded-full" style={{ backgroundColor: badgeBg, color: badgeColor }}>
-          {badge}
-        </span>
+    {children}
+  </section>
+);
+
+const RangeToggle = <T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T;
+  options: Array<{ value: T; label: string }>;
+  onChange: (value: T) => void;
+}) => (
+  <div className="pp-bc flex rounded-[10px] border p-0.5" role="group" aria-label="Période">
+    {options.map((option) => {
+      const active = value === option.value;
+      return (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={active}
+          onClick={() => onChange(option.value)}
+          className={`rounded-[8px] px-3 py-1.5 text-xs font-semibold transition ${active ? '' : 'pp-muted hover:opacity-80'}`}
+          style={active ? { background: 'var(--pp-ink)', color: 'var(--pp-on-ink)' } : undefined}
+        >
+          {option.label}
+        </button>
+      );
+    })}
+  </div>
+);
+
+const Header = ({
+  title,
+  description,
+  onRefresh,
+  refreshing,
+  updatedAt,
+  controls,
+}: {
+  title: string;
+  description: string;
+  onRefresh: () => void;
+  refreshing: boolean;
+  updatedAt?: string;
+  controls?: ReactNode;
+}) => (
+  <header className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
+    <div className="min-w-0">
+      <h1 className="pp-display text-[44px] font-extrabold leading-[0.95] sm:text-[56px]">{title}</h1>
+      <p className="pp-muted mt-2 text-sm">{description}</p>
+    </div>
+    <div className="flex flex-wrap items-center gap-3">
+      {controls}
+      {updatedAt && (
+        <p className="pp-muted hidden text-xs sm:block">Mis à jour {relativeDate(updatedAt)}</p>
       )}
+      <button
+        type="button"
+        onClick={onRefresh}
+        disabled={refreshing}
+        className="pp-btn inline-flex items-center gap-2 px-3.5 py-2.5 disabled:opacity-60"
+      >
+        <RefreshCw className={`h-4 w-4 ${refreshing ? 'motion-safe:animate-spin' : ''}`} />
+        Actualiser
+      </button>
     </div>
-  </div>
+  </header>
 );
 
-// ── SECTION TITLE ───────────────────────────────
-const SectionTitle = ({ children }: { children: React.ReactNode }) => (
-  <h2 className="text-xs font-bold uppercase tracking-widest text-[#64748B] mb-3">{children}</h2>
-);
-
-// ── ROW (label / valeur) ────────────────────────
-const Row = ({
-  label, value, valueColor = "#1E293B", bold = false, borderTop = false,
-}: {
-  label: string; value: string; valueColor?: string; bold?: boolean; borderTop?: boolean;
-}) => (
-  <div className={`flex items-center justify-between py-2.5 ${borderTop ? "border-t border-[#E2E8F0] mt-1" : "border-b border-[#F1F5F9]"}`}>
-    <span className={`text-sm ${bold ? "font-semibold text-[#1E293B]" : "text-[#64748B]"}`}>{label}</span>
-    <span className={`text-sm ${bold ? "font-bold" : "font-medium"}`} style={{ color: valueColor }}>{value}</span>
-  </div>
-);
-
-// ── RÉSULTAT BADGE ──────────────────────────────
-const ResultBadge = ({ count, label, bg, color }: { count: number; label: string; bg: string; color: string }) => (
-  <div className="flex flex-col items-center justify-center rounded-lg py-2.5 px-3" style={{ backgroundColor: bg }}>
-    <span className="text-xl font-bold" style={{ color }}>{count}</span>
-    <span className="text-xs font-medium mt-0.5" style={{ color }}>{label}</span>
-  </div>
-);
-
-// ── PROGRESS BAR ────────────────────────────────
-const Bar = ({ label, value, max, color }: { label: string; value: number; max: number; color: string }) => {
-  const pct = max > 0 ? Math.round((value / max) * 100) : 0;
+const Trend = ({ pct }: { pct: number }) => {
+  const up = (pct ?? 0) >= 0;
+  const Icon = up ? ArrowUpRight : ArrowDownRight;
   return (
-    <div className="space-y-1.5">
-      <div className="flex justify-between text-xs">
-        <span className="text-[#64748B] font-medium">{label}</span>
-        <span className="font-semibold text-[#1E293B]">
-          {value.toLocaleString("fr-FR")} FCFA
-          <span className="text-[#64748B] font-normal ml-1">({pct}%)</span>
-        </span>
-      </div>
-      <div className="h-2 bg-[#F1F5F9] rounded-full overflow-hidden">
-        <div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, backgroundColor: color }} />
-      </div>
+    <span className={`inline-flex items-center gap-0.5 text-xs font-semibold ${up ? 'pp-up' : 'pp-down'}`}>
+      <Icon className="h-3.5 w-3.5" />
+      {up ? '+' : ''}
+      {pct ?? 0} %
+    </span>
+  );
+};
+
+const Sparkline = ({
+  values,
+  color,
+  className = 'h-10 w-24',
+}: {
+  values: number[];
+  color: string;
+  className?: string;
+}) => {
+  const id = `spark-${useId().replace(/:/g, '')}`;
+  if (!values?.length) return null;
+  return (
+    <div className={`shrink-0 ${className}`} aria-hidden="true">
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart data={values.map((value, index) => ({ index, value }))}>
+          <defs>
+            <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" style={{ stopColor: color, stopOpacity: 0.3 }} />
+              <stop offset="100%" style={{ stopColor: color, stopOpacity: 0 }} />
+            </linearGradient>
+          </defs>
+          <Area
+            type="monotone"
+            dataKey="value"
+            stroke={color}
+            strokeWidth={2}
+            fill={`url(#${id})`}
+            isAnimationActive={false}
+          />
+        </AreaChart>
+      </ResponsiveContainer>
     </div>
   );
 };
 
-// ── EXPORT EXCEL ────────────────────────────────
-const exportToExcel = (report: ReportDisplay) => {
-  const wb = XLSX.utils.book_new();
-  const period = `${report.period.fromFormatted} – ${report.period.toFormatted}`;
+const Stat = ({
+  label,
+  value,
+  icon: Icon,
+  unit,
+  trendPct,
+  sparkline,
+  className = '',
+}: {
+  label: string;
+  value: number;
+  icon: LucideIcon;
+  unit?: string;
+  trendPct?: number;
+  sparkline?: number[];
+  className?: string;
+}) => (
+  <div className={`pp-cell min-w-0 p-5 ${className}`}>
+    <div className="flex items-center justify-between gap-2">
+      <p className="pp-muted text-[13px] font-medium">{label}</p>
+      <Icon className="pp-muted h-4 w-4 shrink-0" />
+    </div>
+    <div className="mt-3 flex items-end justify-between gap-3">
+      <div className="min-w-0">
+        <p className="pp-display pp-num truncate text-[38px] font-bold leading-none">
+          {count(value)}
+          {unit && <span className="pp-muted ml-1.5 text-base font-semibold">{unit}</span>}
+        </p>
+        {trendPct !== undefined && (
+          <div className="mt-2">
+            <Trend pct={trendPct} />
+          </div>
+        )}
+      </div>
+      {sparkline && sparkline.length > 0 && (
+        <Sparkline
+          values={sparkline}
+          color={(trendPct ?? 0) >= 0 ? 'var(--pp-grass)' : 'var(--pp-red)'}
+          className="h-9 w-20"
+        />
+      )}
+    </div>
+  </div>
+);
 
-  const roi = report.summary.totalBetsAmount > 0
-    ? ((report.summary.netProfit / report.summary.totalBetsAmount) * 100).toFixed(1) + "%"
-    : "0%";
-  const convRate = report.depositsWithdrawals.totalDeposits > 0
-    ? ((report.summary.totalBetsAmount / report.depositsWithdrawals.totalDeposits) * 100).toFixed(1) + "%"
-    : "0%";
-  const totalCoupons = report.bettingActivity.coupons.winCount + report.bettingActivity.coupons.loseCount;
-  const miseMoy = totalCoupons > 0
-    ? Math.round(report.bettingActivity.coupons.totalBetsAmount / totalCoupons).toLocaleString("fr-FR") + " FCFA"
-    : "0 FCFA";
-
-  // Feuille 1 : Résumé
-  const ws1 = XLSX.utils.aoa_to_sheet([
-    ["RAPPORT FINANCIER – TABLEAU DE BORD", "", "", ""],
-    [`Période : ${period}`, "", "", ""],
-    [`Exporté le : ${new Date().toLocaleDateString("fr-FR")}`, "", "", ""],
-    ["", "", "", ""],
-    ["INDICATEURS CLÉS", "", "", ""],
-    ["Indicateur", "Valeur", "", ""],
-    ["Dépôts nets", report.summary.netDepositsFormatted, "", ""],
-    ["Mises totales", report.summary.totalBetsAmountFormatted, "", ""],
-    ["Gains payés", report.summary.totalGainsPaidFormatted, "", ""],
-    ["Bénéfice net", report.summary.netProfitFormatted, "", ""],
-    ["Taux de réussite", report.summary.winRate, "", ""],
-    ["", "", "", ""],
-    ["DÉPÔTS & RETRAITS", "", "", ""],
-    ["Indicateur", "Montant (FCFA)", "Nb transactions", ""],
-    ["Total dépôts", report.depositsWithdrawals.totalDeposits, report.depositsWithdrawals.depositsCount, ""],
-    ["Total retraits", report.depositsWithdrawals.totalWithdrawals, report.depositsWithdrawals.withdrawalsCount, ""],
-    ["Dépôts nets", report.depositsWithdrawals.totalDeposits - report.depositsWithdrawals.totalWithdrawals, "", ""],
-    ["", "", "", ""],
-    ["ACTIVITÉ DES PARIS", "", "", ""],
-    ["Type", "Mises (FCFA)", "Gains payés (FCFA)", "G / P / Attente"],
-    ["Coupons normaux", report.bettingActivity.coupons.totalBetsAmount, report.bettingActivity.coupons.totalGainsPaid, `${report.bettingActivity.coupons.winCount} G · ${report.bettingActivity.coupons.loseCount} P · ${report.bettingActivity.coupons.pendingCount} Att.`],
-    ["Coupons tournoi", report.bettingActivity.tournoiCoupons.totalBetsAmount, report.bettingActivity.tournoiCoupons.totalGainsPaid, `${report.bettingActivity.tournoiCoupons.winCount} G · ${report.bettingActivity.tournoiCoupons.loseCount} P · ${report.bettingActivity.tournoiCoupons.pendingCount} Att.`],
-    ["TOTAL COMBINÉ", report.bettingActivity.combined.totalBetsAmount, report.bettingActivity.combined.totalGainsPaid, ""],
-    ["", "", "", ""],
-    ["BÉNÉFICE NET", "", "", ""],
-    ["Composante", "Montant (FCFA)", "Impact", ""],
-    ["(+) Dépôts", report.depositsWithdrawals.totalDeposits, "Entrée", ""],
-    ["(-) Pertes coupons", report.netProfit.details.couponsLosses, "Sortie", ""],
-    ["(-) Pertes tournoi", report.netProfit.details.tournoiCouponsLosses, "Sortie", ""],
-    ["= BÉNÉFICE NET", report.summary.netProfit, "Solde final", ""],
-    ["", "", "", ""],
-    ["INDICATEURS DE PERFORMANCE", "", "", ""],
-    ["Indicateur", "Valeur", "", ""],
-    ["ROI", roi, "", ""],
-    ["Taux de conversion dépôts → mises", convRate, "", ""],
-    ["Mise moyenne par pari", miseMoy, "", ""],
-    ["Taux de réussite", report.summary.winRate, "", ""],
-  ]);
-  ws1["!cols"] = [{ wch: 38 }, { wch: 22 }, { wch: 22 }, { wch: 26 }];
-  ws1["!merges"] = [
-    { s: { r: 0, c: 0 }, e: { r: 0, c: 3 } },
-    { s: { r: 1, c: 0 }, e: { r: 1, c: 3 } },
-    { s: { r: 2, c: 0 }, e: { r: 2, c: 3 } },
-  ];
-  XLSX.utils.book_append_sheet(wb, ws1, "Résumé");
-
-  // Feuille 2 : Données brutes
-  const ws2 = XLSX.utils.aoa_to_sheet([
-    ["Catégorie", "Indicateur", "Valeur numérique", "Valeur formatée", "Type", "Période"],
-    ["Dépôts & Retraits", "Total dépôts", report.depositsWithdrawals.totalDeposits, report.depositsWithdrawals.totalDepositsFormatted, "Crédit", period],
-    ["Dépôts & Retraits", "Total retraits", report.depositsWithdrawals.totalWithdrawals, report.depositsWithdrawals.totalWithdrawalsFormatted, "Débit", period],
-    ["Dépôts & Retraits", "Nb dépôts", report.depositsWithdrawals.depositsCount, String(report.depositsWithdrawals.depositsCount), "Compte", period],
-    ["Dépôts & Retraits", "Nb retraits", report.depositsWithdrawals.withdrawalsCount, String(report.depositsWithdrawals.withdrawalsCount), "Compte", period],
-    ["Dépôts & Retraits", "Dépôts nets", report.depositsWithdrawals.totalDeposits - report.depositsWithdrawals.totalWithdrawals, report.depositsWithdrawals.netDepositsFormatted, "Solde", period],
-    ["Paris – Coupons", "Mises totales", report.bettingActivity.coupons.totalBetsAmount, report.bettingActivity.coupons.totalBetsAmountFormatted, "Mise", period],
-    ["Paris – Coupons", "Gains payés", report.bettingActivity.coupons.totalGainsPaid, report.bettingActivity.coupons.totalGainsPaidFormatted, "Gain", period],
-    ["Paris – Coupons", "Gagnés", report.bettingActivity.coupons.winCount, String(report.bettingActivity.coupons.winCount), "Résultat", period],
-    ["Paris – Coupons", "Perdus", report.bettingActivity.coupons.loseCount, String(report.bettingActivity.coupons.loseCount), "Résultat", period],
-    ["Paris – Coupons", "En attente", report.bettingActivity.coupons.pendingCount, String(report.bettingActivity.coupons.pendingCount), "Résultat", period],
-    ["Paris – Tournoi", "Mises totales", report.bettingActivity.tournoiCoupons.totalBetsAmount, report.bettingActivity.tournoiCoupons.totalBetsAmountFormatted, "Mise", period],
-    ["Paris – Tournoi", "Gains payés", report.bettingActivity.tournoiCoupons.totalGainsPaid, report.bettingActivity.tournoiCoupons.totalGainsPaidFormatted, "Gain", period],
-    ["Paris – Tournoi", "Gagnés", report.bettingActivity.tournoiCoupons.winCount, String(report.bettingActivity.tournoiCoupons.winCount), "Résultat", period],
-    ["Paris – Tournoi", "Perdus", report.bettingActivity.tournoiCoupons.loseCount, String(report.bettingActivity.tournoiCoupons.loseCount), "Résultat", period],
-    ["Paris – Tournoi", "En attente", report.bettingActivity.tournoiCoupons.pendingCount, String(report.bettingActivity.tournoiCoupons.pendingCount), "Résultat", period],
-    ["Bénéfice", "Dépôts", report.depositsWithdrawals.totalDeposits, report.netProfit.details.depositsFormatted, "Entrée", period],
-    ["Bénéfice", "Pertes coupons", report.netProfit.details.couponsLosses, report.netProfit.details.couponsLossesFormatted, "Sortie", period],
-    ["Bénéfice", "Pertes tournoi", report.netProfit.details.tournoiCouponsLosses, report.netProfit.details.tournoiCouponsLossesFormatted, "Sortie", period],
-    ["Bénéfice", "Bénéfice net", report.summary.netProfit, report.summary.netProfitFormatted, "Solde", period],
-    ["Performance", "ROI", report.summary.totalBetsAmount > 0 ? report.summary.netProfit / report.summary.totalBetsAmount : 0, roi, "Ratio", period],
-    ["Performance", "Taux de réussite", report.summary.winRate, report.summary.winRate, "Ratio", period],
-    ["Performance", "Mise moyenne", totalCoupons > 0 ? Math.round(report.bettingActivity.coupons.totalBetsAmount / totalCoupons) : 0, miseMoy, "Montant", period],
-  ]);
-  ws2["!cols"] = [{ wch: 20 }, { wch: 28 }, { wch: 20 }, { wch: 22 }, { wch: 12 }, { wch: 28 }];
-  ws2["!autofilter"] = { ref: "A1:F1" };
-  XLSX.utils.book_append_sheet(wb, ws2, "Données brutes");
-
-  XLSX.writeFile(wb, `rapport_${new Date().toISOString().split("T")[0]}.xlsx`);
+const SplitBar = ({
+  segments,
+}: {
+  segments: Array<{ label: string; value: number; color: string }>;
+}) => {
+  const total = segments.reduce((sum, segment) => sum + segment.value, 0);
+  return (
+    <div>
+      <div
+        className="pp-track flex h-2.5 gap-[2px] overflow-hidden rounded-full"
+        role="img"
+        aria-label={segments.map((segment) => `${segment.label} : ${segment.value}`).join(', ')}
+      >
+        {segments.map(
+          (segment) =>
+            segment.value > 0 && (
+              <span
+                key={segment.label}
+                className="h-full"
+                style={{ width: `${(segment.value / total) * 100}%`, background: segment.color }}
+              />
+            ),
+        )}
+      </div>
+      <dl className="mt-4 grid grid-cols-3 gap-3">
+        {segments.map((segment) => (
+          <div key={segment.label}>
+            <dt className="pp-muted flex items-center gap-1.5 text-xs">
+              <span className="h-2 w-2 rounded-full" style={{ background: segment.color }} />
+              {segment.label}
+            </dt>
+            <dd className="pp-display pp-num mt-1 text-[28px] font-bold leading-none">{count(segment.value)}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
 };
 
-// ─────────────────────────────────────────────
-// COMPOSANT PRINCIPAL
-// ─────────────────────────────────────────────
-const AdminDashboard = () => {
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [report, setReport] = useState<ReportDisplay | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
-  const [activeTab, setActiveTab] = useState<"overview" | "deposits" | "bets" | "profit">("overview");
+const BarList = ({
+  items,
+  format: formatValue = count,
+}: {
+  items: Array<{ id: string; label: string; value: number; hint?: string }>;
+  format?: (value: number) => string;
+}) => {
+  const max = Math.max(...items.map((item) => item.value), 1);
+  return (
+    <ol className="space-y-4">
+      {items.map((item, index) => (
+        <li key={item.id}>
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="truncate text-sm font-semibold">{item.label}</p>
+            <p className="pp-num shrink-0 text-sm font-semibold">{formatValue(item.value)}</p>
+          </div>
+          <div className="pp-track mt-2 h-1.5 overflow-hidden rounded-full">
+            <div
+              className="h-full rounded-full"
+              style={{
+                width: `${(item.value / max) * 100}%`,
+                background: index === 0 ? 'var(--pp-grass)' : 'var(--pp-ink-2)',
+                opacity: index === 0 ? 1 : 0.55,
+              }}
+            />
+          </div>
+          {item.hint && <p className="pp-muted mt-1 text-xs">{item.hint}</p>}
+        </li>
+      ))}
+    </ol>
+  );
+};
 
-  useEffect(() => { loadReport(); }, []);
+const DashboardTooltip = ({
+  active,
+  payload,
+  label,
+}: {
+  active?: boolean;
+  payload?: Array<{ name?: string; value?: number; color?: string }>;
+  label?: string;
+}) => {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="pp-bc rounded-xl border bg-white px-3 py-2 shadow-xl dark:bg-[#0B1511]">
+      {label && <p className="mb-1 text-xs text-slate-500 dark:text-slate-400">{dateLabel(label)}</p>}
+      {payload.map((item) => (
+        <p key={item.name} className="text-xs font-semibold text-slate-800 dark:text-white">
+          <span className="mr-2 inline-block h-2 w-2 rounded-full" style={{ background: item.color }} />
+          {item.name} : {money(Number(item.value ?? 0))}
+        </p>
+      ))}
+    </div>
+  );
+};
 
-  const loadReport = async (showToast = false) => {
-    try {
-      setLoading(true);
-      const data = await reportService.getReport();
-      setReport(data);
-      setError(null);
-      if (showToast) toast.success("Rapport mis à jour");
-    } catch (err) {
-      setError("Erreur lors du chargement du rapport");
-      console.error(err);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
+const ChartKey = ({ items }: { items: Array<{ label: string; color: string }> }) => (
+  <div className="flex flex-wrap gap-4">
+    {items.map((item) => (
+      <span key={item.label} className="pp-muted inline-flex items-center gap-2 text-xs">
+        <span className="h-0.5 w-4 rounded-full" style={{ background: item.color }} />
+        {item.label}
+      </span>
+    ))}
+  </div>
+);
 
-  const handleRefresh = () => { setRefreshing(true); loadReport(true); };
+const LoadingState = () => (
+  <div className="space-y-6 motion-safe:animate-pulse" aria-busy="true" aria-label="Chargement">
+    <div className="pp-skel h-12 w-72" />
+    <div className="pp-skel h-64 w-full" />
+    <div className="grid gap-4 sm:grid-cols-3">
+      {[0, 1, 2].map((key) => (
+        <div key={key} className="pp-skel h-28" />
+      ))}
+    </div>
+    <div className="grid gap-4 xl:grid-cols-12">
+      <div className="pp-skel h-80 xl:col-span-8" />
+      <div className="pp-skel h-80 xl:col-span-4" />
+    </div>
+  </div>
+);
 
-  const handleExport = () => {
-    if (!report) return;
-    try {
-      exportToExcel(report);
-      toast.success("Rapport Excel exporté avec succès");
-    } catch (err) {
-      console.error(err);
-      toast.error("Erreur lors de l'export");
-    }
-  };
+const ErrorState = ({ message, retry }: { message: string; retry: () => void }) => (
+  <div className="pp-panel flex min-h-64 flex-col items-center justify-center p-8 text-center" role="alert">
+    <AlertCircle className="pp-down mb-3 h-9 w-9" />
+    <p className="pp-display text-2xl font-bold">Impossible de charger les statistiques</p>
+    <p className="pp-muted mt-2 max-w-lg text-sm">{message}</p>
+    <button
+      type="button"
+      onClick={retry}
+      className="mt-5 inline-flex items-center gap-2 rounded-[10px] bg-[#4CF0A2] px-4 py-2.5 text-sm font-semibold text-[#06261B] transition hover:brightness-95"
+    >
+      <RefreshCw className="h-4 w-4" /> Réessayer
+    </button>
+  </div>
+);
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <Loader className="w-10 h-10 animate-spin text-[#006B3F] mx-auto mb-3" />
-          <p className="text-sm text-[#64748B]">Chargement du rapport…</p>
-        </div>
-      </div>
-    );
-  }
+const EmptyState = ({ message }: { message: string }) => (
+  <div className="pp-muted flex min-h-36 flex-col items-center justify-center gap-2 text-center text-sm">
+    <Activity className="h-5 w-5 opacity-60" />
+    <p className="max-w-sm">{message}</p>
+  </div>
+);
 
-  if (error || !report) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <AlertCircle className="w-10 h-10 text-[#D21034] mx-auto mb-3" />
-          <p className="text-sm font-medium text-[#D21034] mb-3">{error}</p>
-          <Button onClick={() => loadReport()} className="bg-[#006B3F] text-white hover:bg-[#005530]">
-            Réessayer
-          </Button>
-        </div>
-      </div>
-    );
-  }
+/* ──────────────────────────────────────────────────────────────
+   Vue Super Admin
+   ────────────────────────────────────────────────────────────── */
+const platformRanges: Array<{ value: PlatformDashboardRange; label: string }> = [
+  { value: '7d', label: '7 j' },
+  { value: '30d', label: '30 j' },
+  { value: '12m', label: '12 mois' },
+];
 
-  const tabs = [
-    { id: "overview" as const,  label: "Vue d'ensemble" },
-    { id: "deposits" as const,  label: "Dépôts & Retraits" },
-    { id: "bets"     as const,  label: "Paris" },
-    { id: "profit"   as const,  label: "Profits" },
+const PlatformHero = ({ kpis }: { kpis: SuperAdminDashboardStats['kpis'] }) => {
+  const gains = useCountUp(kpis.gainsPlateforme.value);
+  const totalDepots = Number.isFinite(kpis.totalDepots.value) ? kpis.totalDepots.value : 0;
+  const totalRetraits = Number.isFinite(kpis.totalRetraits.value) ? kpis.totalRetraits.value : 0;
+  const netDeposits = totalDepots - totalRetraits;
+  const roi = totalDepots > 0 ? (netDeposits / totalDepots) * 100 : null;
+  const flows: Array<{ label: string; value: string; icon: LucideIcon; className?: string }> = [
+    { label: 'Total dépôts', value: money(totalDepots), icon: ArrowDownLeft },
+    { label: 'Total retraits', value: money(totalRetraits), icon: ArrowUpRight },
+    {
+      label: 'Bénéfice net (dépôts − retraits)',
+      value: money(netDeposits),
+      icon: CircleDollarSign,
+      className: netDeposits < 0 ? 'text-[#ff8f94]' : 'text-[#4cf0a2]',
+    },
+    {
+      label: 'ROI (bénéfice net ÷ dépôts)',
+      value: roi === null ? '—' : `${roi.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`,
+      icon: Activity,
+      className: roi !== null && roi < 0 ? 'text-[#ff8f94]' : 'text-[#4cf0a2]',
+    },
   ];
 
-  const totalDepRet = report.depositsWithdrawals.totalDeposits + report.depositsWithdrawals.totalWithdrawals;
-  const roi = report.summary.totalBetsAmount > 0
-    ? ((report.summary.netProfit / report.summary.totalBetsAmount) * 100).toFixed(1) + "%" : "0%";
-  const convRate = report.depositsWithdrawals.totalDeposits > 0
-    ? ((report.summary.totalBetsAmount / report.depositsWithdrawals.totalDeposits) * 100).toFixed(1) + "%" : "0%";
-  const totalCoupons = report.bettingActivity.coupons.winCount + report.bettingActivity.coupons.loseCount;
-  const miseMoy = totalCoupons > 0
-    ? (report.bettingActivity.coupons.totalBetsAmount / totalCoupons).toLocaleString("fr-FR") + " FCFA" : "0 FCFA";
-
   return (
-    <div className="space-y-6 bg-[#F8FAFC] min-h-screen p-6">
-
-      {/* ── EN-TÊTE ── */}
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-xl font-bold text-[#1E293B]">Tableau de bord</h1>
-          <p className="text-xs text-[#64748B] mt-0.5">
-            {report.period.fromFormatted} — {report.period.toFormatted}
+    <section className="pp-hero relative overflow-hidden">
+      <PitchLines />
+      <div className="relative grid gap-8 p-6 sm:p-8 lg:grid-cols-[1.4fr_1fr] lg:gap-12">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-sm text-white/70">
+            <CircleDollarSign className="h-4 w-4" /> Gains de la plateforme
           </p>
+          <p className="pp-display pp-num mt-3 text-[64px] font-extrabold leading-[0.9] sm:text-[96px]">
+            {count(gains)}
+            <span className="ml-2 text-2xl font-bold text-white/60 sm:text-3xl">FCFA</span>
+          </p>
+          <div className="mt-4 flex items-center gap-3">
+            <Trend pct={kpis.gainsPlateforme.trendPct} />
+          </div>
+          <Sparkline
+            values={kpis.gainsPlateforme.sparkline ?? []}
+            color="var(--pp-grass)"
+            className="mt-5 h-16 w-full max-w-md"
+          />
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={handleRefresh}
-            disabled={refreshing}
-            className="flex items-center gap-1.5 text-xs font-medium text-[#64748B] border border-[#E2E8F0] bg-white rounded-lg px-3 py-2 hover:border-[#006B3F] hover:text-[#006B3F] transition-colors"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
-            Actualiser
-          </button>
-          <button
-            onClick={handleExport}
-            className="flex items-center gap-1.5 text-xs font-semibold text-white bg-[#006B3F] rounded-lg px-3 py-2 hover:bg-[#005530] transition-colors"
-          >
-            <Download className="w-3.5 h-3.5" />
-            Exporter Excel
-          </button>
-        </div>
-      </div>
 
-      {/* ── KPI CARDS ── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard title="Dépôts nets"   value={report.summary.netDepositsFormatted}      icon={Wallet}    iconBg="#E8F5EE" iconColor="#006B3F" badge="Solde"      badgeBg="#E8F5EE" badgeColor="#006B3F" />
-        <StatCard title="Mises totales" value={report.summary.totalBetsAmountFormatted}  icon={BarChart2} iconBg="#EFF6FF" iconColor="#1D4ED8" badge="Paris"      badgeBg="#EFF6FF" badgeColor="#1D4ED8" />
-        <StatCard title="Gains payés"   value={report.summary.totalGainsPaidFormatted}   icon={Award}     iconBg="#FFFBEA" iconColor="#B45309" badge="Remboursé"  badgeBg="#FFFBEA" badgeColor="#B45309" />
-        <StatCard
-          title="Bénéfice net"
-          value={report.summary.netProfitFormatted}
-          icon={report.summary.netProfit >= 0 ? TrendingUp : TrendingDown}
-          iconBg={report.summary.netProfit >= 0 ? "#E8F5EE" : "#FDEAEA"}
-          iconColor={report.summary.netProfit >= 0 ? "#006B3F" : "#D21034"}
-          badge={report.summary.winRate}
-          badgeBg={report.summary.netProfit >= 0 ? "#E8F5EE" : "#FDEAEA"}
-          badgeColor={report.summary.netProfit >= 0 ? "#006B3F" : "#D21034"}
-        />
-      </div>
-
-      {/* ── TABS ── */}
-      <div className="flex items-center gap-1 bg-white border border-[#E2E8F0] rounded-xl p-1 w-fit">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setActiveTab(t.id)}
-            className={`text-xs font-semibold px-4 py-2 rounded-lg transition-colors ${
-              activeTab === t.id ? "bg-[#006B3F] text-white" : "text-[#64748B] hover:text-[#1E293B]"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {/* ════════════════════════ TAB : VUE D'ENSEMBLE ════════════════════════ */}
-      {activeTab === "overview" && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-
-          <div className="lg:col-span-2 bg-white border border-[#E2E8F0] rounded-xl p-5">
-            <SectionTitle>Dépôts vs Retraits</SectionTitle>
-            <div className="space-y-4 mt-4">
-              <Bar label="Dépôts"   value={report.depositsWithdrawals.totalDeposits}    max={totalDepRet} color="#006B3F" />
-              <Bar label="Retraits" value={report.depositsWithdrawals.totalWithdrawals} max={totalDepRet} color="#D21034" />
-            </div>
-            <div className="mt-5 pt-4 border-t border-[#E2E8F0] flex justify-between items-center">
-              <span className="text-sm font-semibold text-[#1E293B]">Dépôts nets</span>
-              <span className="text-sm font-bold text-[#006B3F]">{report.depositsWithdrawals.netDepositsFormatted}</span>
-            </div>
-          </div>
-
-          <div className="bg-white border border-[#E2E8F0] rounded-xl p-5">
-            <SectionTitle>Répartition des paris</SectionTitle>
-            <div className="space-y-3 mt-4">
-              {[
-                { label: "Coupons", amount: report.bettingActivity.coupons.totalBetsAmountFormatted, win: report.bettingActivity.coupons.winCount, lose: report.bettingActivity.coupons.loseCount },
-                { label: "Tournoi", amount: report.bettingActivity.tournoiCoupons.totalBetsAmountFormatted, win: report.bettingActivity.tournoiCoupons.winCount, lose: report.bettingActivity.tournoiCoupons.loseCount },
-              ].map((item) => (
-                <div key={item.label} className="flex items-center justify-between p-3 bg-[#F8FAFC] rounded-lg border border-[#E2E8F0]">
-                  <div>
-                    <p className="text-xs font-semibold text-[#64748B] mb-0.5">{item.label}</p>
-                    <p className="text-base font-bold text-[#1E293B]">{item.amount}</p>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-xs text-[#006B3F] font-semibold">{item.win} G</span>
-                    <span className="text-xs text-[#64748B] mx-1">/</span>
-                    <span className="text-xs text-[#D21034] font-semibold">{item.lose} P</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="mt-4 pt-4 border-t border-[#E2E8F0]">
-              <Row label="(+) Dépôts"          value={report.netProfit.details.depositsFormatted}               valueColor="#006B3F" />
-              <Row label="(-) Pertes coupons"   value={report.netProfit.details.couponsLossesFormatted}          valueColor="#D21034" />
-              <Row label="(-) Pertes tournoi"   value={report.netProfit.details.tournoiCouponsLossesFormatted}   valueColor="#D21034" />
-              <Row label="Bénéfice net" value={report.summary.netProfitFormatted}
-                valueColor={report.summary.netProfit >= 0 ? "#006B3F" : "#D21034"} bold borderTop />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ════════════════════════ TAB : DÉPÔTS & RETRAITS ════════════════════════ */}
-      {activeTab === "deposits" && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-white border border-[#E2E8F0] rounded-xl p-5">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="w-8 h-8 rounded-lg bg-[#E8F5EE] flex items-center justify-center">
-                <ArrowUpRight className="w-4 h-4 text-[#006B3F]" />
-              </div>
-              <p className="text-xs font-bold uppercase tracking-widest text-[#64748B]">Dépôts</p>
-            </div>
-            <p className="text-2xl font-bold text-[#006B3F]">{report.depositsWithdrawals.totalDepositsFormatted}</p>
-            <p className="text-xs text-[#64748B] mt-1">{report.depositsWithdrawals.depositsCount} transactions</p>
-          </div>
-
-          <div className="bg-white border border-[#E2E8F0] rounded-xl p-5">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="w-8 h-8 rounded-lg bg-[#FDEAEA] flex items-center justify-center">
-                <ArrowDownRight className="w-4 h-4 text-[#D21034]" />
-              </div>
-              <p className="text-xs font-bold uppercase tracking-widest text-[#64748B]">Retraits</p>
-            </div>
-            <p className="text-2xl font-bold text-[#D21034]">{report.depositsWithdrawals.totalWithdrawalsFormatted}</p>
-            <p className="text-xs text-[#64748B] mt-1">{report.depositsWithdrawals.withdrawalsCount} transactions</p>
-          </div>
-
-          <div className="bg-[#006B3F] rounded-xl p-5">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center">
-                <Wallet className="w-4 h-4 text-white" />
-              </div>
-              <p className="text-xs font-bold uppercase tracking-widest text-white/80">Dépôts nets</p>
-            </div>
-            <p className="text-2xl font-bold text-white">{report.depositsWithdrawals.netDepositsFormatted}</p>
-            <p className="text-xs text-white/70 mt-1">Dépôts − Retraits</p>
-          </div>
-
-          <div className="md:col-span-3 bg-white border border-[#E2E8F0] rounded-xl p-5">
-            <SectionTitle>Statistiques détaillées</SectionTitle>
-            <Row label="Total dépôts"            value={report.depositsWithdrawals.totalDepositsFormatted}   valueColor="#006B3F" />
-            <Row label="Nb transactions dépôts"  value={`${report.depositsWithdrawals.depositsCount} transactions`} />
-            <Row label="Total retraits"           value={report.depositsWithdrawals.totalWithdrawalsFormatted} valueColor="#D21034" />
-            <Row label="Nb transactions retraits" value={`${report.depositsWithdrawals.withdrawalsCount} transactions`} />
-            <Row label="Dépôts nets" value={report.depositsWithdrawals.netDepositsFormatted}
-              valueColor="#006B3F" bold borderTop />
-          </div>
-        </div>
-      )}
-
-      {/* ════════════════════════ TAB : PARIS ════════════════════════ */}
-      {activeTab === "bets" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {[
-            {
-              label: "Coupons normaux", tag: "Standard", tagBg: "#EFF6FF", tagColor: "#1D4ED8",
-              amount: report.bettingActivity.coupons.totalBetsAmountFormatted,
-              gains: report.bettingActivity.coupons.totalGainsPaidFormatted,
-              pending: report.bettingActivity.coupons.pendingCount,
-              win: report.bettingActivity.coupons.winCount,
-              lose: report.bettingActivity.coupons.loseCount,
-            },
-            {
-              label: "Coupons tournoi", tag: "Tournoi", tagBg: "#F5F3FF", tagColor: "#7C3AED",
-              amount: report.bettingActivity.tournoiCoupons.totalBetsAmountFormatted,
-              gains: report.bettingActivity.tournoiCoupons.totalGainsPaidFormatted,
-              pending: report.bettingActivity.tournoiCoupons.pendingCount,
-              win: report.bettingActivity.tournoiCoupons.winCount,
-              lose: report.bettingActivity.tournoiCoupons.loseCount,
-            },
-          ].map((c) => (
-            <div key={c.label} className="bg-white border border-[#E2E8F0] rounded-xl p-5">
-              <div className="flex items-center justify-between mb-4">
-                <SectionTitle>{c.label}</SectionTitle>
-                <span className="text-xs font-semibold px-2 py-0.5 rounded-full" style={{ backgroundColor: c.tagBg, color: c.tagColor }}>{c.tag}</span>
-              </div>
-              <div className="grid grid-cols-2 gap-3 mb-4">
-                <div>
-                  <p className="text-xs text-[#64748B] mb-0.5">Total mises</p>
-                  <p className="text-lg font-bold text-[#1E293B]">{c.amount}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-[#64748B] mb-0.5">Gains payés</p>
-                  <p className="text-lg font-bold text-[#B45309]">{c.gains}</p>
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                <ResultBadge count={c.pending} label="Attente" bg="#FFFBEA" color="#B45309" />
-                <ResultBadge count={c.win}     label="Gagnés"  bg="#E8F5EE" color="#006B3F" />
-                <ResultBadge count={c.lose}    label="Perdus"  bg="#FDEAEA" color="#D21034" />
+        <dl className="flex flex-col justify-center divide-y divide-white/10 self-stretch">
+          {flows.map(({ label, value, icon: Icon, className }) => (
+            <div key={label} className="flex items-center justify-between gap-4 py-4 first:pt-0 last:pb-0">
+              <div className="min-w-0">
+                <dt className="flex items-center gap-2 text-sm text-white/70">
+                  <Icon className="h-4 w-4" /> {label}
+                </dt>
+                <dd className={`pp-display pp-num mt-1.5 truncate text-[32px] font-bold leading-none ${className ?? ''}`}>
+                  {value}
+                </dd>
               </div>
             </div>
           ))}
+        </dl>
+        <p className="text-xs text-white/55 lg:col-span-2">
+          Le bénéfice net affiché correspond aux dépôts moins les retraits sur la période sélectionnée ; le ROI est calculé sur les dépôts.
+        </p>
+      </div>
+    </section>
+  );
+};
 
-          <div className="lg:col-span-2 bg-white border-2 border-[#006B3F] rounded-xl p-5">
-            <SectionTitle>Total combiné</SectionTitle>
-            <div className="grid grid-cols-3 gap-4 mt-3">
-              <div className="text-center p-3 bg-[#F8FAFC] rounded-lg">
-                <p className="text-xs text-[#64748B] mb-1">Mises totales</p>
-                <p className="text-base font-bold text-[#1E293B]">{report.bettingActivity.combined.totalBetsAmountFormatted}</p>
-              </div>
-              <div className="text-center p-3 bg-[#F8FAFC] rounded-lg">
-                <p className="text-xs text-[#64748B] mb-1">Gains payés</p>
-                <p className="text-base font-bold text-[#B45309]">{report.bettingActivity.combined.totalGainsPaidFormatted}</p>
-              </div>
-              <div className="text-center p-3 bg-[#E8F5EE] rounded-lg">
-                <p className="text-xs text-[#006B3F] mb-1 font-medium">Profit</p>
-                <p className="text-base font-bold text-[#006B3F]">{report.bettingActivity.combined.totalProfitFormatted}</p>
-              </div>
-            </div>
-          </div>
+const SuperAdminDashboard = () => {
+  const [range, setRange] = useState<PlatformDashboardRange>('30d');
+  const query = useSuperAdminDashboardStats(range);
+  const stats = query.data;
+
+  if (query.isLoading) return <LoadingState />;
+  if (query.isError || !stats) {
+    return <ErrorState message={getRequestErrorMessage(query.error)} retry={() => void query.refetch()} />;
+  }
+
+  const tournamentsByOrg = [...stats.tournoisParOrganisation]
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 8)
+    .map((organization, index) => ({
+      id: `${organization.nom}-${index}`,
+      label: organization.nom,
+      value: organization.count,
+    }));
+
+  const topOrganizations = stats.topOrganisations.slice(0, 5).map((organization) => ({
+    id: organization.organisationId,
+    label: organization.nom,
+    value: organization.revenus,
+    hint: `${count(organization.nbTournois)} tournoi${organization.nbTournois > 1 ? 's' : ''}`,
+  }));
+
+  return (
+    <div className="space-y-6">
+      <Header
+        title="Vue globale"
+        description="Les indicateurs essentiels de la plateforme, en un regard."
+        updatedAt={stats.generatedAt}
+        refreshing={query.isFetching}
+        onRefresh={() => void query.refetch()}
+        controls={<RangeToggle<PlatformDashboardRange> value={range} options={platformRanges} onChange={setRange} />}
+      />
+
+      <PlatformHero kpis={stats.kpis} />
+
+      <div className="pp-strip">
+        <div className="grid sm:grid-cols-3">
+          <Stat label="Organisations" value={stats.kpis.organisations.value} trendPct={stats.kpis.organisations.trendPct} sparkline={stats.kpis.organisations.sparkline} icon={Building2} />
+          <Stat label="Tournois actifs" value={stats.kpis.tournoisActifs.value} trendPct={stats.kpis.tournoisActifs.trendPct} sparkline={stats.kpis.tournoisActifs.sparkline} icon={Trophy} />
+          <Stat label="Utilisateurs" value={stats.kpis.utilisateurs.value} trendPct={stats.kpis.utilisateurs.trendPct} sparkline={stats.kpis.utilisateurs.sparkline} icon={Users} />
         </div>
-      )}
+      </div>
 
-      {/* ════════════════════════ TAB : PROFITS ════════════════════════ */}
-      {activeTab === "profit" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid gap-4 xl:grid-cols-12">
+        <Panel
+          title="Dépôts et retraits"
+          subtitle="Flux financiers agrégés sur la période"
+          className="xl:col-span-8"
+          action={<ChartKey items={[{ label: 'Dépôts', color: 'var(--pp-grass)' }, { label: 'Retraits', color: 'var(--pp-blue)' }]} />}
+        >
+          {stats.depotsVsRetraits.length ? (
+            <div className="h-72 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={stats.depotsVsRetraits} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="ppDeposits" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" style={{ stopColor: 'var(--pp-grass)', stopOpacity: 0.28 }} />
+                      <stop offset="100%" style={{ stopColor: 'var(--pp-grass)', stopOpacity: 0 }} />
+                    </linearGradient>
+                    <linearGradient id="ppWithdrawals" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" style={{ stopColor: 'var(--pp-blue)', stopOpacity: 0.2 }} />
+                      <stop offset="100%" style={{ stopColor: 'var(--pp-blue)', stopOpacity: 0 }} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid stroke="var(--pp-line)" strokeDasharray="3 5" vertical={false} />
+                  <XAxis dataKey="date" tickFormatter={dateLabel} tickLine={false} axisLine={false} tick={{ fill: 'var(--pp-ink-2)', fontSize: 11 }} />
+                  <YAxis tickFormatter={axisTick} tickLine={false} axisLine={false} tick={{ fill: 'var(--pp-ink-2)', fontSize: 11 }} />
+                  <Tooltip content={<DashboardTooltip />} cursor={{ stroke: 'var(--pp-ink-2)', strokeDasharray: '3 3' }} />
+                  <Area type="monotone" dataKey="depots" name="Dépôts" stroke="var(--pp-grass)" strokeWidth={2.5} fill="url(#ppDeposits)" />
+                  <Area type="monotone" dataKey="retraits" name="Retraits" stroke="var(--pp-blue)" strokeWidth={2.5} fill="url(#ppWithdrawals)" />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <EmptyState message="Aucun mouvement financier sur cette période." />
+          )}
+        </Panel>
 
-          <div className="bg-white border border-[#E2E8F0] rounded-xl p-5">
-            <SectionTitle>Détail du bénéfice net</SectionTitle>
-            <Row label="(+) Dépôts"         value={report.netProfit.details.depositsFormatted}               valueColor="#006B3F" />
-            <Row label="(-) Pertes coupons"  value={report.netProfit.details.couponsLossesFormatted}          valueColor="#D21034" />
-            <Row label="(-) Pertes tournoi"  value={report.netProfit.details.tournoiCouponsLossesFormatted}   valueColor="#D21034" />
-            <Row label="= Bénéfice net" value={report.summary.netProfitFormatted}
-              valueColor={report.summary.netProfit >= 0 ? "#006B3F" : "#D21034"} bold borderTop />
-            <p className="text-xs text-[#64748B] mt-3">
-              Taux de réussite : <span className="font-semibold text-[#1E293B]">{report.summary.winRate}</span>
-            </p>
+        <Panel title="Tournois par organisation" subtitle="Les organisations les plus actives" className="xl:col-span-4">
+          {tournamentsByOrg.length ? <BarList items={tournamentsByOrg} /> : <EmptyState message="Aucune organisation à afficher." />}
+        </Panel>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <Panel title="Tickets" subtitle="Utilisation des tickets">
+          {stats.tickets.total ? (
+            <>
+              <p className="pp-display pp-num mb-5 text-[56px] font-extrabold leading-none">
+                {count(stats.tickets.total)}
+                <span className="pp-muted ml-2 text-base font-semibold">au total</span>
+              </p>
+              <SplitBar
+                segments={[
+                  { label: 'Vendus', value: stats.tickets.vendus, color: 'var(--pp-grass)' },
+                  { label: 'Utilisés', value: stats.tickets.utilises, color: 'var(--pp-blue)' },
+                  { label: 'Expirés', value: stats.tickets.expires, color: 'var(--pp-red)' },
+                ]}
+              />
+            </>
+          ) : (
+            <EmptyState message="Aucun ticket enregistré." />
+          )}
+        </Panel>
+
+        <Panel title="Coupons paris" subtitle="Résultats et mises">
+          <SplitBar
+            segments={[
+              { label: 'Gagnés', value: stats.couponsParis.gagnes, color: 'var(--pp-grass)' },
+              { label: 'Perdus', value: stats.couponsParis.perdus, color: 'var(--pp-red)' },
+              { label: 'En cours', value: stats.couponsParis.enCours, color: 'var(--pp-card)' },
+            ]}
+          />
+          <div className="pp-sunken mt-5 rounded-[10px] p-4">
+            <p className="pp-muted text-xs">Montant total misé</p>
+            <p className="pp-display pp-num mt-1 text-[30px] font-bold leading-none">{money(stats.couponsParis.montantTotalMise)}</p>
           </div>
+        </Panel>
 
-          <div className="bg-white border border-[#E2E8F0] rounded-xl p-5">
-            <SectionTitle>Indicateurs de performance</SectionTitle>
-            <div className="space-y-3 mt-3">
-              {[
-                { icon: Percent,  bg: "#EFF6FF", color: "#1D4ED8",  label: "ROI",                              value: roi      },
-                { icon: Activity, bg: "#E8F5EE", color: "#006B3F",  label: "Taux de conversion (dépôts→mises)", value: convRate },
-                { icon: BarChart2,bg: "#FFFBEA", color: "#B45309",  label: "Mise moyenne par pari",             value: miseMoy  },
-                { icon: Trophy,   bg: "#E8F5EE", color: "#006B3F",  label: "Taux de réussite",                  value: report.summary.winRate },
-              ].map((item) => (
-                <div key={item.label} className="flex items-center justify-between p-3 bg-[#F8FAFC] rounded-lg border border-[#E2E8F0]">
-                  <div className="flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-md flex items-center justify-center" style={{ backgroundColor: item.bg }}>
-                      <item.icon className="w-3.5 h-3.5" style={{ color: item.color }} />
-                    </div>
-                    <span className="text-sm text-[#1E293B] font-medium">{item.label}</span>
+        <Panel title="Coupons tournoi" subtitle="Vue d’ensemble des coupons">
+          <dl className="pp-divide divide-y">
+            {[
+              { label: 'Total des coupons', value: count(stats.couponsTournoi.total) },
+              { label: 'Coupons actifs', value: count(stats.couponsTournoi.actifs) },
+              { label: 'Montant total', value: money(stats.couponsTournoi.montantTotal) },
+            ].map((row) => (
+              <div key={row.label} className="flex items-baseline justify-between gap-3 py-3.5 first:pt-0 last:pb-0">
+                <dt className="pp-muted text-[13px]">{row.label}</dt>
+                <dd className="pp-display pp-num text-[26px] font-bold leading-none">{row.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </Panel>
+
+        <Panel title="Top organisations" subtitle="Classement par revenus">
+          {topOrganizations.length ? <BarList items={topOrganizations} format={money} /> : <EmptyState message="Aucune organisation classée." />}
+        </Panel>
+      </div>
+
+      <Panel title="Dernières transactions" subtitle="Activité financière récente">
+        {stats.dernieresTransactions.length ? (
+          <ul>
+            {stats.dernieresTransactions.slice(0, 8).map((transaction) => {
+              const isDeposit = transaction.type === 'DEPOT';
+              const isGain = transaction.type === 'GAIN';
+              const Icon = isDeposit ? ArrowDownLeft : isGain ? Trophy : ArrowUpRight;
+              const color = isDeposit ? 'var(--pp-grass)' : isGain ? 'var(--pp-card)' : 'var(--pp-red)';
+              return (
+                <li key={transaction.id} className="pp-bc flex items-center gap-4 border-b py-3.5 first:pt-0 last:border-0 last:pb-0">
+                  <span className="pp-bc flex h-9 w-9 shrink-0 items-center justify-center rounded-full border" style={{ color }}>
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">{transaction.utilisateur}</p>
+                    <p className="pp-muted mt-0.5 text-xs">
+                      {TRANSACTION_LABEL[transaction.type] ?? transaction.type}, {relativeDate(transaction.date)}
+                    </p>
                   </div>
-                  <span className="text-sm font-bold" style={{ color: item.color }}>{item.value}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
+                  <p className="pp-display pp-num shrink-0 text-xl font-bold" style={{ color }}>
+                    {isDeposit ? '+' : '−'}
+                    {money(transaction.montant)}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <EmptyState message="Aucune transaction récente." />
+        )}
+      </Panel>
     </div>
   );
 };
 
-export default AdminDashboard;
+/* ──────────────────────────────────────────────────────────────
+   Vue Organisation
+   ────────────────────────────────────────────────────────────── */
+type UpcomingMatch = NonNullable<OrganizationDashboardStats['prochainsMatchs']>[number];
+
+const organizationRanges: Array<{ value: OrganizationDashboardRange; label: string }> = [
+  { value: '7d', label: '7 j' },
+  { value: '30d', label: '30 j' },
+  { value: 'all', label: 'Tout' },
+];
+
+const TeamLogo = ({ logo, name, size = 'sm' }: { logo: string | null; name: string; size?: 'sm' | 'lg' }) => {
+  const [failed, setFailed] = useState(false);
+  const box = size === 'lg' ? 'h-14 w-14 text-lg' : 'h-6 w-6 text-[10px]';
+  return (
+    <span className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/10 font-bold ring-1 ring-black/5 ${box}`} style={{ background: size === 'lg' ? undefined : 'var(--pp-sunken)' }}>
+      {logo && !failed ? (
+        <img src={logo} alt="" className="h-full w-full object-cover" onError={() => setFailed(true)} />
+      ) : (
+        name.slice(0, 1).toUpperCase()
+      )}
+    </span>
+  );
+};
+
+const NextMatchBoard = ({ match, hasTournament }: { match?: UpcomingMatch; hasTournament: boolean }) => {
+  if (!match) {
+    return (
+      <div className="flex items-center justify-center rounded-xl bg-black/25 p-6 text-center text-sm text-white/70 ring-1 ring-white/10">
+        {hasTournament ? 'Aucun match programmé pour ce tournoi.' : 'Sélectionnez un tournoi pour voir son prochain match.'}
+      </div>
+    );
+  }
+  const date = safeDate(match.date);
+  return (
+    <div className="rounded-xl bg-black/25 p-5 ring-1 ring-white/10">
+      <div className="flex items-center justify-between gap-2 text-xs text-white/70">
+        <span>Prochain match</span>
+        <span className="rounded-md bg-white/10 px-2 py-0.5 font-semibold text-white">{match.statut || 'À venir'}</span>
+      </div>
+      <div className="mt-5 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+        {[match.equipeA, match.equipeB].map((team, index) => (
+          <div key={index} className={`flex min-w-0 flex-col items-center gap-2 text-center ${index === 1 ? 'order-3' : 'order-1'}`}>
+            <TeamLogo logo={team.logo} name={team.nom} size="lg" />
+            <p className="w-full truncate text-sm font-semibold">{team.nom}</p>
+          </div>
+        ))}
+        <div className="order-2 text-center">
+          <p className="pp-display pp-num text-[44px] font-extrabold leading-none">{date ? format(date, 'HH:mm') : 'VS'}</p>
+          <p className="mt-1 text-xs text-white/70">{date ? format(date, 'EEE d MMM', { locale: fr }) : 'Date à confirmer'}</p>
+        </div>
+      </div>
+      <div className="mt-5 grid gap-1.5 border-t border-white/10 pt-4 text-xs text-white/70">
+        <p className="flex items-center gap-2"><MapPin className="h-3.5 w-3.5 shrink-0" /> {match.terrain || 'Terrain à confirmer'}</p>
+        <p className="flex items-center gap-2"><Flag className="h-3.5 w-3.5 shrink-0" /> Arbitre : {match.arbitre || 'à confirmer'}</p>
+      </div>
+    </div>
+  );
+};
+
+const OrganizationHero = ({
+  organisation,
+  match,
+  hasTournament,
+  onOpen,
+}: {
+  organisation: OrganizationDashboardStats['organisation'];
+  match?: UpcomingMatch;
+  hasTournament: boolean;
+  onOpen: () => void;
+}) => {
+  const balance = useCountUp(organisation.solde);
+  return (
+    <section className="pp-hero relative overflow-hidden">
+      <PitchLines />
+      <div className="relative grid gap-8 p-6 sm:p-8 lg:grid-cols-[1.2fr_1fr] lg:gap-12">
+        <div className="flex min-w-0 flex-col justify-between gap-8">
+          <div>
+            <p className="flex items-center gap-2 text-sm text-white/70">
+              <Wallet className="h-4 w-4" /> Solde de l’organisation
+            </p>
+            <p className="pp-display pp-num mt-3 text-[64px] font-extrabold leading-[0.9] sm:text-[88px]">
+              {count(balance)}
+              <span className="ml-2 text-2xl font-bold text-white/60 sm:text-3xl">FCFA</span>
+            </p>
+            <p className="mt-3 text-sm text-white/70">{organisation.nom}</p>
+          </div>
+          <div>
+            <button
+              type="button"
+              onClick={onOpen}
+              className="inline-flex items-center gap-2 rounded-[10px] bg-[#4CF0A2] px-4 py-2.5 text-sm font-semibold text-[#06261B] transition hover:brightness-95"
+            >
+              Voir les transactions <ArrowUpRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+        <NextMatchBoard match={match} hasTournament={hasTournament} />
+      </div>
+    </section>
+  );
+};
+
+const MatchRow = ({ match }: { match: UpcomingMatch }) => {
+  const date = safeDate(match.date);
+  return (
+    <li className="pp-bc flex items-start gap-4 border-b py-4 first:pt-0 last:border-0 last:pb-0">
+      <div className="w-12 shrink-0 text-center">
+        <p className="pp-display pp-num text-[32px] font-bold leading-none">{date ? format(date, 'dd') : '—'}</p>
+        <p className="pp-muted mt-0.5 text-xs">{date ? format(date, 'MMM', { locale: fr }) : ''}</p>
+      </div>
+      <div className="min-w-0 flex-1">
+        {[match.equipeA, match.equipeB].map((team, index) => (
+          <div key={index} className="flex min-w-0 items-center gap-2 py-0.5 text-sm font-semibold">
+            <TeamLogo logo={team.logo} name={team.nom} />
+            <span className="truncate">{team.nom}</span>
+          </div>
+        ))}
+        <p className="pp-muted mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+          <span className="inline-flex items-center gap-1"><Clock3 className="h-3 w-3" />{date ? format(date, 'HH:mm') : relativeDate(match.date)}</span>
+          <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" />{match.terrain || 'Terrain à confirmer'}</span>
+          <span className="inline-flex items-center gap-1"><Flag className="h-3 w-3" />{match.arbitre || 'Arbitre à confirmer'}</span>
+        </p>
+      </div>
+      <span className="pp-sunken pp-muted shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold">{match.statut || 'À venir'}</span>
+    </li>
+  );
+};
+
+const PoolStandings = ({ pools }: { pools: OrganizationDashboardStats['classementPoules'] }) => {
+  const [activePool, setActivePool] = useState('');
+  const selectedPool = pools.find((pool) => pool.poule === activePool) ?? pools[0];
+
+  useEffect(() => {
+    if (!pools.some((pool) => pool.poule === activePool)) setActivePool(pools[0]?.poule ?? '');
+  }, [activePool, pools]);
+
+  return (
+    <Panel title="Classement des poules" subtitle="Classement du tournoi sélectionné" className="xl:col-span-8">
+      {!pools.length ? (
+        <EmptyState message="Aucun classement de poule disponible." />
+      ) : (
+        <>
+          <div className="pp-bc mb-4 flex flex-wrap gap-x-5 border-b" role="tablist" aria-label="Poules">
+            {pools.map((pool) => {
+              const active = selectedPool?.poule === pool.poule;
+              return (
+                <button
+                  key={pool.poule}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActivePool(pool.poule)}
+                  className={`-mb-px border-b-2 pb-2.5 text-sm font-semibold transition ${active ? '' : 'pp-muted border-transparent hover:opacity-80'}`}
+                  style={active ? { borderColor: 'var(--pp-grass)' } : undefined}
+                >
+                  {pool.poule}
+                </button>
+              );
+            })}
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[460px] text-left text-sm">
+              <thead>
+                <tr className="pp-muted text-xs">
+                  <th className="pb-3 pr-3 font-medium">Équipe</th>
+                  {['Pts', 'J', 'G', 'N', 'P', 'Diff'].map((heading) => (
+                    <th key={heading} className="px-2 pb-3 text-center font-medium">{heading}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {(selectedPool?.equipes ?? []).map((team, index) => (
+                  <tr key={team.equipeId} className="pp-bc border-t">
+                    <td className="py-3 pr-3" style={index === 0 ? { boxShadow: 'inset 3px 0 0 var(--pp-grass)', paddingLeft: 12 } : { paddingLeft: 12 }}>
+                      <div className="flex items-center gap-3">
+                        <span className="pp-muted pp-num w-4 text-xs">{index + 1}</span>
+                        <TeamLogo logo={team.logo} name={team.nom} />
+                        <span className="max-w-44 truncate font-semibold">{team.nom}</span>
+                      </div>
+                    </td>
+                    {[team.pts, team.j, team.g, team.n, team.p, team.diff].map((stat, statIndex) => (
+                      <td
+                        key={statIndex}
+                        className={`pp-num px-2 py-3 text-center ${statIndex === 0 ? 'pp-display text-xl font-bold' : 'pp-muted'} ${statIndex === 5 && stat > 0 ? 'pp-up' : ''} ${statIndex === 5 && stat < 0 ? 'pp-down' : ''}`}
+                      >
+                        {statIndex === 5 && stat > 0 ? `+${stat}` : count(stat)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </Panel>
+  );
+};
+
+const OrganizationDashboard = () => {
+  const navigate = useNavigate();
+  const [range, setRange] = useState<OrganizationDashboardRange>('30d');
+  const { activeOrganization, activeTournoi, tournois, loadingOrganizations, loadingTournois, error: contextError } = useTournament();
+  const selectedTournamentId = useTournamentStore((state) => state.activeTournamentId);
+  const selectTournament = useTournamentStore((state) => state.selectTournament);
+
+  const availableSelected = tournois.find((tournament) => tournament.id === selectedTournamentId);
+  const newestTournois = [...tournois].sort((a, b) => {
+    const dateA = new Date(a.startDate ?? a.createdAt ?? 0).getTime() || 0;
+    const dateB = new Date(b.startDate ?? b.createdAt ?? 0).getTime() || 0;
+    return dateB - dateA;
+  });
+  const activeTournois = newestTournois.filter((tournament) =>
+    ['active', 'en_cours', 'ongoing'].includes((tournament.status ?? '').toLowerCase()),
+  );
+  const recentTournament = (activeTournois.length ? activeTournois : newestTournois)[0];
+  const defaultTournament = activeTournoi ?? recentTournament;
+  const selectedTournament = availableSelected ?? defaultTournament;
+  const selectedTournamentIdForDashboard = selectedTournament?.id ?? null;
+
+  useEffect(() => {
+    if (selectedTournamentIdForDashboard && selectedTournamentIdForDashboard !== selectedTournamentId) {
+      selectTournament(selectedTournamentIdForDashboard);
+    } else if (!selectedTournamentIdForDashboard && selectedTournamentId) {
+      selectTournament(null);
+    }
+  }, [selectedTournamentIdForDashboard, selectedTournamentId, selectTournament]);
+
+  const canFetch = !loadingOrganizations && !loadingTournois && Boolean(activeOrganization);
+  const query = useOrganizationDashboardStats(range, selectedTournament?.id, canFetch);
+  const stats = query.data;
+
+  if (loadingOrganizations || loadingTournois) return <LoadingState />;
+  if (contextError && !activeOrganization) {
+    return <ErrorState message={contextError} retry={() => window.location.reload()} />;
+  }
+  if (!activeOrganization) {
+    return <EmptyState message="Aucune organisation n’est associée à ce compte." />;
+  }
+  if (query.isLoading) return <LoadingState />;
+  if (query.isError || !stats) {
+    return <ErrorState message={getRequestErrorMessage(query.error)} retry={() => void query.refetch()} />;
+  }
+
+  const revenueData = stats.revenusParPeriode ?? [];
+  const matches = [...(stats.prochainsMatchs ?? [])].sort(
+    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
+  );
+  const nextMatch = selectedTournament ? matches[0] : undefined;
+  const otherMatches = matches.slice(1, 6);
+  const pools = stats.classementPoules ?? [];
+
+  return (
+    <div className="space-y-6">
+      <Header
+        title="Espace organisation"
+        description={`Vue opérationnelle de ${stats.organisation.nom}.`}
+        updatedAt={stats.generatedAt}
+        refreshing={query.isFetching}
+        onRefresh={() => void query.refetch()}
+        controls={
+          <label className="relative">
+            <span className="sr-only">Choisir un tournoi</span>
+            <select
+              aria-label="Choisir un tournoi"
+              className="pp-select min-w-52 appearance-none py-2.5 pl-3 pr-9 outline-none"
+              value={selectedTournament?.id ?? ''}
+              onChange={(event) => {
+                const chosen = tournois.find((tournament) => tournament.id === event.target.value);
+                if (chosen) selectTournament(chosen.id);
+              }}
+            >
+              {!tournois.length && <option value="">Aucun tournoi disponible</option>}
+              {newestTournois.map((tournament) => (
+                <option key={tournament.id} value={tournament.id}>
+                  {tournament.editionDisplay || tournament.name}
+                  {tournament.id === recentTournament?.id ? ' (récent)' : ''}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="pp-muted pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2" />
+          </label>
+        }
+      />
+
+      <OrganizationHero
+        organisation={stats.organisation}
+        match={nextMatch}
+        hasTournament={Boolean(selectedTournament)}
+        onOpen={() => navigate(`/admin/organisations/${stats.organisation.id}`)}
+      />
+
+      {selectedTournament ? (
+        <>
+          <div className="pp-strip">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+              <Stat label="Équipes" value={stats.kpis.equipes} icon={Users} />
+              <Stat label="Matchs joués" value={stats.kpis.matchsJoues} icon={Activity} />
+              <Stat label="Buts marqués" value={stats.kpis.butsMarques} icon={Trophy} />
+              <Stat label="Tickets vendus" value={stats.kpis.ticketsVendus} icon={Ticket} />
+              <Stat
+                label="Revenus"
+                value={stats.kpis.revenus.value}
+                unit="FCFA"
+                trendPct={stats.kpis.revenus.trendPct}
+                sparkline={stats.kpis.revenus.sparkline ?? []}
+                icon={CircleDollarSign}
+                className="col-span-2 sm:col-span-1"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 xl:grid-cols-12">
+            <Panel
+              title="Revenus du tournoi"
+              subtitle={selectedTournament.editionDisplay || selectedTournament.name}
+              className="xl:col-span-7"
+              action={<RangeToggle<OrganizationDashboardRange> value={range} options={organizationRanges} onChange={setRange} />}
+            >
+              {revenueData.length ? (
+                <div className="h-72">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={revenueData} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="ppRevenue" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" style={{ stopColor: 'var(--pp-grass)', stopOpacity: 0.3 }} />
+                          <stop offset="100%" style={{ stopColor: 'var(--pp-grass)', stopOpacity: 0 }} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid stroke="var(--pp-line)" strokeDasharray="3 5" vertical={false} />
+                      <XAxis dataKey="date" tickFormatter={dateLabel} tickLine={false} axisLine={false} tick={{ fill: 'var(--pp-ink-2)', fontSize: 11 }} />
+                      <YAxis tickFormatter={axisTick} tickLine={false} axisLine={false} tick={{ fill: 'var(--pp-ink-2)', fontSize: 11 }} />
+                      <Tooltip content={<DashboardTooltip />} cursor={{ stroke: 'var(--pp-ink-2)', strokeDasharray: '3 3' }} />
+                      <Area type="monotone" dataKey="montant" name="Revenus" stroke="var(--pp-grass)" strokeWidth={2.5} fill="url(#ppRevenue)" />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <EmptyState message="Aucun revenu enregistré pour cette période." />
+              )}
+            </Panel>
+
+            <Panel
+              title="À suivre"
+              subtitle={otherMatches.length ? `${otherMatches.length} autre${otherMatches.length > 1 ? 's' : ''} rencontre${otherMatches.length > 1 ? 's' : ''} au programme` : 'Calendrier du tournoi'}
+              className="xl:col-span-5"
+            >
+              {otherMatches.length ? (
+                <ul>
+                  {otherMatches.map((match) => (
+                    <MatchRow key={match.id} match={match} />
+                  ))}
+                </ul>
+              ) : (
+                <EmptyState message={nextMatch ? 'Pas d’autre match programmé après le prochain.' : 'Aucun prochain match programmé.'} />
+              )}
+            </Panel>
+          </div>
+
+          <div className="grid gap-4 xl:grid-cols-12">
+            <PoolStandings pools={pools} />
+            <Panel title="Coupons paris du tournoi" subtitle="État des paris sur ce tournoi" className="xl:col-span-4">
+              <SplitBar
+                segments={[
+                  { label: 'Gagnés', value: stats.couponsParis.gagnes, color: 'var(--pp-grass)' },
+                  { label: 'Perdus', value: stats.couponsParis.perdus, color: 'var(--pp-red)' },
+                  { label: 'En cours', value: stats.couponsParis.enCours, color: 'var(--pp-card)' },
+                ]}
+              />
+              <p className="pp-muted pp-sunken mt-5 rounded-[10px] p-3 text-xs">Données limitées au tournoi sélectionné.</p>
+            </Panel>
+          </div>
+        </>
+      ) : (
+        <div className="pp-panel p-8">
+          <EmptyState message="Votre organisation n’a pas encore de tournoi. Les statistiques apparaîtront dès qu’un tournoi sera disponible." />
+        </div>
+      )}
+    </div>
+  );
+};
+
+/* ──────────────────────────────────────────────────────────────
+   Point d'entrée
+   ────────────────────────────────────────────────────────────── */
+const Dashboard = () => {
+  const { role } = useAdminAuth();
+
+  return (
+    <div className="pp">
+      <style>{styles}</style>
+      {role === 'SUPER_ADMIN' ? (
+        <SuperAdminDashboard />
+      ) : role === 'ORGANISATION' ? (
+        <OrganizationDashboard />
+      ) : (
+        <div className="pp-panel p-8">
+          <EmptyState message="Ce compte ne dispose pas d’un rôle back-office autorisé." />
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default Dashboard;

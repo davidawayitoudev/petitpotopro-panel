@@ -12,21 +12,22 @@ class MatchService {
     // GESTION DES MATCHS
     // ============================================
     
-    // Récupérer tous les matchs
-    async getAllMatches(): Promise<MatchDisplay[]> {
+    // Récupérer tous les matchs (optionnellement filtrés par tournoi)
+    async getAllMatches(tournoiId?: string): Promise<MatchDisplay[]> {
         try {
-            const response = await matchEndpoints.getAll();
-            
-            console.log('API Response:', response.data);
-            
-            const matches = response.data.data || response.data;
-            
+            const response = await matchEndpoints.getAll(tournoiId ? { tournoiId } : undefined);
+            const raw = response.data;
+            const matches = Array.isArray(raw)
+              ? raw
+              : Array.isArray(raw?.data)
+              ? raw.data
+              : Array.isArray(raw?.items)
+              ? raw.items
+              : [];
             return matches.map((match: Match) => transformMatchForDisplay(match));
         } catch (error) {
-            console.error('Erreur détaillée:', error);
+            console.error('Erreur chargement matchs:', error);
             if (axios.isAxiosError(error)) {
-                console.error('Status:', error.response?.status);
-                console.error('Data:', error.response?.data);
                 throw new Error(error.response?.data?.message || 'Erreur lors du chargement des matchs');
             }
             throw error;

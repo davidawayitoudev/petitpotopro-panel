@@ -14,9 +14,9 @@ class CouponService {
     /**
      * Récupérer tous les coupons
      */
-    async getAllCoupons(): Promise<CouponDisplay[]> {
+    async getAllCoupons(tournoiId?: string): Promise<CouponDisplay[]> {
         try {
-            const response = await couponEndpoints.getAll();
+            const response = await couponEndpoints.getAll(tournoiId);
             console.log('API Response coupons:', response.data);
             
             const coupons = response.data.data || response.data;
@@ -28,6 +28,19 @@ class CouponService {
             console.error('Erreur chargement coupons:', error);
             if (axios.isAxiosError(error)) {
                 throw new Error(error.response?.data?.message || 'Erreur lors du chargement des coupons');
+            }
+            throw error;
+        }
+    }
+
+    async getCouponsByOrganization(organizationId: string, tournoiId?: string): Promise<CouponDisplay[]> {
+        try {
+            const response = await couponEndpoints.getByOrganization(organizationId, tournoiId);
+            const coupons = response.data.data || response.data;
+            return coupons.map((coupon: Coupon) => transformCouponForDisplay(coupon));
+        } catch (error) {
+            if (axios.isAxiosError(error)) {
+                throw new Error(error.response?.data?.message || 'Erreur lors du chargement des coupons de l’organisation');
             }
             throw error;
         }

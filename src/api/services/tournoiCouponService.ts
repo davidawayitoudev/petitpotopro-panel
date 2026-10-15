@@ -13,9 +13,9 @@ class TournoiCouponService {
     /**
      * Récupérer tous les coupons de tournoi
      */
-    async getAllTournoiCoupons(): Promise<TournoiCouponDisplay[]> {
+    async getAllTournoiCoupons(tournoiId?: string): Promise<TournoiCouponDisplay[]> {
         try {
-            const response = await tournoiCouponEndpoints.getAll();
+            const response = await tournoiCouponEndpoints.getAll(tournoiId);
             
             const coupons = response.data.data || response.data;
             
@@ -25,6 +25,19 @@ class TournoiCouponService {
         } catch (error) {
             if (axios.isAxiosError(error)) {
                 throw new Error(error.response?.data?.message || 'Erreur lors du chargement des coupons de tournoi');
+            }
+            throw error;
+        }
+    }
+
+    async getTournoiCouponsByOrganization(organizationId: string, tournoiId?: string): Promise<TournoiCouponDisplay[]> {
+        try {
+            const response = await tournoiCouponEndpoints.getByOrganization(organizationId, tournoiId);
+            const coupons = response.data.data || response.data;
+            return coupons.map((coupon: TournoiCoupon) => transformTournoiCouponForDisplay(coupon));
+        } catch (error) {
+            if (axios.isAxiosError(error)) {
+                throw new Error(error.response?.data?.message || 'Erreur lors du chargement des coupons de tournoi de l’organisation');
             }
             throw error;
         }

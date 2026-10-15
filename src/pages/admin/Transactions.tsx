@@ -1,5 +1,5 @@
 // AdminTransactions.tsx
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   Search, Filter, ArrowUpRight, ArrowDownRight, Wallet,
   Plus, Edit2, Trash2, RefreshCw, AlertCircle, ChevronLeft,
@@ -21,6 +21,9 @@ import { useAdminAuth } from "@/contexts/AdminAuthContext";
 // Types pour les filtres
 type FilterType = "Tous" | "DEPOT" | "RETRAIT";
 type SortType = "date" | "amount" | "type";
+const EMPTY_TRANSACTIONS: TransactionDisplay[] = [];
+const EMPTY_USERS: UserDisplay[] = [];
+const EMPTY_ADMINS: AdminDisplay[] = [];
 
 // Configuration des statuts (à adapter selon votre API)
 const statusMap: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
@@ -31,7 +34,7 @@ const statusMap: Record<string, { label: string; variant: "default" | "secondary
 
 const AdminTransactions = () => {
   const {
-    data: transactions = [],
+    data: transactionsData,
     isLoading: transactionsLoading,
     isError: transactionsError,
     error: transactionsErrorObj,
@@ -39,7 +42,7 @@ const AdminTransactions = () => {
   } = useTransactions();
 
   const {
-    data: users = [],
+    data: usersData,
     isLoading: usersLoading,
     isError: usersError,
     error: usersErrorObj,
@@ -47,14 +50,16 @@ const AdminTransactions = () => {
   } = useUsers();
 
   const {
-    data: admins = [],
+    data: adminsData,
     isLoading: adminsLoading,
     isError: adminsError,
     error: adminsErrorObj,
     refetch: refetchAdmins,
   } = useAdmins();
 
-  const [filteredTransactions, setFilteredTransactions] = useState<TransactionDisplay[]>([]);
+  const transactions = transactionsData ?? EMPTY_TRANSACTIONS;
+  const users = usersData ?? EMPTY_USERS;
+  const admins = adminsData ?? EMPTY_ADMINS;
 
   const isLoading = transactionsLoading || usersLoading || adminsLoading;
   const isError = transactionsError || usersError || adminsError;
@@ -85,17 +90,16 @@ const AdminTransactions = () => {
     loadAllData();
   }, []);
 
-  // Appliquer les filtres quand les données ou les filtres changent
+  // Revenir à la première page lorsqu'un filtre change.
   useEffect(() => {
-    filterTransactions();
-  }, [transactions, search, typeFilter, statusFilter, sortBy]);
+    setCurrentPage(1);
+  }, [search, typeFilter, statusFilter, sortBy]);
 
   const loadAllData = async () => {
     await Promise.all([refetchTransactions(), refetchUsers(), refetchAdmins()]);
   };
 
-  // Filtrer et trier les transactions
-  const filterTransactions = () => {
+  const filteredTransactions = useMemo(() => {
     let filtered = [...transactions];
 
     // Filtre par recherche (téléphone, ID, bénéficiaire)
@@ -128,9 +132,8 @@ const AdminTransactions = () => {
       return a.typeLabel.localeCompare(b.typeLabel);
     });
 
-    setFilteredTransactions(filtered);
-    setCurrentPage(1);
-  };
+    return filtered;
+  }, [transactions, users, admins, search, typeFilter, statusFilter, sortBy]);
 
   // Pagination
   const totalPages = Math.ceil(filteredTransactions.length / itemsPerPage);

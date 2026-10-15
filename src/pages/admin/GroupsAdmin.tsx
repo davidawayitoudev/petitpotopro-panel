@@ -12,6 +12,8 @@ import { Team } from "@/data/models/Team";
 import DeletePouleModal from "./components/poules/DeletePouleModal";
 import PouleForm from "./components/poules/PouleForm";
 import { usePoules, useCreatePoule, useUpdatePoule, useDeletePoule } from "@/hooks/useGroups";
+import { useParams } from "react-router-dom";
+import { useTournament } from "@/contexts/TournamentContext";
 
 /* ══════════════════════════════════════════
    PALETTE
@@ -424,7 +426,11 @@ const AdminGroups = () => {
   const [editPoule, setEditPoule] = useState<PouleDisplay | null>(null);
   const [deletePoule, setDeletePoule] = useState<PouleDisplay | null>(null);
 
-  const { data: poules = [] as PouleDisplay[], isLoading, isError, error, refetch } = usePoules();
+  const { tournoiId: paramTournoiId } = useParams<{ tournoiId: string }>();
+  const { activeTournoi } = useTournament();
+  const effectiveTournoiId = paramTournoiId || activeTournoi?.id;
+
+  const { data: poules = [] as PouleDisplay[], isLoading, isError, error, refetch } = usePoules(effectiveTournoiId);
   const createPoule = useCreatePoule();
   const updatePoule = useUpdatePoule();
   const deletePouleMutation = useDeletePoule();
@@ -865,6 +871,7 @@ const AdminGroups = () => {
       {/* Modals */}
       <PouleForm
         isOpen={showCreate}
+        tournoiId={effectiveTournoiId}
         onClose={() => { setShowCreate(false); setEditPoule(null); }}
         onSubmit={editPoule ? handleUpdate : handleCreate}
         assignedTeamIds={assignedTeamIds}

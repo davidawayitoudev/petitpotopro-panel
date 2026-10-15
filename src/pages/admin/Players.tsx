@@ -13,6 +13,8 @@ import { PlayerDisplay } from "@/data/models/Player";
 import PlayerForm from "./components/players/PlayerForm";
 import DeletePlayerModal from "./components/players/DeletePlayerModal";
 import { useAdminToast } from "@/components/ui/AdminToast";
+import { useParams } from "react-router-dom";
+import { useTournament } from "@/contexts/TournamentContext";
 
 const AdminPlayers = () => {
   const [search, setSearch] = useState("");
@@ -28,7 +30,11 @@ const AdminPlayers = () => {
   const [formTitle, setFormTitle] = useState("");
   
   const toast = useAdminToast();
-  const { data: players = [], isLoading, isError, error, refetch } = usePlayers();
+  const { tournoiId: paramTournoiId } = useParams<{ tournoiId: string }>();
+  const { activeTournoi } = useTournament();
+  const effectiveTournoiId = paramTournoiId || activeTournoi?.id;
+
+  const { data: players = [], isLoading, isError, error, refetch } = usePlayers(effectiveTournoiId);
   const [stats, setStats] = useState({
     totalPlayers: 0,
     totalGoals: 0,
@@ -341,11 +347,11 @@ const AdminPlayers = () => {
                         <div className="flex items-center gap-3">
                           <div className="w-8 h-8 rounded-full bg-[#006B3F]/10 flex items-center justify-center">
                             <span className="text-xs font-bold text-[#006B3F]">
-                              {player.name[0]}
+                              {player.name?.[0]?.toUpperCase() || '?'}
                             </span>
                           </div>
                           <div>
-                            <p className="font-semibold text-[#1E293B]">{player.name}</p>
+                            <p className="font-semibold text-[#1E293B]">{player.name || 'Joueur sans nom'}</p>
                           </div>
                         </div>
                       </td>
@@ -437,6 +443,7 @@ const AdminPlayers = () => {
       {/* Modals */}
       <PlayerForm
         isOpen={showForm}
+        tournoiId={effectiveTournoiId}
         onClose={() => setShowForm(false)}
         onSubmit={handleFormSubmit}
         initialData={selectedPlayer}

@@ -33,6 +33,7 @@ interface TeamWithPlayers {
 
 interface MatchFormProps {
   isOpen: boolean;
+  tournoiId?: string;
   onClose: () => void;
   onSubmit: (data: any) => Promise<void>;
   initialData?: any;
@@ -103,7 +104,7 @@ const createEmptyBet = (): BetFormEntry => ({
   odds: {},
 });
 
-const MatchForm = ({ isOpen, onClose, onSubmit, initialData, title }: MatchFormProps) => {
+const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }: MatchFormProps) => {
   const [formData, setFormData] = useState({
     lieu: "",
     type: MatchType.POULE,
@@ -153,8 +154,17 @@ const MatchForm = ({ isOpen, onClose, onSubmit, initialData, title }: MatchFormP
 
   // ==================== CHARGEMENT INITIAL ====================
   useEffect(() => {
-    if (isOpen) loadData();
-  }, [isOpen]);
+    if (isOpen && tournoiId) {
+      let current = true;
+      void loadData(tournoiId, () => current);
+      return () => { current = false; };
+    } else {
+      setTeams([]);
+      setArbitres([]);
+      setPoules([]);
+    }
+    return undefined;
+  }, [isOpen, tournoiId]);
 
   // ==================== CLICK OUTSIDE ====================
   useEffect(() => {
@@ -171,13 +181,14 @@ const MatchForm = ({ isOpen, onClose, onSubmit, initialData, title }: MatchFormP
   }, []);
 
   // ==================== CHARGEMENT DES DONNÉES ====================
-  const loadData = async () => {
+  const loadData = async (selectedTournamentId: string, isCurrent: () => boolean) => {
     try {
       const [teamsData, arbitresData, poulesData] = await Promise.all([
-        teamService.getAllTeams(),
-        arbitreService.getAllReferees(),
-        pouleService.getAllPoules()
+        teamService.getTeamsByTournoi(selectedTournamentId),
+        arbitreService.getAllReferees(selectedTournamentId),
+        pouleService.getAllPoules(selectedTournamentId),
       ]);
+      if (!isCurrent()) return;
       setTeams(teamsData);
       setArbitres(arbitresData);
       setPoules(poulesData);

@@ -4,11 +4,11 @@ import axios from 'axios';
 import { infoEndpoints } from '../endpoints/infos';
 
 class InfoService {
-  async getAllInfos(): Promise<InfoDisplay[]> {
+  async getAllInfos(tournoiId?: string): Promise<InfoDisplay[]> {
     try {
-      const response = await infoEndpoints.getAll();
+      const response = await infoEndpoints.getAll(tournoiId ? { tournoiId } : undefined);
       const infos: Info[] = response.data.data || response.data;
-      return infos.map((info) => transformInfoForDisplay(info));
+      return Array.isArray(infos) ? infos.map((info) => transformInfoForDisplay(info)) : [];
     } catch (error) {
       console.error('Erreur récupération infos:', error);
       if (axios.isAxiosError(error)) {

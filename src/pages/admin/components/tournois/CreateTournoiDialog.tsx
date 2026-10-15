@@ -1,8 +1,8 @@
 // pages/admin/components/tournoi/CreateTournoiDialog.tsx
 import { useState } from "react";
-import { 
+import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
-  DialogDescription, DialogFooter 
+  DialogDescription, DialogFooter
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,12 +12,23 @@ import { toast } from "sonner";
 import tournoiService from "@/api/services/tournoiService";
 
 interface CreateTournoiDialogProps {
-  isOpen: boolean;
+  // Compat legacy (isOpen) + nouvelle prop open
+  isOpen?: boolean;
+  open?: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  /** Si fourni, le tournoi sera rattaché à cette organisation */
+  organizationId?: string;
 }
 
-const CreateTournoiDialog = ({ isOpen, onClose, onSuccess }: CreateTournoiDialogProps) => {
+export const CreateTournoiDialog = ({
+  isOpen,
+  open,
+  onClose,
+  onSuccess,
+  organizationId,
+}: CreateTournoiDialogProps) => {
+  const isDialogOpen = open ?? isOpen ?? false;
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
@@ -27,7 +38,7 @@ const CreateTournoiDialog = ({ isOpen, onClose, onSuccess }: CreateTournoiDialog
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    setFormData(prev => ({ ...prev, [name]: name === 'edition' ? Number(value) : value }));
   };
 
   const handleSubmit = async () => {
@@ -42,22 +53,19 @@ const CreateTournoiDialog = ({ isOpen, onClose, onSuccess }: CreateTournoiDialog
         name: formData.name.trim(),
         editionName: formData.editionName.trim() || undefined,
         edition: formData.edition,
+        organizationId: organizationId,
       });
-      
+
       toast.success("Tournoi créé avec succès");
       onSuccess();
-      
-      // Reset form
-      setFormData({
-        name: "",
-        editionName: "",
-        edition: 1,
-      });
+
+      // Réinitialisation
+      setFormData({ name: "", editionName: "", edition: 1 });
     } catch (error: any) {
       console.error("Erreur lors de la création:", error);
-      const errorMessage = error.response?.data?.message 
-        ? (Array.isArray(error.response.data.message) 
-            ? error.response.data.message.join(', ') 
+      const errorMessage = error.response?.data?.message
+        ? (Array.isArray(error.response.data.message)
+            ? error.response.data.message.join(', ')
             : error.response.data.message)
         : "Erreur lors de la création du tournoi";
       toast.error(errorMessage);
@@ -67,7 +75,7 @@ const CreateTournoiDialog = ({ isOpen, onClose, onSuccess }: CreateTournoiDialog
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isDialogOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -76,6 +84,11 @@ const CreateTournoiDialog = ({ isOpen, onClose, onSuccess }: CreateTournoiDialog
           </DialogTitle>
           <DialogDescription>
             Remplissez les informations pour créer un nouveau tournoi.
+            {organizationId && (
+              <span className="block mt-1 text-xs text-primary">
+                Ce tournoi sera rattaché à votre organisation.
+              </span>
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -132,4 +145,5 @@ const CreateTournoiDialog = ({ isOpen, onClose, onSuccess }: CreateTournoiDialog
   );
 };
 
+// Export default pour compat legacy
 export default CreateTournoiDialog;

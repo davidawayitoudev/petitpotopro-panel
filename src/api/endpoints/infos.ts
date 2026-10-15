@@ -1,13 +1,15 @@
-// api/endpoints/infos.ts
-
-import axiosInstance from "../config/axios";
+// api/endpoints/infos.ts — enrichi avec tournoiId
+import axiosInstance from '../config/axios';
 
 export const infoEndpoints = {
-  getAll: () =>
-    axiosInstance.get('/infos'),
+  getAll: (params?: { tournoiId?: string }) =>
+    axiosInstance.get('/infos', { params }),
 
   getById: (id: string) =>
     axiosInstance.get(`/infos/${id}`),
+
+  search: (query: string, params?: { tournoiId?: string }) =>
+    axiosInstance.get(`/infos/search?q=${query}`, { params }),
 
   create: (formData: FormData) =>
     axiosInstance.post('/infos', formData, {
@@ -18,6 +20,9 @@ export const infoEndpoints = {
     axiosInstance.patch('/infos', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     }),
+
+  updateState: (id: string, params?: { tournoiId?: string }) =>
+    axiosInstance.patch(`/infos/state/${id}`, {}, { params }),
 
   delete: (id: string) =>
     axiosInstance.delete(`/infos/${id}`),

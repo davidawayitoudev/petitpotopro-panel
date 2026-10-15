@@ -12,6 +12,8 @@ import { TeamDisplay } from "@/data/models/Team";
 import CreateTeamModal from "./components/teams/CreateTeamModal";
 import EditTeamModal from "./components/teams/EditTeamModal";
 import DeleteTeamModal from "./components/teams/DeleteTeamModal";
+import { useParams } from "react-router-dom";
+import { useTournament } from "@/contexts/TournamentContext";
 import { useAdminToast } from "@/components/ui/AdminToast"; // ✅ Import useAdminToast
 
 /* ─────────────────────────── styles ─────────────────────────── */
@@ -277,7 +279,11 @@ const AdminTeams = () => {
   const [showRestoreModal, setShowRestoreModal] = useState(false);
 
   const toast = useAdminToast(); // ✅ Utilisation de useAdminToast
-  const { data: teams = [], isLoading, isError, error, refetch } = useTeams();
+  const { tournoiId: paramTournoiId } = useParams<{ tournoiId: string }>();
+  const { activeTournoi } = useTournament();
+  const effectiveTournoiId = paramTournoiId || activeTournoi?.id;
+
+  const { data: teams = [], isLoading, isError, error, refetch } = useTeams(effectiveTournoiId);
   const [stats, setStats] = useState({
     totalTeams: 0, totalPoints: 0, totalGoals: 0,
     averageGoalsPerMatch: "0",

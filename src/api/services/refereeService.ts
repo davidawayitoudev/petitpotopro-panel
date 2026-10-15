@@ -4,23 +4,17 @@ import { refereeEndpoints } from '../endpoints/referee';
 import { RefereeDisplay, Referee, transformRefereeForDisplay } from '@/data/models/referee';
 
 class RefereeService {
-  // Récupérer tous les arbitres
-  async getAllReferees(): Promise<RefereeDisplay[]> {
+  // Récupérer tous les arbitres (optionnellement filtrés par tournoi)
+  async getAllReferees(tournoiId?: string): Promise<RefereeDisplay[]> {
     try {
-      const response = await refereeEndpoints.getAll();
-      
-      // Vérifier la structure de la réponse
-      console.log('API Response:', response.data);
-      
-      // Adapter selon la structure de votre API
+      const response = await refereeEndpoints.getAll(tournoiId ? { tournoiId } : undefined);
       const referees = response.data.data || response.data;
-      
-      return referees.map((referee: Referee) => transformRefereeForDisplay(referee));
+      return Array.isArray(referees)
+        ? referees.map((referee: Referee) => transformRefereeForDisplay(referee))
+        : [];
     } catch (error) {
-      console.error('Erreur détaillée:', error);
+      console.error('Erreur chargement arbitres:', error);
       if (axios.isAxiosError(error)) {
-        console.error('Status:', error.response?.status);
-        console.error('Data:', error.response?.data);
         throw new Error(error.response?.data?.message || 'Erreur lors du chargement des arbitres');
       }
       throw error;

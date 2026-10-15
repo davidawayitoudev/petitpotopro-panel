@@ -1,11 +1,10 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Mail, Lock as LockIcon, Eye, EyeOff, ChevronRight, AlertCircle } from "lucide-react";
 
-import authService from "../../api/services/adminAuthService";
+import { useAdminAuth } from "@/contexts/AdminAuthContext";
+import { useAuthStore } from "@/stores/authStore";
 import logo from "../../assets/logo.png";
-
-
 
 const LoginAdmin = () => {
   const [showPassword, setShowPassword] = useState(false);
@@ -17,6 +16,14 @@ const LoginAdmin = () => {
   });
 
   const navigate = useNavigate();
+  const location = useLocation();
+  const { admin, role, isLoading: authLoading, login } = useAdminAuth();
+
+  useEffect(() => {
+    if (!authLoading && admin) {
+      navigate(role === "SUPER_ADMIN" || role === "ORGANISATION" ? "/admin/dashboard" : "/403", { replace: true });
+    }
+  }, [admin, authLoading, role, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -24,22 +31,33 @@ const LoginAdmin = () => {
     setError(null);
 
     try {
-      await authService.login(formData);
-      navigate("/admin");
-    } catch (err: any) {
-      // console.error("Erreur de connexion:", err);
+      await login(formData);
+      const authenticatedRole = useAuthStore.getState().role;
+      const destination = authenticatedRole === "SUPER_ADMIN" || authenticatedRole === "ORGANISATION"
+        ? "/admin/dashboard"
+        : "/403";
+      const returnTo = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
+      navigate(returnTo?.startsWith("/admin/") && authenticatedRole === "SUPER_ADMIN" ? returnTo : destination, { replace: true });
+    } catch (err: unknown) {
+      const loginError = err as {
+        message?: string;
+        status?: number;
+        response?: { status?: number; data?: { message?: string } };
+        request?: unknown;
+      };
 
-      // Gestion des messages d'erreur concrets
-      if (err.response) {
-        const status = err.response.status;
-        const message = err.response.data?.message || err.message;
+      if (loginError.response || loginError.status) {
+        const status = loginError.response?.status ?? loginError.status;
+        const message = loginError.response?.data?.message || loginError.message;
 
-        if (status === 404) {
+        if (status === 403 && (message?.toLowerCase().includes('bloqu') || message?.toLowerCase().includes('blocked'))) {
+          setError("Ce compte est bloqué. Contactez un administrateur.");
+        } else if (status === 404) {
           setError("Compte non trouvé. Vérifiez votre email.");
         } else if (status === 401) {
           setError("Mot de passe incorrect. Veuillez réessayer.");
         } else if (status === 403) {
-          setError("Accès non autorisé. Vous n'avez pas les permissions nécessaires.");
+          setError("Compte bloqué ou rôle back-office manquant. Contactez un administrateur.");
         } else if (status === 429) {
           setError("Trop de tentatives. Veuillez réessayer dans quelques minutes.");
         } else if (status >= 500) {
@@ -54,10 +72,10 @@ const LoginAdmin = () => {
             setError(message || "Erreur de connexion. Vérifiez vos identifiants.");
           }
         }
-      } else if (err.request) {
+      } else if (loginError.request) {
         setError("Impossible de contacter le serveur. Vérifiez votre connexion internet.");
       } else {
-        setError(err.message || "Une erreur inattendue s'est produite.");
+        setError(loginError.message || "Une erreur inattendue s'est produite.");
       }
     } finally {
       setLoading(false);

@@ -530,8 +530,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Bell,
-  Search,
-  Shield,
   ArrowLeftRight,
   Tag,
   Award,
@@ -543,51 +541,26 @@ import {
   Newspaper,
   Menu,
   X,
+  Building2,
+  UserRound,
+  LucideIcon,
 } from "lucide-react";
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import ProtectedRoute from "./admin/ProtectedRoute";
 import { useAdminAuth } from "@/contexts/AdminAuthContext";
 import authService from "@/api/services/adminAuthService";
 import { AdminToastProvider } from "@/components/ui/AdminToast";
+import { useTournament } from "@/contexts/TournamentContext";
+import { TournamentSelector } from "@/components/admin/TournamentSelector";
+import { OrganizationSelector } from "@/components/admin/OrganizationSelector";
+import { can } from "@/auth/permissions";
+import { useSuperAdminDashboardStats, useOrganizationDashboardStats } from "@/hooks/useDashboardStats";
 
-const menuGroups = [
-  {
-    label: "Général",
-    items: [
-      { label: "Dashboard", path: "/admin", icon: LayoutDashboard },
-      { label: "Matchs", path: "/admin/matches", icon: Calendar },
-      { label: "Tournois", path: "/admin/tournaments", icon: Award },
-      { label: "Poules", path: "/admin/groups", icon: LayoutGrid },
-    ],
-  },
-  {
-    label: "Entités",
-    items: [
-      { label: "Équipes", path: "/admin/teams", icon: Trophy },
-      { label: "Joueurs", path: "/admin/players", icon: UserCircle },
-      { label: "Arbitres", path: "/admin/referees", icon: Gavel },
-    ],
-  },
-  {
-    label: "Gestion",
-    items: [
-      { label: "Utilisateurs", path: "/admin/users", icon: Users },
-      { label: "Admins", path: "/admin/admins", icon: Shield },
-      { label: "Tickets", path: "/admin/tickets", icon: Ticket },
-      { label: "Transactions", path: "/admin/transactions", icon: ArrowLeftRight },
-      { label: "Coupons", path: "/admin/coupons", icon: Tag },
-      { label: "Tournoi Coupons", path: "/admin/tournoi-coupons", icon: ScrollText },
-      { label: "Informations", path: "/admin/informations", icon: Newspaper },
-    ],
-  },
-];
-
-const allMenuItems = menuGroups.flatMap(g => g.items);
 
 const AdminLayout = ({ children }: { children: React.ReactNode }) => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { admin, logout, refreshAdmin } = useAdminAuth();
+  const { admin, role, logout, refreshAdmin } = useAdminAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
@@ -645,6 +618,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
     try {
       await refreshAdmin();
     } catch (error) {
+      console.error("Impossible d'actualiser le compte administrateur:", error);
     } finally {
       isRefreshingRef.current = false;
       if (isMountedRef.current) setIsRefreshing(false);
@@ -671,7 +645,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
 
   const handleLogout = () => {
     logout();
-    navigate("/admin/login");
+    navigate("/login");
   };
 
   const toggleMobile = () => setMobileOpen(!mobileOpen);
@@ -692,7 +666,133 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
     return 'Admin';
   };
 
-  const currentPage = allMenuItems.find(i => i.path === location.pathname);
+  const {
+    activeOrganization,
+    activeTournoi,
+    loadingOrganizations,
+    loadingTournois,
+  } = useTournament();
+  const platformDashboard = useSuperAdminDashboardStats("30d", role === "SUPER_ADMIN");
+  const organizationDashboard = useOrganizationDashboardStats(
+    "30d",
+    activeTournoi?.id,
+    role === "ORGANISATION" && Boolean(activeOrganization) && !loadingOrganizations && !loadingTournois,
+  );
+  const dashboardBalance = role === "SUPER_ADMIN"
+    ? platformDashboard.data?.kpis.gainsPlateforme.value
+    : organizationDashboard.data?.organisation.solde;
+  const dashboardBalanceLoading = role === "SUPER_ADMIN"
+    ? platformDashboard.isLoading
+    : organizationDashboard.isLoading;
+
+  const menuGroups = useMemo(() => {
+    const groups: {
+      label: string;
+      items: { label: string; path: string; icon: LucideIcon }[];
+    }[] = [
+      {
+        label: "Plateforme",
+        items: role === "SUPER_ADMIN"
+          ? [
+              { label: "Dashboard", path: "/admin/dashboard", icon: LayoutDashboard },
+              { label: "Organisations", path: "/admin/organisations", icon: Building2 },
+              { label: "Tournois", path: "/admin/tournois", icon: Award },
+            ]
+          : [
+              { label: "Dashboard", path: "/admin/dashboard", icon: LayoutDashboard },
+              { label: "Mon organisation", path: "/admin/organisations", icon: Building2 },
+            ],
+      },
+    ];
+
+    if (activeOrganization) {
+      groups[0].items.push({
+        label: "Membres",
+        path: `/admin/organisations/${activeOrganization.id}/membres`,
+        icon: Users,
+      });
+      groups[0].items.push({
+        label: "Tournois",
+        path: `/admin/organisations/${activeOrganization.id}/tournois`,
+        icon: Award,
+      });
+    }
+
+    if (activeTournoi) {
+      const tournamentItems = [
+        { label: "Matchs", path: `/admin/tournois/${activeTournoi.id}/matchs`, icon: Calendar },
+        { label: "Équipes", path: `/admin/tournois/${activeTournoi.id}/equipes`, icon: Trophy },
+        { label: "Poules", path: `/admin/tournois/${activeTournoi.id}/poules`, icon: LayoutGrid },
+        { label: "Joueurs", path: `/admin/tournois/${activeTournoi.id}/joueurs`, icon: UserCircle },
+        { label: "Arbitres", path: `/admin/tournois/${activeTournoi.id}/arbitres`, icon: Gavel },
+        { label: "Informations", path: `/admin/tournois/${activeTournoi.id}/informations`, icon: Newspaper },
+      ];
+      groups.push({
+        label: `Tournoi : ${activeTournoi.editionDisplay || activeTournoi.name}`,
+        items: tournamentItems,
+      });
+    }
+
+    if (role === "SUPER_ADMIN") {
+      groups.push({
+        label: "Vue plateforme",
+        items: [
+          { label: "Toutes les équipes", path: "/admin/platform/teams", icon: Trophy },
+        ],
+      });
+      groups.push({
+        label: "Gestion globale",
+        items: [
+          { label: "Utilisateurs", path: "/admin/users", icon: Users },
+          { label: "Tickets", path: "/admin/tickets", icon: Ticket },
+          { label: "Transactions", path: "/admin/transactions", icon: ArrowLeftRight },
+          { label: "Coupons", path: "/admin/coupons", icon: Tag },
+          { label: "Tournoi Coupons", path: "/admin/tournoi-coupons", icon: ScrollText },
+        ],
+      });
+    } else {
+      groups.push({
+        label: "Gestion",
+        items: [
+          { label: "Coupons", path: "/admin/coupons", icon: Tag },
+          { label: "Coupons de tournoi", path: "/admin/tournoi-coupons", icon: ScrollText },
+        ],
+      });
+    }
+
+    const permissionForPath = (path: string) => {
+      if (path === "/admin/dashboard") {
+        return role === "SUPER_ADMIN" ? "dashboard:global" : "dashboard:organization";
+      }
+      if (path.startsWith("/admin/organisations")) return "organizations:read";
+      if (path.startsWith("/admin/tournois")) return "tournaments:read";
+      if (path.includes("/matchs")) return "matches:read";
+      if (path.includes("/equipes")) return "teams:read";
+      if (path.includes("/poules")) return "groups:read";
+      if (path.includes("/joueurs")) return "players:read";
+      if (path.includes("/arbitres")) return "referees:read";
+      if (path === "/admin/users") return "users:read";
+      if (path === "/admin/coupons") return "coupons:read";
+      if (path === "/admin/tournoi-coupons") return "tournoi-coupons:read";
+      if (path.startsWith("/admin/")) return "platform:manage";
+      return null;
+    };
+
+    return groups
+      .map((group) => ({
+        ...group,
+        items: group.items.filter((item) => {
+          const permission = permissionForPath(item.path);
+          return !permission || can(role, permission);
+        }),
+      }))
+      .filter((group) => group.items.length > 0);
+  }, [activeOrganization, activeTournoi, role]);
+
+  const allMenuItems = useMemo(() => menuGroups.flatMap((g) => g.items), [menuGroups]);
+
+  const currentPage = allMenuItems.find((i) => i.path === location.pathname);
+
 
   if (!localAdmin && !admin) return null;
 
@@ -1043,6 +1143,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
               )}
             </div>
 
+            {/* Sélecteur de tournoi contextuel */}
             {/* Nav */}
             <nav className="al-nav">
               {menuGroups.map((group) => (
@@ -1124,11 +1225,34 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
               </div>
 
               <div className="al-header__actions">
-                {/* Barre de recherche (tablet/desktop) */}
-                <div className="al-header__search">
-                  <Search size={14} />
-                  <input type="text" placeholder="Rechercher..." />
-                </div>
+                {role === "SUPER_ADMIN" && (
+                  <div className="w-36 sm:w-56">
+                    <OrganizationSelector />
+                  </div>
+                )}
+                {activeOrganization && (
+                  <div className="w-36 md:w-64">
+                    <TournamentSelector />
+                  </div>
+                )}
+                {role && (
+                  <div
+                    className="hidden min-w-[150px] rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 sm:block"
+                    aria-live="polite"
+                    aria-label={role === "ORGANISATION" ? "Solde de l’organisation" : "Revenus de la plateforme"}
+                  >
+                    <p className="text-[10px] uppercase tracking-wide text-slate-400">
+                      {role === "ORGANISATION" ? "Solde organisation" : "Revenus plateforme"}
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold tabular-nums text-[#22E58B]">
+                      {dashboardBalanceLoading
+                        ? "Chargement…"
+                        : dashboardBalance !== undefined
+                          ? `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(dashboardBalance)} FCFA`
+                          : "Indisponible"}
+                    </p>
+                  </div>
+                )}
 
                 {/* User menu */}
                 <div style={{ position: "relative" }}>

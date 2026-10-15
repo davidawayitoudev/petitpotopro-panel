@@ -4,21 +4,15 @@ import axios from 'axios';
 import { pouleEndpoints } from '../endpoints/poule';
 
 class PouleService {
-  // Récupérer toutes les poules
-  async getAllPoules(): Promise<PouleDisplay[]> {
+  // Récupérer toutes les poules (optionnellement filtrées par tournoi)
+  async getAllPoules(tournoiId?: string): Promise<PouleDisplay[]> {
     try {
-      const response = await pouleEndpoints.getAll();
-      
-      console.log('API Response:', response.data);
-      
+      const response = await pouleEndpoints.getAll(tournoiId ? { tournoiId } : undefined);
       const poules = response.data.data || response.data;
-      
-      return poules.map((poule: Poule) => transformPouleForDisplay(poule));
+      return Array.isArray(poules) ? poules.map((poule: Poule) => transformPouleForDisplay(poule)) : [];
     } catch (error) {
-      console.error('Erreur détaillée:', error);
+      console.error('Erreur chargement poules:', error);
       if (axios.isAxiosError(error)) {
-        console.error('Status:', error.response?.status);
-        console.error('Data:', error.response?.data);
         throw new Error(error.response?.data?.message || 'Erreur lors du chargement des poules');
       }
       throw error;

@@ -12,6 +12,8 @@ import refereeService from "@/api/services/refereeService";
 import { RefereeDisplay } from "@/data/models/referee";
 import DeleteRefereeModal from "./components/referees/DeleteRefereeModal";
 import RefereeForm from "./components/referees/RefereeForm";
+import { useParams } from "react-router-dom";
+import { useTournament } from "@/contexts/TournamentContext";
 
 // Configuration des niveaux (à adapter selon votre logique métier)
 const levelConfig: Record<string, { label: string; color: string }> = {
@@ -30,7 +32,11 @@ const statusConfig = {
 const cities = ["Toutes villes", "Abidjan", "Bouaké", "Yamoussoukro", "San-Pédro", "Korhogo"];
 
 const AdminReferees = () => {
-  const { data: referees = [], isLoading, isError, error, refetch } = useReferees();
+  const { tournoiId: paramTournoiId } = useParams<{ tournoiId: string }>();
+  const { activeTournoi } = useTournament();
+  const effectiveTournoiId = paramTournoiId || activeTournoi?.id;
+
+  const { data: referees = [], isLoading, isError, error, refetch } = useReferees(effectiveTournoiId);
   const [filteredReferees, setFilteredReferees] = useState<RefereeDisplay[]>([]);
 
   // Filtres

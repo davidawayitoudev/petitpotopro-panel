@@ -4,15 +4,16 @@ import { CreatePouleDTO, UpdatePouleDTO, PouleDisplay } from '@/data/models/Poul
 
 export const groupKeys = {
   all: ['groups'] as const,
-  list: () => [...groupKeys.all, 'list'] as const,
+  list: (tournoiId?: string) => [...groupKeys.all, 'list', tournoiId ?? 'all'] as const,
   detail: (id: string) => [...groupKeys.all, 'detail', id] as const,
 };
 
-export const usePoules = (): UseQueryResult<PouleDisplay[], Error> => {
+export const usePoules = (tournoiId?: string): UseQueryResult<PouleDisplay[], Error> => {
   return useQuery<PouleDisplay[], Error, PouleDisplay[]>({
-    queryKey: groupKeys.list(),
-    queryFn: () => pouleService.getAllPoules(),
+    queryKey: groupKeys.list(tournoiId),
+    queryFn: () => pouleService.getAllPoules(tournoiId),
     staleTime: 1000 * 60 * 5,
+    enabled: Boolean(tournoiId),
   });
 };
 

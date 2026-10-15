@@ -6,6 +6,7 @@ import { TeamDisplay } from "@/data/models/Team";
 
 interface PouleFormProps {
   isOpen: boolean;
+  tournoiId?: string;
   onClose: () => void;
   onSubmit: (data: any) => Promise<void>;
   initialData?: any;
@@ -15,6 +16,7 @@ interface PouleFormProps {
 
 const PouleForm = ({
   isOpen,
+  tournoiId,
   onClose,
   onSubmit,
   initialData,
@@ -32,8 +34,14 @@ const PouleForm = ({
 
   // Charger les équipes disponibles
   useEffect(() => {
-    loadTeams();
-  }, []);
+    if (!isOpen || !tournoiId) {
+      setAvailableTeams([]);
+      return;
+    }
+    let current = true;
+    void loadTeams(tournoiId, () => current);
+    return () => { current = false; };
+  }, [isOpen, tournoiId]);
 
   useEffect(() => {
     if (initialData) {
@@ -54,9 +62,10 @@ const PouleForm = ({
     }
   }, [initialData, availableTeams]);
 
-  const loadTeams = async () => {
+  const loadTeams = async (selectedTournamentId: string, isCurrent: () => boolean) => {
     try {
-      const teams = await teamService.getAllTeams();
+      const teams = await teamService.getTeamsByTournoi(selectedTournamentId);
+      if (!isCurrent()) return;
       setAvailableTeams(teams);
     } catch (error) {
       console.error("Erreur chargement équipes:", error);

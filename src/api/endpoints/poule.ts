@@ -1,28 +1,38 @@
-// api/endpoints/referees.ts
+// api/endpoints/poule.ts — enrichi avec tournoiId
 import api from '../config/axios';
 
 const POULE_ENDPOINT = '/poules';
 
 export const pouleEndpoints = {
-  // Récupérer tous les arbitres
-  getAll: () => api.get(POULE_ENDPOINT),
-  
-  // Récupérer un arbitre par ID
-  getById: (id: string) => api.get(`${POULE_ENDPOINT}/${id}`),
-  
-  // Créer un nouvel arbitre
-  create: (refereeData: FormData) => api.post(POULE_ENDPOINT, refereeData, {
-    headers: { 'Content-Type': 'application/json' }
-  }),
-  
-  // Mettre à jour un arbitre (ID dans le FormData)
-  update: (refereeData: FormData) => api.patch(POULE_ENDPOINT, refereeData, {
-    headers: { 'Content-Type': 'application/json' }
-  }),
-  
-  // Supprimer un arbitre (soft delete)
-  delete: (id: string) => api.delete(`${POULE_ENDPOINT}/${id}`),
-  
-  // Rechercher des arbitres
-  search: (query: string) => api.get(`${POULE_ENDPOINT}/search?q=${query}`),
+  // Récupérer toutes les poules
+  getAll: (params?: { tournoiId?: string }) =>
+    api.get(POULE_ENDPOINT, { params }),
+
+  // Récupérer une poule par ID
+  getById: (id: string) =>
+    api.get(`${POULE_ENDPOINT}/${id}`),
+
+  // Créer une poule
+  create: (pouleData: FormData) =>
+    api.post(POULE_ENDPOINT, pouleData, {
+      headers: { 'Content-Type': 'application/json' },
+    }),
+
+  // Mettre à jour une poule
+  update: (pouleData: FormData) =>
+    api.patch(POULE_ENDPOINT, pouleData, {
+      headers: { 'Content-Type': 'application/json' },
+    }),
+
+  // Changer l'état d'une poule
+  updateState: (id: string, params?: { tournoiId?: string }) =>
+    api.patch(`${POULE_ENDPOINT}/state/${id}`, {}, { params }),
+
+  // Supprimer une poule
+  delete: (id: string, params?: { tournoiId?: string }) =>
+    api.delete(`${POULE_ENDPOINT}/${id}`, { params }),
+
+  // Rechercher des poules
+  search: (query: string, params?: { tournoiId?: string }) =>
+    api.get(`${POULE_ENDPOINT}/search?q=${query}`, { params }),
 };

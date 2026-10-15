@@ -14,6 +14,8 @@ export interface Admin {
   email: string;
   nom: string;
   role?: string;
+  organizationId?: string;
+  isBlocked?: boolean;
   avatar?: string;
   createdAt?: string;
 }

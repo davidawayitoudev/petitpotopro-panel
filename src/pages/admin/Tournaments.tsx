@@ -12,6 +12,8 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useNavigate } from "react-router-dom";
+import { useTournament } from "@/contexts/TournamentContext";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 
@@ -34,6 +36,9 @@ import MVPLeaderboard from "./components/tournois/MVPLeaderboard";
 import MVPVotesList from "./components/tournois/MVPVotesListe";
 
 const AdminTournois = () => {
+  const navigate = useNavigate();
+  const { selectTournoi } = useTournament();
+
   // États pour les tournois
   const [tournois, setTournois] = useState<TournoiDisplay[]>([]);
   const [filteredTournois, setFilteredTournois] = useState<TournoiDisplay[]>([]);
@@ -389,6 +394,15 @@ const AdminTournois = () => {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          onClick={() => {
+                            selectTournoi(tournoi);
+                            navigate(`/admin/tournois/${tournoi.id}/dashboard`);
+                          }}
+                        >
+                          <Trophy className="w-4 h-4 mr-2 text-primary" />
+                          Gérer le tournoi
+                        </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => handleEditTournoi(tournoi)}>
                           <Edit className="w-4 h-4 mr-2" />
                           Modifier

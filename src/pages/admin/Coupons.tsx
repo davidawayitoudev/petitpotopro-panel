@@ -1,5 +1,5 @@
 // AdminCoupons.tsx
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { 
   Search, MoreVertical, Eye, Trash2, 
   Loader, AlertCircle, Clock, CheckCircle, XCircle,
@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button";
 import { LoadingData } from "@/components/ui/LoadingData";
 import { Input } from "@/components/ui/input";
 import { useCoupons } from "@/hooks/useAdminQueries";
+import { useAdminAuth } from "@/contexts/AdminAuthContext";
+import { useTournament } from "@/contexts/TournamentContext";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -25,6 +27,8 @@ import { CouponDisplay, CouponState } from "@/data/models/Coupon";
 
 // Composants
 import ViewCouponDialog from "./components/coupons/ViewCouponDialog";
+
+const EMPTY_COUPONS: CouponDisplay[] = [];
 
 // ============================================
 // COMPOSANTS UTILITAIRES
@@ -119,8 +123,16 @@ const DeleteConfirmModal = ({ isOpen, onClose, onConfirm, userName }: DeleteConf
 // ============================================
 
 const AdminCoupons = () => {
-  const { data: coupons = [], isLoading, isError, error, refetch } = useCoupons();
-  const [filteredCoupons, setFilteredCoupons] = useState<CouponDisplay[]>([]);
+  const { role } = useAdminAuth();
+  const { activeOrganization, activeTournoi } = useTournament();
+  const isSuperAdmin = role === "SUPER_ADMIN";
+  const organizationId = isSuperAdmin ? undefined : activeOrganization?.id;
+  const { data: couponsData, isLoading, isError, error, refetch } = useCoupons(
+    organizationId,
+    isSuperAdmin || Boolean(organizationId),
+    isSuperAdmin ? undefined : activeTournoi?.id,
+  );
+  const coupons = couponsData ?? EMPTY_COUPONS;
   
   // Filtres
   const [search, setSearch] = useState("");
@@ -135,14 +147,14 @@ const AdminCoupons = () => {
   const [showDetails, setShowDetails] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
-  // Appliquer les filtres quand les données ou les filtres changent
+  // Revenir à la première page lorsqu'un filtre change.
   useEffect(() => {
-    filterCoupons();
-  }, [coupons, search, statusFilter]);
+    setCurrentPage(1);
+  }, [search, statusFilter]);
 
   const loadData = () => refetch();
 
-  const filterCoupons = () => {
+  const filteredCoupons = useMemo(() => {
     let filtered = [...coupons];
 
     // Filtre par statut
@@ -160,9 +172,8 @@ const AdminCoupons = () => {
       );
     }
 
-    setFilteredCoupons(filtered);
-    setCurrentPage(1);
-  };
+    return filtered;
+  }, [coupons, statusFilter, search]);
 
   // Pagination
   const totalPages = Math.ceil(filteredCoupons.length / itemsPerPage);
@@ -254,16 +265,18 @@ const AdminCoupons = () => {
                       <Eye className="w-4 h-4 mr-2" />
                       Voir détails
                     </DropdownMenuItem>
-                    <DropdownMenuItem 
-                      className="text-destructive"
-                      onClick={() => {
-                        setSelectedCoupon(coupon);
-                        setShowDeleteConfirm(true);
-                      }}
-                    >
-                      <Trash2 className="w-4 h-4 mr-2" />
-                      Supprimer
-                    </DropdownMenuItem>
+                    {isSuperAdmin && (
+                      <DropdownMenuItem
+                        className="text-destructive"
+                        onClick={() => {
+                          setSelectedCoupon(coupon);
+                          setShowDeleteConfirm(true);
+                        }}
+                      >
+                        <Trash2 className="w-4 h-4 mr-2" />
+                        Supprimer
+                      </DropdownMenuItem>
+                    )}
                   </DropdownMenuContent>
                 </DropdownMenu>
               </td>
@@ -273,6 +286,10 @@ const AdminCoupons = () => {
       </table>
     </div>
   );
+
+  if (!isSuperAdmin && !organizationId) {
+    return <div className="p-6 text-sm text-muted-foreground">Aucune organisation sélectionnée.</div>;
+  }
 
   if (isLoading) {
     return <LoadingData message="Chargement des coupons..." />;
@@ -299,7 +316,9 @@ const AdminCoupons = () => {
         <div>
           <h1 className="text-2xl font-bold text-[#1E293B]">Gestion des Coupons</h1>
           <p className="text-sm text-gray-500 mt-1">
-            {filteredCoupons.length} coupons sur {coupons.length}
+            {isSuperAdmin
+              ? `${filteredCoupons.length} coupons sur ${coupons.length} — toutes organisations et tous tournois`
+              : `Coupons${activeTournoi ? ` du tournoi ${activeTournoi.name}` : ` placés dans les tournois de ${activeOrganization?.name ?? "votre organisation"}`}`}
           </p>
         </div>
       </div>
@@ -468,15 +487,17 @@ const AdminCoupons = () => {
         coupon={selectedCoupon}
       />
 
-      <DeleteConfirmModal
-        isOpen={showDeleteConfirm}
-        onClose={() => {
-          setShowDeleteConfirm(false);
-          setSelectedCoupon(null);
-        }}
-        onConfirm={handleDelete}
-        userName={selectedCoupon?.userName || ''}
-      />
+      {isSuperAdmin && (
+        <DeleteConfirmModal
+          isOpen={showDeleteConfirm}
+          onClose={() => {
+            setShowDeleteConfirm(false);
+            setSelectedCoupon(null);
+          }}
+          onConfirm={handleDelete}
+          userName={selectedCoupon?.userName || ''}
+        />
+      )}
     </div>
   );
 };

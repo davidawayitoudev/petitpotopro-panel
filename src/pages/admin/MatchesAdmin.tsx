@@ -18,6 +18,8 @@ import BetFormModal from "./components/bets/BetForm.tsx";
 import LiveMatchControl from "./components/matchs/LiveMatchControl";
 import { useAdminToast } from "@/components/ui/AdminToast";
 import { useWebSocket } from "@/contexts/WebSocketContext.tsx";
+import { useParams } from "react-router-dom";
+import { useTournament } from "@/contexts/TournamentContext";
 
 const statusConfig = {
   [MatchState.EN_COURS]: {
@@ -41,7 +43,11 @@ const statusConfig = {
 };
 
 const AdminMatches = () => {
-  const { data: matchesData = [], isLoading, isError, error, refetch } = useMatches();
+  const { tournoiId: paramTournoiId } = useParams<{ tournoiId: string }>();
+  const { activeTournoi } = useTournament();
+  const effectiveTournoiId = paramTournoiId || activeTournoi?.id;
+
+  const { data: matchesData = [], isLoading, isError, error, refetch } = useMatches(effectiveTournoiId);
   const [matches, setMatches] = useState<MatchDisplay[]>(matchesData);
   const [filteredMatches, setFilteredMatches] = useState<MatchDisplay[]>([]);
   
@@ -656,6 +662,7 @@ const AdminMatches = () => {
       {/* ── Modals ── */}
       <MatchForm 
         isOpen={showForm} 
+        tournoiId={effectiveTournoiId}
         onClose={() => setShowForm(false)} 
         onSubmit={handleFormSubmit} 
         initialData={selectedMatch} 
