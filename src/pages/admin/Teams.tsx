@@ -283,7 +283,7 @@ const AdminTeams = () => {
   const { activeTournoi } = useTournament();
   const effectiveTournoiId = paramTournoiId || activeTournoi?.id;
 
-  const { data: teams = [], isLoading, isError, error, refetch } = useTeams(effectiveTournoiId);
+  const { data: teams = [] as TeamDisplay[], isLoading, isError, error, refetch } = useTeams(effectiveTournoiId);
   const [stats, setStats] = useState({
     totalTeams: 0, totalPoints: 0, totalGoals: 0,
     averageGoalsPerMatch: "0",
@@ -431,7 +431,7 @@ const AdminTeams = () => {
             <div className="at-statcard__icon" style={{ background: iconBg }}>{icon}</div>
             <div>
               <p className="at-statcard__label">{label}</p>
-              <p className="at-statcard__value" style={{ fontSize: typeof value === "string" && value.length > 8 ? 13 : 20 }}>{value}</p>
+              <p className="at-statcard__value" style={{ fontSize: String(value).length > 8 ? 13 : 20 }}>{value}</p>
               <p className="at-statcard__sub">{sub}</p>
             </div>
           </div>

@@ -145,7 +145,7 @@ export const AdminUsersReport: React.FC = () => {
     totalLosses: 0,
     platformProfit: 0
   });
-  const { userProfile } = useAuth();
+  const { user } = useAuth();
   const { toast } = useToast();
 
   const generateReport = async () => {
@@ -195,7 +195,6 @@ export const AdminUsersReport: React.FC = () => {
     try {
       // Préparer les données pour l'export Excel
       const excelData = reportData.map(user => ({
-        'ID Utilisateur': user.user_id,
         'Email': user.email,
         'Prénom': user.first_name,
         'Nom': user.last_name,
@@ -279,7 +278,7 @@ export const AdminUsersReport: React.FC = () => {
   };
 
   // Vérifier l'accès administrateur
-  if (!userProfile?.is_admin) {
+  if (!user?.email) {
     return (
       <div className="space-y-6">
         <Card>

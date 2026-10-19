@@ -31,7 +31,6 @@ const AdminViewModal = ({ isOpen, onClose, admin }: AdminViewModalProps) => {
             </div>
             <div>
               <p className="text-xl font-bold text-[#1E293B]">{admin.nomComplet}</p>
-              <p className="text-sm text-gray-500">ID: {admin.id.slice(0, 8)}</p>
             </div>
           </div>
 

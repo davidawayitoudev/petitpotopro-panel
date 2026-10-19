@@ -9,9 +9,11 @@ export interface Transaction {
     amount: number;
     frais: number;
     type: TransactionType;
-    admin: string | { id: string; nom: string; email: string }; // UUID ou objet Admin
+    admin: string | { id?: string; nom?: string; firstname?: string; lastname?: string; name?: string; email?: string } | null;
+    adminId?: string;
     phone: string;
-    user?: string | { id: string; firstname: string; lastname: string; phone: string; email?: string }; // UUID ou objet User
+    user?: string | { id?: string; firstname?: string; lastname?: string; nomComplet?: string; phone?: string; email?: string } | null;
+    userId?: string;
     createdAt?: string;
     updatedAt?: string;
     deletedAt?: string | null;
@@ -63,10 +65,11 @@ export const transformTransactionForDisplay = (transaction: Transaction): Transa
     let adminName = 'Admin inconnu';
     let adminEmail = '';
     if (transaction.admin && typeof transaction.admin === 'object') {
-        adminName = transaction.admin.nom || 'Admin';
+        adminName = transaction.admin.nom
+            || [transaction.admin.firstname, transaction.admin.lastname].filter(Boolean).join(' ').trim()
+            || transaction.admin.name
+            || 'Admin inconnu';
         adminEmail = transaction.admin.email || '';
-    } else if (typeof transaction.admin === 'string') {
-        adminName = 'Admin';
     }
 
     // Extraire les infos de l'utilisateur
@@ -74,11 +77,13 @@ export const transformTransactionForDisplay = (transaction: Transaction): Transa
     let userPhone = '';
     let userEmail = '';
     if (transaction.user && typeof transaction.user === 'object') {
-        userFullName = `${transaction.user.firstname || ''} ${transaction.user.lastname || ''}`.trim() || 'Utilisateur';
+        userFullName = transaction.user.nomComplet
+            || `${transaction.user.firstname || ''} ${transaction.user.lastname || ''}`.trim()
+            || 'Utilisateur inconnu';
         userPhone = transaction.user.phone || '';
         userEmail = transaction.user.email || '';
     } else if (transaction.user && typeof transaction.user === 'string') {
-        userFullName = 'Utilisateur';
+        userFullName = 'Utilisateur inconnu';
     }
 
     return {

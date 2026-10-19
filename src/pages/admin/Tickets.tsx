@@ -1,8 +1,8 @@
 // AdminTickets.tsx
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { 
   Search, Filter, Ticket, Eye, XCircle, Plus, 
-  RefreshCw, AlertCircle, ChevronLeft, ChevronRight,
+  RefreshCw, AlertCircle,
   Calendar, User, CreditCard, Tag, QrCode,
   Download, Clock, CheckCircle, Ban,
   Trash,
@@ -11,12 +11,14 @@ import {
 } from "lucide-react";
 import ticketService from "@/api/services/ticketService";
 import { LoadingData } from "@/components/ui/LoadingData";
-import { useTickets } from "@/hooks/useAdminQueries";
 import { TicketDisplay, TicketType, TicketDuration, TicketState } from "@/data/models/Ticket";
-import { UserDisplay } from "@/data/models/User";
 import DeleteTicketModal from "./components/tickets/DeleteTicketModal";
 import TicketDetailsModal from "./components/tickets/TicketDetailsModal";
 import { useToast } from "@/hooks/use-toast";
+import { useTickets, useOrganizations, useTournois, useUsers } from "@/hooks/useAdminQueries";
+import { getRelationId, getRelationName } from "@/data/models/EntityRelation";
+import { useClientPagination } from "@/hooks/useClientPagination";
+import ClientPagination from "@/components/ui/ClientPagination";
 
 
 // Types pour les filtres
@@ -72,83 +74,93 @@ const etatConfig = {
 
 const AdminTickets = () => {
   const { toast } = useToast();
-
-  const {
-    data: tickets = [],
-    isLoading: ticketsLoading,
-    isError: ticketsError,
-    error: ticketsErrorObj,
-    refetch: refetchTickets,
-  } = useTickets();
-
-  const [filteredTickets, setFilteredTickets] = useState<TicketDisplay[]>([]);
-  const isLoading = ticketsLoading;
-  const isError = ticketsError;
-  const errorMessage = ticketsErrorObj?.message || "Erreur lors du chargement des tickets";
-
-  // Filtres
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<FilterType>("all");
   const [durationFilter, setDurationFilter] = useState<DurationType>("all");
   const [stateFilter, setStateFilter] = useState<StateType>("all");
+  const [organizationId, setOrganizationId] = useState("");
+  const [tournamentId, setTournamentId] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const organizationsQuery = useOrganizations();
+  const tournamentsQuery = useTournois();
+  const usersQuery = useUsers();
+  const {
+    data: ticketsData,
+    isLoading,
+    isError,
+    error: ticketsErrorObj,
+    refetch: refetchTickets,
+  } = useTickets();
+  const tickets = ticketsData ?? [];
+  const organizations = organizationsQuery.data ?? [];
+  const tournamentsData = tournamentsQuery.data ?? [];
+  const users = usersQuery.data ?? [];
+  const organizationNames = new Map(organizations.map((organization) => [organization.id, organization.name]));
+  const tournamentNames = new Map(tournamentsData.map((tournament) => [tournament.id, tournament.editionDisplay ?? tournament.name]));
+  const enrichedTickets = tickets.map((ticket) => {
+    const userId = typeof ticket.user === 'string' ? ticket.user : ticket.user?.id;
+    const relatedUser = users.find((user) => user.id === userId);
+    const organizationId = ticket.organizationId ?? ticket.organisationId
+      ?? getRelationId(ticket.organization) ?? getRelationId(ticket.organisation);
+    const tournamentId = ticket.tournoiId ?? ticket.tournamentId
+      ?? getRelationId(ticket.tournoi) ?? getRelationId(ticket.tournament);
+    return {
+      ...ticket,
+      organizationName: ticket.organizationName
+        || getRelationName(ticket.organization)
+        || getRelationName(ticket.organisation)
+        || (organizationId ? organizationNames.get(organizationId) : undefined),
+      tournoiName: ticket.tournoiName
+        || getRelationName(ticket.tournoi)
+        || getRelationName(ticket.tournament)
+        || (tournamentId ? tournamentNames.get(tournamentId) : undefined),
+      userName: ticket.userName !== 'Utilisateur inconnu'
+        ? ticket.userName
+        : relatedUser?.nomComplet || ticket.userName,
+      userPhone: ticket.userPhone || relatedUser?.phone || '',
+    };
+  });
+  const normalizedSearch = search.trim().toLocaleLowerCase();
+  const filteredTickets = enrichedTickets.filter((ticket) => {
+    const ticketOrganizationId = ticket.organizationId ?? ticket.organisationId
+      ?? getRelationId(ticket.organization) ?? getRelationId(ticket.organisation);
+    const ticketTournamentId = ticket.tournoiId ?? ticket.tournamentId
+      ?? getRelationId(ticket.tournoi) ?? getRelationId(ticket.tournament);
+    const ticketDate = new Date(ticket.date);
+    const dateStart = startDate ? new Date(`${startDate}T00:00:00`) : undefined;
+    const dateEnd = endDate ? new Date(`${endDate}T23:59:59.999`) : undefined;
+    const matchesSearch = !normalizedSearch || [
+      ticket.code,
+      ticket.userName,
+      ticket.userPhone,
+      ticket.organizationName,
+      ticket.tournoiName,
+    ].some((value) => value?.toLocaleLowerCase().includes(normalizedSearch));
 
-  // Pagination
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 5;
+    return matchesSearch
+      && (typeFilter === 'all' || ticket.type === typeFilter)
+      && (durationFilter === 'all' || ticket.duree === durationFilter)
+      && (stateFilter === 'all' || ticket.etat === stateFilter)
+      && (!organizationId || ticketOrganizationId === organizationId)
+      && (!tournamentId || ticketTournamentId === tournamentId)
+      && (!dateStart || ticketDate >= dateStart)
+      && (!dateEnd || ticketDate <= dateEnd);
+  });
+  const filterKey = [search, typeFilter, durationFilter, stateFilter, organizationId, tournamentId, startDate, endDate].join('|');
+  const pagination = useClientPagination(filteredTickets, filterKey);
+  const paginatedTickets = pagination.paginatedItems;
+  const errorMessage = ticketsErrorObj?.message || "Erreur lors du chargement des tickets";
+  const tournaments = (tournamentsQuery.data ?? []).filter((tournament) =>
+    !organizationId || (tournament.organizationId ?? tournament.organization?.id) === organizationId,
+  );
 
   /// Modals
 const [showDetailsModal, setShowDetailsModal] = useState(false);
 const [showDeleteModal, setShowDeleteModal] = useState(false);
 const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null);
 
-  // Appliquer les filtres
-  useEffect(() => {
-    filterTickets();
-  }, [tickets, search, typeFilter, durationFilter, stateFilter]);
-
-  const loadData = async () => {
-    await refetchTickets();
-  };
-
-  const filterTickets = () => {
-    let filtered = [...tickets];
-
-    // Filtre par recherche
-    if (search) {
-      const query = search.toLowerCase();
-      filtered = filtered.filter(t => 
-        t.userName.toLowerCase().includes(query) ||
-        t.userPhone.toLowerCase().includes(query) ||
-        t.id.toLowerCase().includes(query) ||
-        t.code?.toLowerCase().includes(query)
-      );
-    }
-
-    // Filtre par type
-    if (typeFilter !== "all") {
-      filtered = filtered.filter(t => t.type === typeFilter);
-    }
-
-    // Filtre par durée
-    if (durationFilter !== "all") {
-      filtered = filtered.filter(t => t.duree === durationFilter);
-    }
-
-    // Filtre par état
-    if (stateFilter !== "all") {
-      filtered = filtered.filter(t => t.etat === stateFilter);
-    }
-
-    setFilteredTickets(filtered);
-    setCurrentPage(1);
-  };
-
-  // Pagination
-  const totalPages = Math.ceil(filteredTickets.length / itemsPerPage);
-  const paginatedTickets = filteredTickets.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
-  );
+  const loadData = async () => { await refetchTickets(); };
 
   // Statistiques - Conversion des montants en nombres
   const totalTickets = tickets.length;
@@ -238,7 +250,7 @@ const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null)
           <div>
             <h1 className="text-2xl font-bold text-[#1E293B]">Gestion des Tickets</h1>
             <p className="text-sm text-gray-500 mt-0.5">
-              {filteredTickets.length} tickets sur {tickets.length}
+              {totalTickets} tickets au total
             </p>
           </div>
         </div>
@@ -272,7 +284,7 @@ const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null)
         <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-sm text-gray-500 mb-1">Tickets valides</p>
+              <p className="text-sm text-gray-500 mb-1">Valides sur cette page</p>
               <p className="text-2xl font-bold text-green-600">{valideTickets}</p>
             </div>
             <div className="w-10 h-10 rounded-lg bg-green-50 flex items-center justify-center">
@@ -284,7 +296,7 @@ const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null)
         <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-sm text-gray-500 mb-1">Tickets utilisés</p>
+              <p className="text-sm text-gray-500 mb-1">Utilisés sur cette page</p>
               <p className="text-2xl font-bold text-gray-600">{utiliseTickets}</p>
             </div>
             <div className="w-10 h-10 rounded-lg bg-gray-50 flex items-center justify-center">
@@ -344,6 +356,45 @@ const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null)
               <option value={TicketState.UTILISER}>Utilisé</option>
               <option value={TicketState.SUPPRIMER}>Supprimé</option>
             </select>
+            <select
+              aria-label="Filtrer par organisation"
+              value={organizationId}
+              onChange={(event) => {
+                setOrganizationId(event.target.value);
+                setTournamentId('');
+              }}
+              className="px-4 py-2 rounded-lg border border-gray-200 text-sm"
+            >
+              <option value="">Toutes les organisations</option>
+              {(organizationsQuery.data ?? []).map((organization) => (
+                <option key={organization.id} value={organization.id}>{organization.name}</option>
+              ))}
+            </select>
+            <select
+              aria-label="Filtrer par tournoi"
+              value={tournamentId}
+              onChange={(event) => setTournamentId(event.target.value)}
+              className="px-4 py-2 rounded-lg border border-gray-200 text-sm"
+            >
+              <option value="">Tous les tournois</option>
+              {tournaments.map((tournament) => (
+                <option key={tournament.id} value={tournament.id}>{tournament.editionDisplay ?? tournament.name}</option>
+              ))}
+            </select>
+            <input
+              aria-label="Date de début"
+              type="date"
+              value={startDate}
+              onChange={(event) => setStartDate(event.target.value)}
+              className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
+            />
+            <input
+              aria-label="Date de fin"
+              type="date"
+              value={endDate}
+              onChange={(event) => setEndDate(event.target.value)}
+              className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
+            />
           </div>
 
           <div className="flex items-center gap-3">
@@ -382,6 +433,8 @@ const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null)
                 <thead className="bg-gray-50/50">
                   <tr>
                     <th className="text-left py-4 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Ticket</th>
+                    <th className="text-left py-4 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Organisation</th>
+                    <th className="text-left py-4 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Tournoi</th>
                     <th className="text-left py-4 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Utilisateur</th>
                     <th className="text-left py-4 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Type</th>
                     <th className="text-left py-4 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Durée</th>
@@ -399,10 +452,12 @@ const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null)
                         <div className="flex items-center gap-2">
                           <QrCode className="w-4 h-4 text-[#006B3F]" />
                           <span className="font-mono text-xs font-medium text-gray-700">
-                            {ticket.code || ticket.id.slice(0, 12).toUpperCase()}
+                            {ticket.code || '—'}
                           </span>
                         </div>
                       </td>
+                      <td className="py-3 px-4">{ticket.organizationName ?? '—'}</td>
+                      <td className="py-3 px-4">{ticket.tournoiName ?? '—'}</td>
 
                       {/* Utilisateur - simplifié, sans div d'initiales */}
                       <td className="py-3 px-4">
@@ -482,64 +537,22 @@ const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null)
               onClose={() => setShowDeleteModal(false)}
               onConfirm={handleDeleteConfirm}
               ticketInfo={{
-                code: selectedTicket?.code || selectedTicket?.id.slice(0, 12).toUpperCase() || '',
+                code: selectedTicket?.code || '',
                 userName: selectedTicket?.userName || ''
               }}
             />
 
             {/* Pagination */}
-            {totalPages > 1 && (
-              <div className="px-6 py-4 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <p className="text-sm text-gray-500">
-                  Affichage <span className="font-medium">{(currentPage - 1) * itemsPerPage + 1}</span> à{' '}
-                  <span className="font-medium">{Math.min(currentPage * itemsPerPage, filteredTickets.length)}</span>{' '}
-                  sur <span className="font-medium">{filteredTickets.length}</span> tickets
-                </p>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                    disabled={currentPage === 1}
-                    className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm text-gray-600 hover:border-[#006B3F] hover:text-[#006B3F] transition-colors disabled:opacity-50"
-                  >
-                    Précédent
-                  </button>
-                  
-                  {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                    let pageNum;
-                    if (totalPages <= 5) {
-                      pageNum = i + 1;
-                    } else if (currentPage <= 3) {
-                      pageNum = i + 1;
-                    } else if (currentPage >= totalPages - 2) {
-                      pageNum = totalPages - 4 + i;
-                    } else {
-                      pageNum = currentPage - 2 + i;
-                    }
-                    
-                    return (
-                      <button
-                        key={pageNum}
-                        onClick={() => setCurrentPage(pageNum)}
-                        className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${
-                          currentPage === pageNum
-                            ? 'bg-[#006B3F] text-white'
-                            : 'border border-gray-200 text-gray-600 hover:border-[#006B3F] hover:text-[#006B3F]'
-                        }`}
-                      >
-                        {pageNum}
-                      </button>
-                    );
-                  })}
-                  
-                  <button
-                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                    disabled={currentPage === totalPages}
-                    className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm text-gray-600 hover:border-[#006B3F] hover:text-[#006B3F] transition-colors disabled:opacity-50"
-                  >
-                    Suivant
-                  </button>
-                </div>
-              </div>
+            {pagination.totalPages > 1 && (
+              <ClientPagination
+                page={pagination.page}
+                total={pagination.total}
+                totalPages={pagination.totalPages}
+                firstItem={pagination.firstItem}
+                lastItem={pagination.lastItem}
+                itemLabel="tickets"
+                onPageChange={pagination.setPage}
+              />
             )}
           </>
         )}

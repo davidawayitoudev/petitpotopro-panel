@@ -23,34 +23,19 @@ export interface Organization {
 
 export interface CreateOrganizationDTO {
   name: string;
+  slug: string;
   description?: string;
-  address?: string;
-  phone?: string;
-  email?: string;
-  website?: string;
-}
-
-export interface UpdateOrganizationDTO {
-  name?: string;
-  description?: string;
-  address?: string;
-  phone?: string;
-  email?: string;
-  website?: string;
-  status?: string;
+  logo?: string;
 }
 
 export interface OrganizationMember {
   id: string;
-  organizationId: string;
-  accountId: string;
   role: OrganizationRole;
+  isActive: boolean;
   createdAt: string;
-  updatedAt: string;
   account?: {
     id: string;
     email: string;
-    nom?: string;
     firstname?: string;
     lastname?: string;
     phone?: string;
@@ -65,8 +50,7 @@ export type AddOrganizationMemberInput = {
   role: Exclude<OrganizationRole, 'OWNER'>;
 };
 
-export interface OrganizationAccountTreasury {
-  tresorerie: number | string;
-  expositionOuverte: number | string;
-  disponible: number | string;
+export interface OrganizationBalance {
+  organizationId: string;
+  totalBalance: number;
 }

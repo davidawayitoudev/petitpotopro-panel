@@ -1,15 +1,17 @@
 // api/endpoints/coupons.ts
 import api from '../config/axios';
+import { PaginationQuery } from '@/data/models/Pagination';
 
 const COUPONS_ENDPOINT = '/coupons';
+type CouponListQuery = Partial<PaginationQuery>;
 
 export const couponEndpoints = {
     // Récupérer tous les coupons
-    getAll: (tournoiId?: string) =>
-        api.get(COUPONS_ENDPOINT, { params: { limit: 100, ...(tournoiId ? { tournoiId } : {}) } }),
-    getByOrganization: (organizationId: string, tournoiId?: string) =>
+    getAll: (params?: CouponListQuery) =>
+        api.get(COUPONS_ENDPOINT, { params }),
+    getByOrganization: (organizationId: string, params?: CouponListQuery) =>
         api.get(`${COUPONS_ENDPOINT}/organization/${organizationId}`, {
-            params: { limit: 100, ...(tournoiId ? { tournoiId } : {}) },
+            params,
         }),
     
     // Récupérer les coupons en attente
@@ -19,7 +21,7 @@ export const couponEndpoints = {
     getById: (id: string) => api.get(`${COUPONS_ENDPOINT}/${id}`),
     
     // Rechercher des coupons
-    search: (params: any) => api.get(`${COUPONS_ENDPOINT}/search`, { params }),
+    search: (params: Partial<PaginationQuery>) => api.get(`${COUPONS_ENDPOINT}/search`, { params }),
     
     // Créer un coupon
     create: (data: any) => api.post(COUPONS_ENDPOINT, data),

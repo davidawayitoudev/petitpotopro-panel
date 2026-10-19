@@ -1,12 +1,14 @@
 // api/endpoints/tickets.ts
 import { UpdateTicketDTO } from '@/data/models/Ticket';
 import api from '../config/axios';
+import { PaginationQuery } from '@/data/models/Pagination';
 
 const TICKETS_ENDPOINT = '/tickets';
+type TicketListQuery = Partial<PaginationQuery>;
 
 export const ticketEndpoints = {
     // Récupérer tous les tickets
-    getAll: () => api.get(TICKETS_ENDPOINT),
+    getAll: (params?: TicketListQuery) => api.get(TICKETS_ENDPOINT, { params }),
     
     // Récupérer un ticket par ID
     getById: (id: string) => api.get(`${TICKETS_ENDPOINT}/${id}`),

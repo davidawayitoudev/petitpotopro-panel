@@ -151,7 +151,6 @@ const BetCard = ({
           <span className={`inline-block px-2 py-1 text-xs font-medium rounded-full border ${categoryColor}`}>
             {bet.categoryLabel}
           </span>
-          <p className="text-xs text-gray-400 mt-1">ID: {bet.id.slice(0, 8)}</p>
         </div>
         <div className="flex items-center gap-2">
           <button

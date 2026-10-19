@@ -5,6 +5,7 @@ import {
 } from '@/data/models/TournoiCoupon';
 import axios from 'axios';
 import { tournoiCouponEndpoints } from '../endpoints/tournoiCoupon';
+import { fetchAllPaginatedItems, mapPaginatedResponse, PaginatedResponse, PaginationQuery } from '@/data/models/Pagination';
 class TournoiCouponService {
     // ============================================
     // GESTION DES COUPONS DE TOURNOI
@@ -15,13 +16,11 @@ class TournoiCouponService {
      */
     async getAllTournoiCoupons(tournoiId?: string): Promise<TournoiCouponDisplay[]> {
         try {
-            const response = await tournoiCouponEndpoints.getAll(tournoiId);
-            
-            const coupons = response.data.data || response.data;
-            
-            // Transformer chaque coupon pour l'affichage
-            // Les tournoiCouponBets et user sont déjà inclus dans la réponse
-            return coupons.map((coupon: TournoiCoupon) => transformTournoiCouponForDisplay(coupon));
+            return await fetchAllPaginatedItems(
+                async (query) => (await tournoiCouponEndpoints.getAll(query)).data,
+                transformTournoiCouponForDisplay,
+                tournoiId ? { tournoiId } : {},
+            );
         } catch (error) {
             if (axios.isAxiosError(error)) {
                 throw new Error(error.response?.data?.message || 'Erreur lors du chargement des coupons de tournoi');
@@ -32,12 +31,47 @@ class TournoiCouponService {
 
     async getTournoiCouponsByOrganization(organizationId: string, tournoiId?: string): Promise<TournoiCouponDisplay[]> {
         try {
-            const response = await tournoiCouponEndpoints.getByOrganization(organizationId, tournoiId);
-            const coupons = response.data.data || response.data;
-            return coupons.map((coupon: TournoiCoupon) => transformTournoiCouponForDisplay(coupon));
+            return await fetchAllPaginatedItems(
+                async (query) => (await tournoiCouponEndpoints.getByOrganization(organizationId, query)).data,
+                transformTournoiCouponForDisplay,
+                tournoiId ? { tournoiId } : {},
+            );
         } catch (error) {
             if (axios.isAxiosError(error)) {
                 throw new Error(error.response?.data?.message || 'Erreur lors du chargement des coupons de tournoi de l’organisation');
+            }
+            throw error;
+        }
+    }
+
+    async getTournoiCouponsPage(query: PaginationQuery): Promise<PaginatedResponse<TournoiCouponDisplay>> {
+        try {
+            const response = await tournoiCouponEndpoints.getAll(query);
+            return mapPaginatedResponse(
+                response.data,
+                transformTournoiCouponForDisplay,
+            );
+        } catch (error) {
+            if (axios.isAxiosError(error)) {
+                throw new Error(error.response?.data?.message || 'Erreur lors du chargement des coupons de tournoi');
+            }
+            throw error;
+        }
+    }
+
+    async getOrganizationTournoiCouponsPage(
+        organizationId: string,
+        query: PaginationQuery,
+    ): Promise<PaginatedResponse<TournoiCouponDisplay>> {
+        try {
+            const response = await tournoiCouponEndpoints.getByOrganization(organizationId, query);
+            return mapPaginatedResponse(
+                response.data,
+                transformTournoiCouponForDisplay,
+            );
+        } catch (error) {
+            if (axios.isAxiosError(error)) {
+                throw new Error(error.response?.data?.message || 'Erreur lors du chargement des coupons de tournoi');
             }
             throw error;
         }
@@ -78,7 +112,7 @@ class TournoiCouponService {
     /**
      * Rechercher des coupons de tournoi
      */
-    async searchTournoiCoupons(params: any): Promise<TournoiCouponDisplay[]> {
+    async searchTournoiCoupons(params: Partial<PaginationQuery>): Promise<TournoiCouponDisplay[]> {
         try {
             const response = await tournoiCouponEndpoints.search(params);
             const coupons = response.data.data || response.data;
@@ -197,7 +231,7 @@ class TournoiCouponService {
         success: boolean;
         message: string;
         updatedCoupons?: number;
-        details?: any;
+        details?: unknown;
     }> {
         try {
             // Appel à l'API pour vérifier tous les coupons en attente

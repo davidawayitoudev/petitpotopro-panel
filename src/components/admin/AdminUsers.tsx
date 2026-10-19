@@ -609,9 +609,6 @@ export const AdminUsers: React.FC<AdminUsersProps> = ({ onStatsUpdate }) => {
                         <span className="text-sm text-muted-foreground">
                           {user.email}
                         </span>
-                        <span className="text-xs text-muted-foreground">
-                          ID: {user.auth_user_id.slice(0, 8)}...
-                        </span>
                         {!user.profile_id && (
                           <Badge variant="outline" className="w-fit mt-1 border-orange-300 text-orange-700 bg-orange-50">
                             <UserPlus className="h-3 w-3 mr-1" />

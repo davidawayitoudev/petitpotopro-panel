@@ -5,6 +5,7 @@ import {
 } from '@/data/models/Coupon';
 import axios from 'axios';
 import { couponEndpoints } from '../endpoints/coupon';
+import { fetchAllPaginatedItems, mapPaginatedResponse, PaginatedResponse, PaginationQuery } from '@/data/models/Pagination';
 
 class CouponService {
     // ============================================
@@ -16,14 +17,11 @@ class CouponService {
      */
     async getAllCoupons(tournoiId?: string): Promise<CouponDisplay[]> {
         try {
-            const response = await couponEndpoints.getAll(tournoiId);
-            console.log('API Response coupons:', response.data);
-            
-            const coupons = response.data.data || response.data;
-            
-            // Transformer chaque coupon pour l'affichage
-            // Les couponBets et user sont déjà inclus dans la réponse
-            return coupons.map((coupon: Coupon) => transformCouponForDisplay(coupon));
+            return await fetchAllPaginatedItems(
+                async (query) => (await couponEndpoints.getAll(query)).data,
+                transformCouponForDisplay,
+                tournoiId ? { tournoiId } : {},
+            );
         } catch (error) {
             console.error('Erreur chargement coupons:', error);
             if (axios.isAxiosError(error)) {
@@ -33,14 +31,50 @@ class CouponService {
         }
     }
 
+    async getCouponsPage(query: PaginationQuery): Promise<PaginatedResponse<CouponDisplay>> {
+        try {
+            const response = await couponEndpoints.getAll(query);
+            return mapPaginatedResponse(
+                response.data,
+                transformCouponForDisplay,
+            );
+        } catch (error) {
+            console.error('Erreur chargement paginé des coupons:', error);
+            if (axios.isAxiosError(error)) {
+                throw new Error(error.response?.data?.message || 'Erreur lors du chargement des coupons');
+            }
+            throw error;
+        }
+    }
+
     async getCouponsByOrganization(organizationId: string, tournoiId?: string): Promise<CouponDisplay[]> {
         try {
-            const response = await couponEndpoints.getByOrganization(organizationId, tournoiId);
-            const coupons = response.data.data || response.data;
-            return coupons.map((coupon: Coupon) => transformCouponForDisplay(coupon));
+            return await fetchAllPaginatedItems(
+                async (query) => (await couponEndpoints.getByOrganization(organizationId, query)).data,
+                transformCouponForDisplay,
+                tournoiId ? { tournoiId } : {},
+            );
         } catch (error) {
             if (axios.isAxiosError(error)) {
                 throw new Error(error.response?.data?.message || 'Erreur lors du chargement des coupons de l’organisation');
+            }
+            throw error;
+        }
+    }
+
+    async getOrganizationCouponsPage(
+        organizationId: string,
+        query: PaginationQuery,
+    ): Promise<PaginatedResponse<CouponDisplay>> {
+        try {
+            const response = await couponEndpoints.getByOrganization(organizationId, query);
+            return mapPaginatedResponse(
+                response.data,
+                transformCouponForDisplay,
+            );
+        } catch (error) {
+            if (axios.isAxiosError(error)) {
+                throw new Error(error.response?.data?.message || 'Erreur lors du chargement des coupons');
             }
             throw error;
         }
@@ -83,7 +117,7 @@ class CouponService {
     /**
      * Rechercher des coupons
      */
-    async searchCoupons(params: any): Promise<CouponDisplay[]> {
+    async searchCoupons(params: Partial<PaginationQuery>): Promise<CouponDisplay[]> {
         try {
             const response = await couponEndpoints.search(params);
             const coupons = response.data.data || response.data;

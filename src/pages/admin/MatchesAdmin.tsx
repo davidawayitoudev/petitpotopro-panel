@@ -320,7 +320,6 @@ const AdminMatches = () => {
                       </div>
                       <div>
                         <p className="font-semibold text-[#1E293B]">{match.homeName} vs {match.awayName}</p>
-                        <p className="text-xs text-gray-400 mt-0.5">#{match.id.slice(0, 8)}</p>
                       </div>
                     </div>
                   </td>

@@ -398,7 +398,7 @@ export const AdminBets: React.FC<AdminBetsProps> = ({ onStatsUpdate }) => {
                   <SelectItem value="all">Tous les utilisateurs</SelectItem>
                   {users.map(user => (
                     <SelectItem key={user.user_id} value={user.user_id}>
-                      {user.phone || user.user_id.slice(0, 8)}
+                      {user.phone || 'Utilisateur inconnu'}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -427,7 +427,6 @@ export const AdminBets: React.FC<AdminBetsProps> = ({ onStatsUpdate }) => {
                   <TableCell>
                     <div className="flex flex-col">
                       <span>{getUserPhone(bet.user_id)}</span>
-                      <span className="text-sm text-muted-foreground">{bet.user_id.slice(0, 8)}...</span>
                     </div>
                   </TableCell>
                   <TableCell>

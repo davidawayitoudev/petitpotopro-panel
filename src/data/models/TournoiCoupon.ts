@@ -1,6 +1,7 @@
 // data/models/TournoiCoupon.ts
 import { TournoiCouponBet, TournoiCouponBetDisplay, transformTournoiCouponBetForDisplay } from './TournoiCouponBet';
 import { User } from './User';
+import { EntityReference } from './EntityRelation';
 
 export enum TournoiCouponState {
     WIN = "GAGNER",
@@ -10,7 +11,7 @@ export enum TournoiCouponState {
 
 export interface TournoiCoupon {
     id: string;
-    user: User;
+    user?: Partial<Pick<User, 'id' | 'firstname' | 'lastname' | 'phone' | 'avatar'>> | string | null;
     tournoiCouponBets: TournoiCouponBet[];
     totalOdds: number;
     gains: number;
@@ -18,6 +19,16 @@ export interface TournoiCoupon {
     etat: TournoiCouponState;
     isDeleted: boolean;
     isPaid: boolean;
+    organizationName?: string;
+    tournoiName?: string;
+    organizationId?: string;
+    organisationId?: string;
+    tournoiId?: string;
+    tournamentId?: string;
+    organization?: EntityReference;
+    organisation?: EntityReference;
+    tournoi?: EntityReference;
+    tournament?: EntityReference;
     createdAt?: string;
     updatedAt?: string;
 }
@@ -67,6 +78,14 @@ export const transformTournoiCouponForDisplay = (coupon: TournoiCoupon): Tournoi
     ) || [];
 
     const potentialGains = coupon.amount * coupon.totalOdds;
+    const user = typeof coupon.user === 'object' && coupon.user !== null ? coupon.user : undefined;
+    const userName = [user?.firstname, user?.lastname].filter(Boolean).join(' ').trim();
+    const organizationName = coupon.organizationName
+        || (typeof coupon.organization === 'object' && coupon.organization ? coupon.organization.name || coupon.organization.nom : undefined)
+        || (typeof coupon.organisation === 'object' && coupon.organisation ? coupon.organisation.name || coupon.organisation.nom : undefined);
+    const tournament = coupon.tournoi ?? coupon.tournament;
+    const tournoiName = coupon.tournoiName
+        || (typeof tournament === 'object' && tournament ? tournament.name || tournament.nom : undefined);
 
     const formatNumber = (num: number): string => {
         return num.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 0 }) + ' FCFA';
@@ -104,9 +123,11 @@ export const transformTournoiCouponForDisplay = (coupon: TournoiCoupon): Tournoi
     return {
         ...coupon,
         tournoiCouponBets: tournoiCouponBetsDisplay,
-        userName: `${coupon.user.firstname} ${coupon.user.lastname}`,
-        userPhone: coupon.user.phone,
-        userAvatar: coupon.user.avatar,
+        userName: userName || 'Utilisateur inconnu',
+        userPhone: user?.phone || '',
+        userAvatar: user?.avatar,
+        organizationName,
+        tournoiName,
         betsCount: coupon.tournoiCouponBets?.length || 0,
         gainsFormatted: formatNumber(coupon.gains || 0),
         amountFormatted: formatNumber(coupon.amount),

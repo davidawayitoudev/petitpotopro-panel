@@ -675,6 +675,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
   const platformDashboard = useSuperAdminDashboardStats("30d", role === "SUPER_ADMIN");
   const organizationDashboard = useOrganizationDashboardStats(
     "30d",
+    activeOrganization?.id,
     activeTournoi?.id,
     role === "ORGANISATION" && Boolean(activeOrganization) && !loadingOrganizations && !loadingTournois,
   );
@@ -712,7 +713,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
         icon: Users,
       });
       groups[0].items.push({
-        label: "Tournois",
+        label: role === "SUPER_ADMIN" ? "Tournois de l’organisation" : "Tournois",
         path: `/admin/organisations/${activeOrganization.id}/tournois`,
         icon: Award,
       });
@@ -738,6 +739,8 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
         label: "Vue plateforme",
         items: [
           { label: "Toutes les équipes", path: "/admin/platform/teams", icon: Trophy },
+          { label: "Tous les joueurs", path: "/admin/platform/players", icon: UserRound },
+          { label: "Classement", path: "/admin/platform/organization-ranking", icon: Award },
         ],
       });
       groups.push({
@@ -772,18 +775,23 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
       if (path.includes("/joueurs")) return "players:read";
       if (path.includes("/arbitres")) return "referees:read";
       if (path === "/admin/users") return "users:read";
+      if (path === "/admin/platform/teams") return "teams:read";
+      if (path === "/admin/platform/players") return "players:read";
       if (path === "/admin/coupons") return "coupons:read";
       if (path === "/admin/tournoi-coupons") return "tournoi-coupons:read";
       if (path.startsWith("/admin/")) return "platform:manage";
       return null;
     };
 
+    const seenPaths = new Set<string>();
     return groups
       .map((group) => ({
         ...group,
         items: group.items.filter((item) => {
           const permission = permissionForPath(item.path);
-          return !permission || can(role, permission);
+          if ((permission && !can(role, permission)) || seenPaths.has(item.path)) return false;
+          seenPaths.add(item.path);
+          return true;
         }),
       }))
       .filter((group) => group.items.length > 0);
@@ -1154,7 +1162,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
                     const isCollapsedView = collapsed && !isMobile;
                     return (
                       <Link
-                        key={item.path}
+                        key={`${group.label}:${item.path}`}
                         to={item.path}
                         onClick={closeMobile}
                         className={`al-nav__item${isActive ? " active" : ""}${isCollapsedView ? " al-nav__item--center" : ""}`}

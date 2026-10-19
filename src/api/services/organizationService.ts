@@ -4,12 +4,17 @@ import {
   AddOrganizationMemberInput,
   Organization,
   CreateOrganizationDTO,
-  UpdateOrganizationDTO,
   OrganizationMember,
-  OrganizationAccountTreasury,
+  OrganizationBalance,
 } from '@/data/models/Organization';
 import { CreateTournoiDTO, Tournoi, UpdateTournoiDTO } from '@/data/models/Tournoi';
 import { organizationEndpoints } from '../endpoints/organizations';
+import {
+  mapPaginatedResponse,
+  OrganizationRanking,
+  PaginatedResponse,
+  PaginationQuery,
+} from '@/data/models/Pagination';
 
 const getApiErrorMessage = (error: unknown, fallback: string): string => {
   if (!axios.isAxiosError<{ message?: string | string[] }>(error)) return fallback;
@@ -19,6 +24,19 @@ const getApiErrorMessage = (error: unknown, fallback: string): string => {
 };
 
 class OrganizationService {
+  async getOrganizationRanking(query: PaginationQuery): Promise<PaginatedResponse<OrganizationRanking>> {
+    try {
+      const response = await organizationEndpoints.getRanking(query);
+      return mapPaginatedResponse<OrganizationRanking, OrganizationRanking>(
+        response.data,
+        (row) => row,
+      );
+    } catch (error: unknown) {
+      console.error('Erreur chargement du classement des organisations:', error);
+      throw new Error(getApiErrorMessage(error, 'Erreur lors du chargement du classement'));
+    }
+  }
+
   async getAllOrganizations(): Promise<Organization[]> {
     try {
       const response = await organizationEndpoints.getAll();
@@ -59,33 +77,6 @@ class OrganizationService {
     }
   }
 
-  async updateOrganization(id: string, data: UpdateOrganizationDTO): Promise<Organization> {
-    try {
-      const response = await organizationEndpoints.update(id, data);
-      return response.data.data || response.data;
-    } catch (error: unknown) {
-      console.error('Erreur mise à jour organisation:', error);
-      throw new Error(getApiErrorMessage(error, 'Erreur lors de la mise à jour de l\'organisation'));
-    }
-  }
-
-  async updateOrganizationStatus(id: string, status: 'ACTIVE' | 'SUSPENDED'): Promise<Organization> {
-    try {
-      const response = await organizationEndpoints.updateStatus(id, status);
-      return response.data.data || response.data;
-    } catch (error: unknown) {
-      throw new Error(getApiErrorMessage(error, 'Erreur lors du changement de statut'));
-    }
-  }
-
-  async deleteOrganization(id: string): Promise<void> {
-    try {
-      await organizationEndpoints.delete(id);
-    } catch (error: unknown) {
-      throw new Error(getApiErrorMessage(error, 'Erreur lors de la suppression de l’organisation'));
-    }
-  }
-
   async getOrganizationMembers(orgId: string): Promise<OrganizationMember[]> {
     try {
       const response = await organizationEndpoints.getMembers(orgId);
@@ -102,23 +93,6 @@ class OrganizationService {
       return response.data.data || response.data;
     } catch (error: unknown) {
       throw new Error(getApiErrorMessage(error, 'Erreur lors de l\'ajout du membre'));
-    }
-  }
-
-  async updateMember(orgId: string, memberId: string, data: { role?: string; status?: string }): Promise<OrganizationMember> {
-    try {
-      const response = await organizationEndpoints.updateMember(orgId, memberId, data);
-      return response.data.data || response.data;
-    } catch (error: unknown) {
-      throw new Error(getApiErrorMessage(error, 'Erreur lors de la mise à jour du membre'));
-    }
-  }
-
-  async removeMember(orgId: string, memberId: string): Promise<void> {
-    try {
-      await organizationEndpoints.removeMember(orgId, memberId);
-    } catch (error: unknown) {
-      throw new Error(getApiErrorMessage(error, 'Erreur lors de la suppression du membre'));
     }
   }
 
@@ -171,12 +145,12 @@ class OrganizationService {
     }
   }
 
-  async getOrganizationTreasury(orgId: string): Promise<OrganizationAccountTreasury> {
+  async getOrganizationBalance(orgId: string): Promise<OrganizationBalance> {
     try {
-      const response = await organizationEndpoints.getAccountTreasury(orgId);
+      const response = await organizationEndpoints.getBalance(orgId);
       return response.data.data || response.data;
     } catch (error: unknown) {
-      throw new Error(getApiErrorMessage(error, 'Erreur lors du chargement de la trésorerie'));
+      throw new Error(getApiErrorMessage(error, 'Erreur lors du chargement du solde'));
     }
   }
 }

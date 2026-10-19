@@ -1,12 +1,14 @@
 // api/endpoints/transactions.ts
 import { CreateTransactionDTO, UpdateTransactionDTO } from '@/data/models/Transaction';
 import api from '../config/axios';
+import { PaginationQuery } from '@/data/models/Pagination';
 
 const TRANSACTIONS_ENDPOINT = '/transactions';
+type TransactionListQuery = Partial<PaginationQuery>;
 
 export const transactionEndpoints = {
     // Récupérer toutes les transactions
-    getAll: () => api.get(TRANSACTIONS_ENDPOINT),
+    getAll: (params?: TransactionListQuery) => api.get(TRANSACTIONS_ENDPOINT, { params }),
     
     // Récupérer une transaction par ID
     getById: (id: string) => api.get(`${TRANSACTIONS_ENDPOINT}/${id}`),

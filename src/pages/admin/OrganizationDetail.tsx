@@ -1,18 +1,12 @@
 // pages/admin/OrganizationDetail.tsx
-// Détail d'une organisation : infos, trésorerie, tournois et membres
+// Détail d'une organisation : infos, solde, tournois et membres
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   ChevronRight,
-  Landmark,
-  MoreHorizontal,
-  Pencil,
-  PiggyBank,
-  Power,
   PlusCircle,
   RefreshCw,
-  Trash2,
   Trophy,
   UserRound,
   Users,
@@ -20,10 +14,9 @@ import {
 } from 'lucide-react';
 import {
   useOrganizationById,
+  useOrganizationBalance,
   useOrganizationMembers,
   useOrganizationTournois,
-  useOrganizationTreasury,
-  useUpdateOrganization,
 } from '@/hooks/useAdminQueries';
 import { useTournament } from '@/contexts/TournamentContext';
 import { useAdminAuth } from '@/contexts/AdminAuthContext';
@@ -34,18 +27,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
-import organizationService from '@/api/services/organizationService';
 import { CreateTournoiDialog } from './components/tournois/CreateTournoiDialog';
-import { useQueryClient } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -75,9 +58,8 @@ const getInitials = (name: string): string =>
 
 const getMemberName = (member: OrganizationMember): string =>
   [member.account?.firstname, member.account?.lastname].filter(Boolean).join(' ').trim()
-  || member.account?.nom
   || member.account?.email
-  || member.accountId
+  || member.account?.id
   || 'Membre';
 
 const formatMoney = (amount: number | string | undefined) =>
@@ -88,7 +70,6 @@ const formatMoney = (amount: number | string | undefined) =>
 const OrganizationDetail: React.FC = () => {
   const { orgId } = useParams<{ orgId: string }>();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { role } = useAdminAuth();
   const {
     activeOrganization,
@@ -97,13 +78,8 @@ const OrganizationDetail: React.FC = () => {
     selectOrganization,
     selectTournoi,
     refreshTournois,
-    refreshOrganizations,
   } = useTournament();
   const [showCreateTournoi, setShowCreateTournoi] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const [organizationName, setOrganizationName] = useState('');
-  const [savingOrganization, setSavingOrganization] = useState(false);
-  const updateOrganization = useUpdateOrganization();
 
   const canReadOrganization = role === 'SUPER_ADMIN'
     || accessibleOrganizations.some((organization) => organization.id === orgId);
@@ -111,7 +87,7 @@ const OrganizationDetail: React.FC = () => {
   const { data: org, isLoading: loadingOrg } = useOrganizationById(queryOrgId);
   const { data: members, isLoading: loadingMembers, refetch: refetchMembers } = useOrganizationMembers(queryOrgId);
   const { data: tournois, isLoading: loadingTournois, refetch: refetchTournois } = useOrganizationTournois(queryOrgId);
-  const { data: treasury, isLoading: loadingTreasury, isError: treasuryError } = useOrganizationTreasury(queryOrgId);
+  const { data: balance, isLoading: loadingBalance, isError: balanceError } = useOrganizationBalance(queryOrgId);
 
   const handleSelectTournoi = (tournoi: TournoiDisplay) => {
     if (role === 'SUPER_ADMIN' && activeOrganization?.id !== orgId) {
@@ -131,54 +107,6 @@ const OrganizationDetail: React.FC = () => {
     refetchTournois();
     refreshTournois();
     toast.success('Tournoi créé avec succès');
-  };
-
-  const handleSaveOrganization = async () => {
-    if (!orgId || !organizationName.trim()) return;
-    try {
-      setSavingOrganization(true);
-      await updateOrganization.mutateAsync({ id: orgId, data: { name: organizationName.trim() } });
-      setEditing(false);
-      toast.success('Organisation mise à jour');
-    } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : 'Erreur lors de la mise à jour.');
-    } finally {
-      setSavingOrganization(false);
-    }
-  };
-
-  const handleOrganizationStatus = async () => {
-    if (!org || !orgId) return;
-    const nextStatus = org.status?.toUpperCase() === 'SUSPENDED' || org.isSuspended ? 'ACTIVE' : 'SUSPENDED';
-    try {
-      await organizationService.updateOrganizationStatus(orgId, nextStatus);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['organizations'] }),
-        queryClient.invalidateQueries({ queryKey: ['my-organizations'] }),
-        queryClient.invalidateQueries({ queryKey: ['organization', orgId] }),
-      ]);
-      toast.success(nextStatus === 'SUSPENDED' ? 'Organisation suspendue' : 'Organisation réactivée');
-    } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : 'Erreur lors du changement de statut.');
-    }
-  };
-
-  const handleDeleteOrganization = async () => {
-    if (!org || !orgId || !window.confirm(`Supprimer définitivement l’organisation « ${org.name} » ?`)) return;
-    try {
-      await organizationService.deleteOrganization(orgId);
-      selectOrganization(null);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['organizations'] }),
-        queryClient.invalidateQueries({ queryKey: ['my-organizations'] }),
-        queryClient.invalidateQueries({ queryKey: ['organization', orgId] }),
-      ]);
-      await refreshOrganizations();
-      toast.success('Organisation supprimée');
-      navigate('/admin/organisations');
-    } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : 'Erreur lors de la suppression.');
-    }
   };
 
   // ── États de garde ──
@@ -224,14 +152,6 @@ const OrganizationDetail: React.FC = () => {
 
   const suspended = org.status?.toUpperCase() === 'SUSPENDED' || Boolean(org.isSuspended);
 
-  const treasuryItems = treasury
-    ? [
-        { label: 'Montant organisation', value: treasury.tresorerie, icon: Landmark },
-        { label: 'Exposition ouverte', value: treasury.expositionOuverte, icon: Wallet },
-        { label: 'Disponible', value: treasury.disponible, icon: PiggyBank, highlight: true },
-      ]
-    : [];
-
   return (
     <div className="space-y-6">
       {/* Retour */}
@@ -272,96 +192,34 @@ const OrganizationDetail: React.FC = () => {
             <PlusCircle className="mr-2 h-4 w-4" />
             Créer un tournoi
           </Button>
-          {role === 'SUPER_ADMIN' && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" className="h-9 w-9" aria-label="Actions sur l’organisation">
-                  <MoreHorizontal className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  onSelect={() => {
-                    setOrganizationName(org.name);
-                    setEditing((current) => !current);
-                  }}
-                >
-                  <Pencil className="mr-2 h-4 w-4" />
-                  Modifier le nom
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void handleOrganizationStatus()}>
-                  <Power className="mr-2 h-4 w-4" />
-                  {suspended ? 'Réactiver' : 'Suspendre'}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  className="text-destructive focus:text-destructive"
-                  onSelect={() => void handleDeleteOrganization()}
-                >
-                  <Trash2 className="mr-2 h-4 w-4" />
-                  Supprimer
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
         </div>
       </div>
 
-      {/* Édition du nom */}
-      {editing && role === 'SUPER_ADMIN' && (
-        <Card>
-          <CardContent className="flex flex-wrap items-end gap-3 p-4">
-            <label className="min-w-64 flex-1 space-y-1.5 text-sm font-medium">
-              Nom de l’organisation
-              <Input
-                value={organizationName}
-                onChange={(event) => setOrganizationName(event.target.value)}
-                autoFocus
-              />
-            </label>
-            <Button
-              disabled={savingOrganization || !organizationName.trim()}
-              onClick={() => void handleSaveOrganization()}
-            >
-              {savingOrganization ? 'Enregistrement…' : 'Enregistrer'}
-            </Button>
-            <Button variant="ghost" onClick={() => setEditing(false)}>Annuler</Button>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Trésorerie */}
+      {/* Solde */}
       <Card>
         <CardContent className="p-0">
-          {loadingTreasury ? (
-            <div className="grid gap-4 p-5 sm:grid-cols-3">
-              {[1, 2, 3].map((i) => <Skeleton key={i} className="h-14 w-full" />)}
+          {loadingBalance ? (
+            <div className="p-5">
+              <Skeleton className="h-14 w-full" />
             </div>
-          ) : treasuryError ? (
+          ) : balanceError ? (
             <p className="p-5 text-sm text-destructive">
-              Impossible de charger la trésorerie de cette organisation.
+              Impossible de charger le solde de cette organisation.
             </p>
-          ) : treasury ? (
-            <dl className="grid divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-              {treasuryItems.map(({ label, value, icon: Icon, highlight }) => (
-                <div key={label} className="flex items-center gap-4 p-5">
-                  <div
-                    className={cn(
-                      'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg',
-                      highlight ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground',
-                    )}
-                  >
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="text-sm text-muted-foreground">{label}</dt>
-                    <dd className="truncate text-xl font-semibold tabular-nums">{formatMoney(value)}</dd>
-                  </div>
+          ) : balance ? (
+            <dl>
+              <div className="flex items-center gap-4 p-5">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                  <Wallet className="h-5 w-5" />
                 </div>
-              ))}
+                <div className="min-w-0">
+                  <dt className="text-sm text-muted-foreground">Solde de l’organisation</dt>
+                  <dd className="truncate text-xl font-semibold tabular-nums">{formatMoney(balance.totalBalance)}</dd>
+                </div>
+              </div>
             </dl>
           ) : (
-            <p className="p-5 text-sm text-muted-foreground">Aucune donnée de trésorerie disponible.</p>
+            <p className="p-5 text-sm text-muted-foreground">Aucune donnée de solde disponible.</p>
           )}
         </CardContent>
       </Card>
@@ -500,9 +358,9 @@ const OrganizationDetail: React.FC = () => {
                           {roleLabels[member.role] ?? member.role}
                         </Badge>
                       )}
-                      {member.status && (
-                        <Badge variant={member.status === 'active' ? 'default' : 'outline'}>
-                          {member.status}
+                      {member.isActive && (
+                        <Badge variant="default">
+                          Actif
                         </Badge>
                       )}
                     </li>

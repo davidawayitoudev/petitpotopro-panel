@@ -8,6 +8,7 @@ import { Team } from '@/data/models/Team';
 interface PlayerFormProps {
   isOpen: boolean;
   tournoiId?: string;
+  globalScope?: boolean;
   onClose: () => void;
   onSubmit: (data: FormData | FormData[]) => Promise<void>;
   initialData?: PlayerDisplay | null;
@@ -29,6 +30,7 @@ const emptyRow = (): PlayerRow => ({
 const PlayerForm: React.FC<PlayerFormProps> = ({
   isOpen,
   tournoiId,
+  globalScope = false,
   onClose,
   onSubmit,
   initialData,
@@ -56,19 +58,19 @@ const PlayerForm: React.FC<PlayerFormProps> = ({
 
   // Charger les équipes
   useEffect(() => {
-    if (!isOpen || !tournoiId) {
+    if (!isOpen || (!tournoiId && !globalScope)) {
       setTeams([]);
       setLoadingTeams(false);
       return;
     }
     let current = true;
     setLoadingTeams(true);
-    teamService.getTeamsByTournoi(tournoiId)
+    (tournoiId ? teamService.getTeamsByTournoi(tournoiId) : teamService.getAllTeams())
       .then((data) => { if (current) setTeams(data); })
       .catch((error: unknown) => console.error('Erreur chargement équipes du tournoi:', error))
       .finally(() => { if (current) setLoadingTeams(false); });
     return () => { current = false; };
-  }, [isOpen, tournoiId]);
+  }, [globalScope, isOpen, tournoiId]);
 
   // Initialiser en mode édition
   useEffect(() => {

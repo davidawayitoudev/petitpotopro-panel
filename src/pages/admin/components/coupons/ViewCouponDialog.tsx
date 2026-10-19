@@ -202,7 +202,7 @@ const ViewCouponDialog = ({ isOpen, onClose, coupon }: ViewCouponDialogProps) =>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Award className="w-5 h-5 text-primary" />
-            Détails du coupon #{coupon.id.slice(0, 8)}
+            Détails du coupon
           </DialogTitle>
         </DialogHeader>
 

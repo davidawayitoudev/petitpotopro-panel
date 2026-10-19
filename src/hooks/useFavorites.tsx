@@ -49,15 +49,13 @@ export function useFavorites() {
     if (!user) return;
 
     try {
-      const { data, error } = await supabase
-        .from('favorite_matches')
-        .select('match_id')
-        .eq('user_id', user.id);
-
-      if (error) throw error;
-      setFavorites((data || []).map(item => item.match_id));
+      const allFavorites = getAllFavorites();
+      const userFavorites = allFavorites
+        .filter(item => item.user_id === user.id)
+        .map(item => item.match_id);
+      setFavorites(userFavorites);
     } catch (error) {
-      // 🥷 Échec silencieux
+      console.error('Error fetching favorites:', error);
     }
   };
 

@@ -28,7 +28,9 @@ import { InfoDisplay } from '@/data/models/Info';
 import { TicketDisplay } from '@/data/models/Ticket';
 import { CreateTournoiDTO, TournoiDisplay, UpdateTournoiDTO } from '@/data/models/Tournoi';
 import { ReportDisplay } from '@/data/models/Report';
-import { AddOrganizationMemberInput, CreateOrganizationDTO, Organization, UpdateOrganizationDTO } from '@/data/models/Organization';
+import { AddOrganizationMemberInput, CreateOrganizationDTO, Organization } from '@/data/models/Organization';
+import { PaginationQuery } from '@/data/models/Pagination';
+import { OrganizationRanking, PaginatedResponse } from '@/data/models/Pagination';
 
 // ─── Utilitaire interne ───────────────────────────────────────────────────────
 
@@ -75,6 +77,61 @@ export const useTournoiCoupons = (
 export const useTickets = (): UseQueryResult<TicketDisplay[], Error> =>
   useAdminQuery(['tickets'], () => ticketService.getAllTickets());
 
+export const useAllTeams = (): UseQueryResult<TeamDisplay[], Error> =>
+  useAdminQuery(['teams', 'all-platform'], () => teamService.getAllTeams());
+
+export const usePaginatedTransactions = (query: PaginationQuery) =>
+  useQuery({
+    queryKey: ['transactions', 'page', query],
+    queryFn: () => transactionService.getTransactionsPage(query),
+  });
+
+export const usePaginatedTickets = (query: PaginationQuery) =>
+  useQuery({
+    queryKey: ['tickets', 'page', query],
+    queryFn: () => ticketService.getTicketsPage(query),
+  });
+
+export const usePaginatedTeams = (query: PaginationQuery) =>
+  useQuery({
+    queryKey: ['platform-teams', query],
+    queryFn: () => teamService.getAllTeamsPage(query),
+  });
+
+export const usePaginatedCoupons = (
+  query: PaginationQuery,
+  organizationId?: string,
+  enabled = true,
+) =>
+  useQuery({
+    queryKey: ['coupons', 'page', organizationId ?? 'platform', query],
+    queryFn: () => organizationId
+      ? couponService.getOrganizationCouponsPage(organizationId, query)
+      : couponService.getCouponsPage(query),
+    enabled: enabled && (Boolean(organizationId) || organizationId === undefined),
+  });
+
+export const usePaginatedTournoiCoupons = (
+  query: PaginationQuery,
+  organizationId?: string,
+  enabled = true,
+) =>
+  useQuery({
+    queryKey: ['tournoiCoupons', 'page', organizationId ?? 'platform', query],
+    queryFn: () => organizationId
+      ? tournoiCouponService.getOrganizationTournoiCouponsPage(organizationId, query)
+      : tournoiCouponService.getTournoiCouponsPage(query),
+    enabled: enabled && (Boolean(organizationId) || organizationId === undefined),
+  });
+
+export const useOrganizationRanking = (
+  query: PaginationQuery,
+): UseQueryResult<PaginatedResponse<OrganizationRanking>, Error> =>
+  useQuery({
+    queryKey: ['organization-ranking', query],
+    queryFn: () => organizationService.getOrganizationRanking(query),
+  });
+
 export const useReport = (): UseQueryResult<ReportDisplay, Error> =>
   useAdminQuery(['report'], () => reportService.getReport());
 
@@ -119,11 +176,11 @@ export const useTeams = (tournoiId?: string): UseQueryResult<TeamDisplay[], Erro
 /**
  * Récupère les joueurs du tournoi actif.
  */
-export const usePlayers = (tournoiId?: string): UseQueryResult<PlayerDisplay[], Error> =>
+export const usePlayers = (tournoiId?: string, platformWide = false): UseQueryResult<PlayerDisplay[], Error> =>
   useQuery({
-    queryKey: ['players', tournoiId ?? 'unselected'],
-    queryFn: () => playerService.getPlayersByTournoi(tournoiId!),
-    enabled: Boolean(tournoiId),
+    queryKey: ['players', platformWide ? 'all-platform' : tournoiId ?? 'unselected'],
+    queryFn: () => platformWide ? playerService.getAllPlayers() : playerService.getPlayersByTournoi(tournoiId!),
+    enabled: platformWide || Boolean(tournoiId),
   });
 
 /**
@@ -202,10 +259,10 @@ export const useOrganizationTournois = (orgId: string | undefined) =>
     enabled: Boolean(orgId),
   });
 
-export const useOrganizationTreasury = (orgId: string | undefined) =>
+export const useOrganizationBalance = (orgId: string | undefined) =>
   useQuery({
-    queryKey: ['organizationTreasury', orgId],
-    queryFn: () => (orgId ? organizationService.getOrganizationTreasury(orgId) : Promise.resolve(null)),
+    queryKey: ['organizationBalance', orgId],
+    queryFn: () => (orgId ? organizationService.getOrganizationBalance(orgId) : Promise.resolve(null)),
     enabled: Boolean(orgId),
   });
 
@@ -245,19 +302,6 @@ export const useCreateOrganization = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['organizations'] });
       queryClient.invalidateQueries({ queryKey: ['my-organizations'] });
-    },
-  });
-};
-
-export const useUpdateOrganization = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: UpdateOrganizationDTO }) =>
-      organizationService.updateOrganization(id, data),
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['organizations'] });
-      queryClient.invalidateQueries({ queryKey: ['my-organizations'] });
-      queryClient.invalidateQueries({ queryKey: ['organization', variables.id] });
     },
   });
 };

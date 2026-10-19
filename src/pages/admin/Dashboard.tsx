@@ -1030,7 +1030,7 @@ const OrganizationDashboard = () => {
   }, [selectedTournamentIdForDashboard, selectedTournamentId, selectTournament]);
 
   const canFetch = !loadingOrganizations && !loadingTournois && Boolean(activeOrganization);
-  const query = useOrganizationDashboardStats(range, selectedTournament?.id, canFetch);
+  const query = useOrganizationDashboardStats(range, activeOrganization?.id, selectedTournament?.id, canFetch);
   const stats = query.data;
 
   if (loadingOrganizations || loadingTournois) return <LoadingState />;

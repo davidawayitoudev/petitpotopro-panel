@@ -714,7 +714,7 @@ const handleSelection = (market: string, label: string, odds: number, category: 
                   <div className="grid grid-cols-1 gap-2">
                     {scorersBet?.odds ? Object.entries(scorersBet.odds).map(([playerId, odd]: [string, any]) => {
                       const p = allPlayers.find(item => String(item.id) === String(playerId) || String(item._id) === String(playerId));
-                      const fullName = p ? (p.name || '').trim() : `Joueur #${playerId.slice(0, 3)}`;
+                      const fullName = p ? (p.name || '').trim() : 'Joueur inconnu';
                       
                       return (
                         <div key={playerId} className="flex items-center justify-between p-3 border border-gray-50 rounded-2xl bg-gray-50/50">

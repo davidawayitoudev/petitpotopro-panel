@@ -23,6 +23,7 @@ export interface TeamDisplay extends Team {
   logoUrl: string;
   form?: string[];
   players?: Player[];
+  victoires?: number;
 }
 
 // Fonction pour transformer une équipe API en format d'affichage

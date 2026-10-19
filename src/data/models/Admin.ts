@@ -4,7 +4,7 @@ export interface Admin {
     nom: string;
     email: string;
     password: string;
-    transactions?: any[];
+    transactions?: unknown[];
     createdAt?: string;
     updatedAt?: string;
     deletedAt?: string | null;
@@ -20,28 +20,34 @@ export interface AdminDisplay extends Admin {
 
 // Fonction pour transformer un admin API en format d'affichage
 export const transformAdminForDisplay = (admin: Admin): AdminDisplay => {
-    const getInitiales = (nom: string): string => {
-        return nom
+    const nom = typeof admin.nom === 'string' ? admin.nom.trim() : '';
+    const email = typeof admin.email === 'string' ? admin.email.trim() : '';
+
+    const getInitiales = (name: string): string => {
+        return name
             .split(' ')
+            .filter(Boolean)
             .map(part => part.charAt(0))
             .join('')
             .toUpperCase()
-            .substring(0, 2);
+            .substring(0, 2) || 'AD';
     };
 
-    const maskEmail = (email: string): string => {
-        const [localPart, domain] = email.split('@');
-        if (localPart.length <= 2) return email;
+    const maskEmail = (address: string): string => {
+        const [localPart, domain] = address.split('@');
+        if (!localPart || !domain || localPart.length <= 2) return address || '—';
         const maskedLocal = localPart.charAt(0) + '***' + localPart.charAt(localPart.length - 1);
         return `${maskedLocal}@${domain}`;
     };
 
     return {
         ...admin,
-        nomComplet: admin.nom,
-        initiales: getInitiales(admin.nom),
+        nom: nom || 'Administrateur',
+        email,
+        nomComplet: nom || 'Administrateur',
+        initiales: getInitiales(nom),
         transactionsCount: admin.transactions?.length || 0,
-        emailMasked: maskEmail(admin.email),
+        emailMasked: maskEmail(email),
     };
 };
 

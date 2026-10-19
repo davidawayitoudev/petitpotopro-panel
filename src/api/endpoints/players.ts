@@ -1,11 +1,12 @@
 // api/endpoints/players.ts — enrichi avec tournoiId
 import api from '../config/axios';
+import { PaginationQuery } from '@/data/models/Pagination';
 
 const PLAYERS_ENDPOINT = '/players';
 
 export const playerEndpoints = {
   // Récupérer tous les joueurs
-  getAll: (params?: { tournoiId?: string }) =>
+  getAll: (params?: Partial<PaginationQuery>) =>
     api.get(PLAYERS_ENDPOINT, { params }),
 
   // Récupérer les joueurs d'un tournoi
@@ -27,7 +28,7 @@ export const playerEndpoints = {
     }),
 
   // Inscrire un joueur à un tournoi/équipe
-  createInscription: (playerId: string, data: any) =>
+  createInscription: (playerId: string, data: unknown) =>
     api.post(`${PLAYERS_ENDPOINT}/${playerId}/inscriptions`, data),
 
   // Mettre à jour un joueur
@@ -37,7 +38,7 @@ export const playerEndpoints = {
     }),
 
   // Mettre à jour une inscription
-  updateInscription: (data: any) =>
+  updateInscription: (data: unknown) =>
     api.patch(`${PLAYERS_ENDPOINT}/inscriptions`, data),
 
   // Changer l'état d'un joueur

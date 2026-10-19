@@ -338,7 +338,6 @@ const Tickets = () => {
           
             <img src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&color=1a2c38&data=${ticket.id}`} alt="QR Code Ticket" className="w-40 h-40 rounded-xl" crossOrigin="anonymous" />
             <span className="text-[10px] font-mono mt-4 text-gray-500 tracking-widest bg-gray-100 px-3 py-1 rounded-full font-bold">
-              ID: {ticket.id?.split('-')[0].toUpperCase() || 'XXX'}
             </span>
           </div>
         </div>

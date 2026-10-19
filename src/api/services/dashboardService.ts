@@ -22,10 +22,11 @@ const dashboardService = {
 
   async getOrganizationStats(
     range: OrganizationDashboardRange,
+    organisationId: string,
     tournoiId?: string,
   ): Promise<OrganizationDashboardStats> {
     const response = await api.get('/account/organisation/stats', {
-      params: { range, ...(tournoiId ? { tournoiId } : {}) },
+      params: { range, organisationId, ...(tournoiId ? { tournoiId } : {}) },
     });
     return getPayload<OrganizationDashboardStats>(response);
   },

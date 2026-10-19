@@ -1,15 +1,17 @@
 // api/endpoints/tournoiCoupons.ts
 import api from '../config/axios';
+import { PaginationQuery } from '@/data/models/Pagination';
 
 const TOURNOI_COUPONS_ENDPOINT = '/tournoi-coupons';
+type TournoiCouponListQuery = Partial<PaginationQuery>;
 
 export const tournoiCouponEndpoints = {
     // Récupérer tous les coupons de tournoi
-    getAll: (tournoiId?: string) =>
-        api.get(TOURNOI_COUPONS_ENDPOINT, { params: { limit: 100, ...(tournoiId ? { tournoiId } : {}) } }),
-    getByOrganization: (organizationId: string, tournoiId?: string) =>
+    getAll: (params?: TournoiCouponListQuery) =>
+        api.get(TOURNOI_COUPONS_ENDPOINT, { params }),
+    getByOrganization: (organizationId: string, params?: TournoiCouponListQuery) =>
         api.get(`${TOURNOI_COUPONS_ENDPOINT}/organization/${organizationId}`, {
-            params: { limit: 100, ...(tournoiId ? { tournoiId } : {}) },
+            params,
         }),
     
     // Récupérer les coupons en attente
@@ -19,7 +21,7 @@ export const tournoiCouponEndpoints = {
     getById: (id: string) => api.get(`${TOURNOI_COUPONS_ENDPOINT}/${id}`),
     
     // Rechercher des coupons
-    search: (params: any) => api.get(`${TOURNOI_COUPONS_ENDPOINT}/search`, { params }),
+    search: (params: Partial<PaginationQuery>) => api.get(`${TOURNOI_COUPONS_ENDPOINT}/search`, { params }),
     
     // Créer un coupon
     create: (data: any) => api.post(TOURNOI_COUPONS_ENDPOINT, data),

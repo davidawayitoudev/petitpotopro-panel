@@ -1,9 +1,9 @@
 // pages/admin/AdminTournoiCoupons.tsx
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { 
   Search, MoreVertical, Eye, Trash2, Edit, Plus,
   Loader, AlertCircle, Clock, CheckCircle, XCircle,
-  ChevronLeft, ChevronRight, Trophy, CheckSquare
+  Trophy, CheckSquare
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAdminToast } from "@/components/ui/AdminToast";
-import { useTournoiCoupons } from "@/hooks/useAdminQueries";
+import { useOrganizations, useTournoiCoupons, useTournois, useUsers } from "@/hooks/useAdminQueries";
 import { useAdminAuth } from "@/contexts/AdminAuthContext";
 import { useTournament } from "@/contexts/TournamentContext";
 
@@ -24,12 +24,21 @@ import matchService from "@/api/services/matchService";
 import { LoadingData } from "@/components/ui/LoadingData";
 
 // Types
-import { TournoiCouponDisplay, TournoiCouponState } from "@/data/models/TournoiCoupon";
+import {
+  CreateTournoiCouponDTO,
+  TournoiCouponDisplay,
+  TournoiCouponState,
+  UpdateTournoiCouponDTO,
+} from "@/data/models/TournoiCoupon";
+import { TournoiCouponBetDisplay } from "@/data/models/TournoiCouponBet";
 import { MatchType, MatchState } from "@/data/models/Match";
 import CreateTournoiCouponDialog from "./components/tournoiCoupon/CreateTournoiCouponDialog";
 import DeleteTournoiCouponModal from "./components/tournoiCoupon/DeleteTournoiCouponModal";
 import EditTournoiCouponDialog from "./components/tournoiCoupon/EditTournoiCouponDialog";
 import ViewTournoiCouponDialog from "./components/tournoiCoupon/ViewTournoiCouponDialog";
+import { getRelationId, getRelationName } from "@/data/models/EntityRelation";
+import { useClientPagination } from "@/hooks/useClientPagination";
+import ClientPagination from "@/components/ui/ClientPagination";
 
 const EMPTY_TOURNOI_COUPONS: TournoiCouponDisplay[] = [];
 
@@ -77,32 +86,84 @@ const AdminTournoiCoupons = () => {
   const { activeOrganization, activeTournoi } = useTournament();
   const isSuperAdmin = role === "SUPER_ADMIN";
   const organizationId = isSuperAdmin ? undefined : activeOrganization?.id;
+  const [validatingCoupons, setValidatingCoupons] = useState(false);
+  const [tournamentFinished, setTournamentFinished] = useState(false);
+  const [teamNames, setTeamNames] = useState<Record<string, string>>({});
+  const [playerNames, setPlayerNames] = useState<Record<string, string>>({});
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<TournoiCouponState | "all">("all");
+  const [selectedOrganizationId, setSelectedOrganizationId] = useState("");
+  const [selectedTournamentId, setSelectedTournamentId] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const organizationsQuery = useOrganizations(isSuperAdmin);
+  const tournamentsQuery = useTournois(isSuperAdmin);
+  const usersQuery = useUsers();
   const {
     data: couponsData,
     isLoading,
     isError,
     error,
     refetch,
-  } = useTournoiCoupons(
-    organizationId,
-    isSuperAdmin || Boolean(organizationId),
-    isSuperAdmin ? undefined : activeTournoi?.id,
-  );
+  } = useTournoiCoupons(organizationId, isSuperAdmin || Boolean(organizationId), isSuperAdmin ? undefined : activeTournoi?.id);
   const coupons = couponsData ?? EMPTY_TOURNOI_COUPONS;
-  const [validatingCoupons, setValidatingCoupons] = useState(false);
-  const [tournamentFinished, setTournamentFinished] = useState(false);
-  
-  // Cache pour les noms des joueurs/équipes
-  const [teamNames, setTeamNames] = useState<Record<string, string>>({});
-  const [playerNames, setPlayerNames] = useState<Record<string, string>>({});
-  
-  // Filtres
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<TournoiCouponState | "all">("all");
-  
-  // Pagination
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 8;
+  const organizations = organizationsQuery.data ?? [];
+  const tournamentsData = tournamentsQuery.data ?? [];
+  const users = usersQuery.data ?? [];
+  const organizationNames = new Map(organizations.map((organization) => [organization.id, organization.name]));
+  const tournamentNames = new Map(tournamentsData.map((tournament) => [tournament.id, tournament.editionDisplay ?? tournament.name]));
+  const enrichedCoupons = coupons.map((coupon) => {
+    const userId = typeof coupon.user === 'string' ? coupon.user : coupon.user?.id;
+    const relatedUser = users.find((user) => user.id === userId);
+    const organizationId = coupon.organizationId ?? coupon.organisationId
+      ?? getRelationId(coupon.organization) ?? getRelationId(coupon.organisation);
+    const tournamentId = coupon.tournoiId ?? coupon.tournamentId
+      ?? getRelationId(coupon.tournoi) ?? getRelationId(coupon.tournament);
+    return {
+      ...coupon,
+      organizationName: coupon.organizationName
+        || getRelationName(coupon.organization)
+        || getRelationName(coupon.organisation)
+        || (organizationId ? organizationNames.get(organizationId) : undefined),
+      tournoiName: coupon.tournoiName
+        || getRelationName(coupon.tournoi)
+        || getRelationName(coupon.tournament)
+        || (tournamentId ? tournamentNames.get(tournamentId) : undefined),
+      userName: coupon.userName !== 'Utilisateur inconnu'
+        ? coupon.userName
+        : relatedUser?.nomComplet || coupon.userName,
+      userPhone: coupon.userPhone || relatedUser?.phone || '',
+    };
+  });
+  const normalizedSearch = search.trim().toLocaleLowerCase();
+  const filteredCoupons = enrichedCoupons.filter((coupon) => {
+    const couponOrganizationId = coupon.organizationId ?? coupon.organisationId
+      ?? getRelationId(coupon.organization) ?? getRelationId(coupon.organisation);
+    const couponTournamentId = coupon.tournoiId ?? coupon.tournamentId
+      ?? getRelationId(coupon.tournoi) ?? getRelationId(coupon.tournament);
+    const couponDate = new Date(coupon.createdAt ?? 0);
+    const dateStart = startDate ? new Date(`${startDate}T00:00:00`) : undefined;
+    const dateEnd = endDate ? new Date(`${endDate}T23:59:59.999`) : undefined;
+    const matchesSearch = !normalizedSearch || [
+      coupon.userName,
+      coupon.userPhone,
+      coupon.organizationName,
+      coupon.tournoiName,
+    ].some((value) => value?.toLocaleLowerCase().includes(normalizedSearch));
+    return matchesSearch
+      && (statusFilter === 'all' || coupon.etat === statusFilter)
+      && (!isSuperAdmin || !selectedOrganizationId || couponOrganizationId === selectedOrganizationId)
+      && (!isSuperAdmin || !selectedTournamentId || couponTournamentId === selectedTournamentId)
+      && (!dateStart || couponDate >= dateStart)
+      && (!dateEnd || couponDate <= dateEnd);
+  });
+  const filterKey = [search, statusFilter, selectedOrganizationId, selectedTournamentId, startDate, endDate].join('|');
+  const pagination = useClientPagination(filteredCoupons, filterKey);
+  const { resetPage } = pagination;
+  const paginatedCoupons = pagination.paginatedItems;
+  const tournaments = (tournamentsQuery.data ?? []).filter((tournament) =>
+    !selectedOrganizationId || (tournament.organizationId ?? tournament.organization?.id) === selectedOrganizationId,
+  );
   
   // États pour les modals
   const [selectedCoupon, setSelectedCoupon] = useState<TournoiCouponDisplay | null>(null);
@@ -111,41 +172,32 @@ const AdminTournoiCoupons = () => {
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
-  useEffect(() => {
-    if (isSuperAdmin && activeTournoi) void checkTournamentStatus();
-    else setTournamentFinished(false);
-  }, [isSuperAdmin, activeTournoi?.id]);
+  const activeTournamentId = activeTournoi?.id;
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [search, statusFilter]);
-
-  useEffect(() => {
-    if (coupons.length > 0) {
-      loadEntityNames();
-    }
-  }, [coupons]);
-
-  /**
-   * Vérifie si le tournoi est terminé :
-   * cherche un match de type FINALE avec etat TERMINER.
-   */
-  const checkTournamentStatus = async () => {
+  const checkTournamentStatus = useCallback(async () => {
+    if (!activeTournamentId) return;
     try {
-      const matches = await matchService.getAllMatches(activeTournoi?.id);
+      const matches = await matchService.getAllMatches(activeTournamentId);
       const finalFinished = matches.some(
-        (match: any) =>
-          match.type === MatchType.FINALE &&
-          match.etat === MatchState.TERMINER
+        (match) => match.type === MatchType.FINALE && match.etat === MatchState.TERMINER
       );
       setTournamentFinished(finalFinished);
     } catch (error) {
       console.error("Erreur lors de la vérification du statut du tournoi:", error);
       setTournamentFinished(false);
     }
-  };
+  }, [activeTournamentId]);
 
-  const loadEntityNames = async () => {
+  useEffect(() => {
+    if (isSuperAdmin && activeTournamentId) void checkTournamentStatus();
+    else setTournamentFinished(false);
+  }, [isSuperAdmin, activeTournamentId, checkTournamentStatus]);
+
+  useEffect(() => {
+    resetPage();
+  }, [search, statusFilter, selectedOrganizationId, selectedTournamentId, startDate, endDate, resetPage]);
+
+  const loadEntityNames = useCallback(async () => {
     const teamIds = new Set<string>();
     const playerIds = new Set<string>();
 
@@ -187,12 +239,18 @@ const AdminTournoiCoupons = () => {
       }
     }
     setPlayerNames(playerNamesMap);
-  };
+  }, [coupons]);
+
+  useEffect(() => {
+    if (coupons.length > 0) {
+      void loadEntityNames();
+    }
+  }, [coupons, loadEntityNames]);
 
   const getEntityName = (id: string, type: 'team' | 'player'): string =>
     type === 'team' ? teamNames[id] || id : playerNames[id] || id;
 
-  const getOptionLabel = (key: string, bet: any): string => {
+  const getOptionLabel = (key: string, bet: TournoiCouponBetDisplay['bet']): string => {
     if (key.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
       return getEntityName(key, 'player');
     }
@@ -234,26 +292,6 @@ const AdminTournoiCoupons = () => {
     }
   };
 
-  const filteredCoupons = useMemo(() => {
-    let filtered = [...coupons];
-    if (statusFilter !== "all") filtered = filtered.filter(c => c.etat === statusFilter);
-    if (search) {
-      const query = search.toLowerCase();
-      filtered = filtered.filter(c => 
-        c.userName.toLowerCase().includes(query) ||
-        c.userPhone.includes(query) ||
-        c.id.toLowerCase().includes(query)
-      );
-    }
-    return filtered;
-  }, [coupons, search, statusFilter]);
-
-  const totalPages = Math.ceil(filteredCoupons.length / itemsPerPage);
-  const paginatedCoupons = filteredCoupons.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
-  );
-
   const handleView   = (c: TournoiCouponDisplay) => { setSelectedCoupon(c); setShowViewDialog(true); };
   const handleEdit   = (c: TournoiCouponDisplay) => { setSelectedCoupon(c); setShowEditDialog(true); };
   const handleDelete = (c: TournoiCouponDisplay) => { setSelectedCoupon(c); setShowDeleteModal(true); };
@@ -272,7 +310,7 @@ const AdminTournoiCoupons = () => {
     }
   };
 
-  const handleEditSubmit = async (data: any) => {
+  const handleEditSubmit = async (data: UpdateTournoiCouponDTO) => {
     if (!isSuperAdmin || !selectedCoupon) return;
     try {
       await tournoiCouponService.updateTournoiCoupon(data);
@@ -285,7 +323,7 @@ const AdminTournoiCoupons = () => {
     }
   };
 
-  const handleCreateSubmit = async (data: any) => {
+  const handleCreateSubmit = async (data: CreateTournoiCouponDTO) => {
     if (!isSuperAdmin) return;
     try {
       await tournoiCouponService.createTournoiCoupon(data);
@@ -304,18 +342,23 @@ const AdminTournoiCoupons = () => {
       <table className="w-full min-w-[1200px]">
         <thead className="bg-gray-50/50">
           <tr>
+            <th className="text-left py-3 px-4 text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Organisation</th>
+            <th className="text-left py-3 px-4 text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Tournoi</th>
             <th className="text-left py-3 px-4 text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Utilisateur</th>
             <th className="text-center py-3 px-4 text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Mise</th>
             <th className="text-center py-3 px-4 text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Cote</th>
             <th className="text-center py-3 px-4 text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Gains</th>
             <th className="text-center py-3 px-4 text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Events</th>
             <th className="text-center py-3 px-4 text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Statut</th>
+            <th className="text-left py-3 px-4 text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Date</th>
             <th className="text-right py-3 px-4 text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Actions</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-100">
           {paginatedCoupons.map((coupon) => (
             <tr key={coupon.id} className="hover:bg-gray-50/50 transition-colors">
+              <td className="py-2.5 px-4">{coupon.organizationName ?? '—'}</td>
+              <td className="py-2.5 px-4">{coupon.tournoiName ?? '—'}</td>
               <td className="py-2.5 px-4">
                 <div className="flex flex-col">
                   <span className="text-xs font-medium text-[#1E293B]">{coupon.userName}</span>
@@ -339,6 +382,7 @@ const AdminTournoiCoupons = () => {
               <td className="py-2.5 px-4 text-center">
                 <StatusBadge status={coupon.etat} />
               </td>
+              <td className="py-2.5 px-4">{coupon.dateFormatted}</td>
               <td className="py-2.5 px-4 text-right">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -400,7 +444,7 @@ const AdminTournoiCoupons = () => {
           </h1>
           <p className="text-sm text-gray-500 mt-1">
             {isSuperAdmin
-              ? `${filteredCoupons.length} coupons sur ${coupons.length} — toutes organisations et tous tournois`
+              ? `${coupons.length} coupons — toutes organisations et tous tournois`
               : `Coupons de tournoi${activeTournoi ? ` du tournoi ${activeTournoi.name}` : ` placés dans les tournois de ${activeOrganization?.name ?? "votre organisation"}`}`}
           </p>
         </div>
@@ -430,7 +474,7 @@ const AdminTournoiCoupons = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
         <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
           <p className="text-sm text-gray-500 mb-1">Total coupons</p>
-          <p className="text-2xl font-bold text-[#1E293B]">{stats.totalCoupons}</p>
+          <p className="text-2xl font-bold text-[#1E293B]">{coupons.length}</p>
         </div>
         <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
           <p className="text-sm text-gray-500 mb-1">En attente</p>
@@ -469,7 +513,7 @@ const AdminTournoiCoupons = () => {
               }`}
             >
               <Clock className="w-3.5 h-3.5" />
-              En attente ({stats.couponsByStatus?.PENDING || 0})
+              En attente
             </button>
             <button
               onClick={() => setStatusFilter(TournoiCouponState.WIN)}
@@ -478,7 +522,7 @@ const AdminTournoiCoupons = () => {
               }`}
             >
               <CheckCircle className="w-3.5 h-3.5" />
-              Gagnés ({stats.couponsByStatus?.GAGNER || 0})
+              Gagnés
             </button>
             <button
               onClick={() => setStatusFilter(TournoiCouponState.LOOSE)}
@@ -487,8 +531,51 @@ const AdminTournoiCoupons = () => {
               }`}
             >
               <XCircle className="w-3.5 h-3.5" />
-              Perdus ({stats.couponsByStatus?.PERDU || 0})
+              Perdus
             </button>
+            {isSuperAdmin && (
+              <>
+                <select
+                  aria-label="Filtrer par organisation"
+                  className="rounded-md border bg-background px-3 py-2 text-sm"
+                  value={selectedOrganizationId}
+                  onChange={(event) => {
+                    setSelectedOrganizationId(event.target.value);
+                    setSelectedTournamentId('');
+                  }}
+                >
+                  <option value="">Toutes les organisations</option>
+                  {(organizationsQuery.data ?? []).map((organization) => (
+                    <option key={organization.id} value={organization.id}>{organization.name}</option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Filtrer par tournoi"
+                  className="rounded-md border bg-background px-3 py-2 text-sm"
+                  value={selectedTournamentId}
+                  onChange={(event) => setSelectedTournamentId(event.target.value)}
+                >
+                  <option value="">Tous les tournois</option>
+                  {tournaments.map((tournament) => (
+                    <option key={tournament.id} value={tournament.id}>{tournament.editionDisplay ?? tournament.name}</option>
+                  ))}
+                </select>
+              </>
+            )}
+            <input
+              aria-label="Date de début"
+              type="date"
+              value={startDate}
+              onChange={(event) => setStartDate(event.target.value)}
+              className="rounded-md border bg-background px-3 py-2 text-sm"
+            />
+            <input
+              aria-label="Date de fin"
+              type="date"
+              value={endDate}
+              onChange={(event) => setEndDate(event.target.value)}
+              className="rounded-md border bg-background px-3 py-2 text-sm"
+            />
           </div>
 
           <div className="relative w-72">
@@ -521,43 +608,17 @@ const AdminTournoiCoupons = () => {
         <>
           <ListView />
 
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between bg-white rounded-xl border border-gray-100 shadow-sm px-5 py-3">
-              <p className="text-xs text-gray-500">
-                Affichage{" "}
-                <span className="font-medium text-[#1E293B]">{(currentPage - 1) * itemsPerPage + 1}</span> à{" "}
-                <span className="font-medium text-[#1E293B]">
-                  {Math.min(currentPage * itemsPerPage, filteredCoupons.length)}
-                </span>{" "}
-                sur <span className="font-medium text-[#1E293B]">{filteredCoupons.length}</span> coupons
-              </p>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                  disabled={currentPage === 1}
-                  className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
-                  <button
-                    key={page}
-                    onClick={() => setCurrentPage(page)}
-                    className={`w-8 h-8 rounded-lg text-xs font-medium transition-colors ${
-                      currentPage === page ? 'bg-primary text-white' : 'text-gray-600 hover:bg-gray-100'
-                    }`}
-                  >
-                    {page}
-                  </button>
-                ))}
-                <button
-                  onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                  disabled={currentPage === totalPages}
-                  className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
+          {pagination.totalPages > 1 && (
+            <div>
+              <ClientPagination
+                page={pagination.page}
+                total={pagination.total}
+                totalPages={pagination.totalPages}
+                firstItem={pagination.firstItem}
+                lastItem={pagination.lastItem}
+                itemLabel="coupons de tournoi"
+                onPageChange={pagination.setPage}
+              />
             </div>
           )}
         </>

@@ -5,19 +5,38 @@ import {
 } from '@/data/models/Transaction';
 import axios from 'axios';
 import { transactionEndpoints } from '../endpoints/transactions';
+import { fetchAllPaginatedItems, mapPaginatedResponse, PaginatedResponse, PaginationQuery } from '@/data/models/Pagination';
 
 class TransactionService {
+    async getTransactionsPage(query: PaginationQuery): Promise<PaginatedResponse<TransactionDisplay>> {
+        try {
+            const response = await transactionEndpoints.getAll(query);
+            return mapPaginatedResponse(
+                response.data,
+                transformTransactionForDisplay,
+            );
+        } catch (error) {
+            console.error('Erreur chargement paginé des transactions:', error);
+            if (axios.isAxiosError(error)) {
+                throw new Error(error.response?.data?.message || 'Erreur lors du chargement des transactions');
+            }
+            throw error;
+        }
+    }
+
     // Récupérer toutes les transactions
     async getAllTransactions(): Promise<TransactionDisplay[]> {
         try {
-            const response = await transactionEndpoints.getAll();
-            
-            console.log('API Response:', response.data);
-            
-            const transactions = response.data.data || response.data;
-            
-            return transactions.map((transaction: Transaction) => 
-                transformTransactionForDisplay(transaction)
+            return await fetchAllPaginatedItems(
+                async (query) => {
+                    try {
+                        return (await transactionEndpoints.getAll(query)).data;
+                    } catch (error) {
+                        if (!axios.isAxiosError(error) || error.response?.status !== 404) throw error;
+                        return (await transactionEndpoints.search('')).data;
+                    }
+                },
+                transformTransactionForDisplay,
             );
         } catch (error) {
             console.error('Erreur détaillée:', error);

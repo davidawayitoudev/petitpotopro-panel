@@ -78,7 +78,7 @@ const TicketDetailsModal = ({ isOpen, onClose, ticket }: TicketDetailsModalProps
       const pngUrl = canvas.toDataURL('image/png');
       const downloadLink = document.createElement('a');
       downloadLink.href = pngUrl;
-      downloadLink.download = `ticket-${ticket.code || ticket.id.slice(0, 8)}.png`;
+      downloadLink.download = `ticket-${ticket.code || 'sans-code'}.png`;
       downloadLink.click();
       
       URL.revokeObjectURL(url);
@@ -110,7 +110,7 @@ const TicketDetailsModal = ({ isOpen, onClose, ticket }: TicketDetailsModalProps
               <div className="flex items-center gap-2">
                 <Tag className="w-4 h-4 text-[#006B3F]" />
                 <span className="font-mono font-bold text-[#1E293B]">
-                  {ticket.code || ticket.id.slice(0, 12).toUpperCase()}
+                  {ticket.code || '—'}
                 </span>
               </div>
             </div>

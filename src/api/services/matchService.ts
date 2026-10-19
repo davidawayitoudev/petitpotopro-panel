@@ -165,7 +165,7 @@ class MatchService {
     // Récupérer les matchs à venir
     async getUpcomingMatches(limit?: number): Promise<MatchDisplay[]> {
         try {
-            const response = await matchEndpoints.getUpcoming(limit);
+            const response = await matchEndpoints.getUpcoming(limit !== undefined ? { limit } : undefined);
             const matches = response.data.data || response.data;
             return matches.map((match: Match) => transformMatchForDisplay(match));
         } catch (error) {

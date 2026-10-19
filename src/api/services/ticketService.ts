@@ -6,8 +6,25 @@ import {
 } from '@/data/models/Ticket';
 import axios from 'axios';
 import { ticketEndpoints } from '../endpoints/tickets';
+import { fetchAllPaginatedItems, mapPaginatedResponse, PaginatedResponse, PaginationQuery } from '@/data/models/Pagination';
 
 class TicketService {
+    async getTicketsPage(query: PaginationQuery): Promise<PaginatedResponse<TicketDisplay>> {
+        try {
+            const response = await ticketEndpoints.getAll(query);
+            return mapPaginatedResponse(
+                response.data,
+                transformTicketForDisplay,
+            );
+        } catch (error) {
+            console.error('Erreur chargement paginé des tickets:', error);
+            if (axios.isAxiosError(error)) {
+                throw new Error(error.response?.data?.message || 'Erreur lors du chargement des tickets');
+            }
+            throw error;
+        }
+    }
+
     // ============================================
     // GESTION DES TICKETS
     // ============================================
@@ -15,13 +32,10 @@ class TicketService {
     // Récupérer tous les tickets
     async getAllTickets(): Promise<TicketDisplay[]> {
         try {
-            const response = await ticketEndpoints.getAll();
-            
-            console.log('API Response:', response.data);
-            
-            const tickets = response.data.data || response.data;
-            
-            return tickets.map((ticket: Ticket) => transformTicketForDisplay(ticket));
+            return await fetchAllPaginatedItems(
+                async (query) => (await ticketEndpoints.getAll(query)).data,
+                transformTicketForDisplay,
+            );
         } catch (error) {
             console.error('Erreur détaillée:', error);
             if (axios.isAxiosError(error)) {

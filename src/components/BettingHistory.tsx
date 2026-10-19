@@ -129,11 +129,13 @@ export function BettingHistory({ coupons = [], loading = false, allPlayers = [],
     if (team) return team.name;
 
     if (category === 'MATCH_GOAL_SCORER' || category === 'COMPETITION_TOP_SCORER') {
-      return `Joueur #${prediction.slice(0, 4)}`;
+      return 'Joueur inconnu';
     }
 
     if (category === 'COMPETITION_WINNER' || category === 'MATCH_TEAM_QUALIFY') {
-      return prediction;
+      return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(prediction)
+        ? 'Équipe inconnue'
+        : prediction;
     }
 
     switch (prediction) {

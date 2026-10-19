@@ -59,7 +59,6 @@ const RoleBadge: React.FC<{ role: string }> = ({ role }) => (
 
 const getMemberName = (member: OrganizationMember): string =>
   [member.account?.firstname, member.account?.lastname].filter(Boolean).join(' ').trim()
-  || member.account?.nom
   || member.account?.email
   || member.account?.id
   || 'Membre';

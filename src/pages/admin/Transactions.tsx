@@ -1,20 +1,27 @@
 // AdminTransactions.tsx
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   Search, Filter, ArrowUpRight, ArrowDownRight, Wallet,
-  Plus, Edit2, Trash2, RefreshCw, AlertCircle, ChevronLeft,
-  ChevronRight, Eye, User, Shield
+  Plus, Edit2, Trash2, RefreshCw, AlertCircle,
+  Eye, User, Shield
 } from "lucide-react";
 import transactionService from "@/api/services/transactionService";
 import { LoadingData } from "@/components/ui/LoadingData";
 import { useTransactions, useUsers, useAdmins } from "@/hooks/useAdminQueries";
-import { TransactionDisplay, TransactionType } from "@/data/models/Transaction";
+import {
+  CreateTransactionDTO,
+  TransactionDisplay,
+  TransactionType,
+  UpdateTransactionDTO,
+} from "@/data/models/Transaction";
 import { UserDisplay } from "@/data/models/User";
 import { AdminDisplay } from "@/data/models/Admin";
 import DeleteTransactionModal from "./components/transactions/DeleteTransactionModal";
 import TransactionForm from "./components/transactions/TransactionForm";
 import UserService from "@/api/services/userServices";
 import { useAdminAuth } from "@/contexts/AdminAuthContext";
+import { useClientPagination } from "@/hooks/useClientPagination";
+import ClientPagination from "@/components/ui/ClientPagination";
 
 
 
@@ -33,6 +40,12 @@ const statusMap: Record<string, { label: string; variant: "default" | "secondary
 };
 
 const AdminTransactions = () => {
+  const [search, setSearch] = useState("");
+  const [typeFilter, setTypeFilter] = useState<FilterType>("Tous");
+  const [statusFilter, setStatusFilter] = useState<string>("Tous");
+  const [sortBy, setSortBy] = useState<SortType>("date");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const {
     data: transactionsData,
     isLoading: transactionsLoading,
@@ -60,6 +73,56 @@ const AdminTransactions = () => {
   const transactions = transactionsData ?? EMPTY_TRANSACTIONS;
   const users = usersData ?? EMPTY_USERS;
   const admins = adminsData ?? EMPTY_ADMINS;
+  const enrichedTransactions = transactions.map((transaction) => {
+    const userId = transaction.userId
+      ?? (typeof transaction.user === 'string' ? transaction.user : transaction.user?.id);
+    const relatedUser = users.find((user) => user.id === userId)
+      ?? users.find((user) => Boolean(transaction.phone) && user.phone === transaction.phone);
+    const adminId = transaction.adminId
+      ?? (typeof transaction.admin === 'string' ? transaction.admin : transaction.admin?.id);
+    const relatedAdmin = admins.find((admin) => admin.id === adminId);
+    return {
+      ...transaction,
+      userFullName: transaction.userFullName !== 'Utilisateur inconnu' && transaction.userFullName !== 'Utilisateur'
+        ? transaction.userFullName
+        : relatedUser?.nomComplet || transaction.userFullName,
+      userPhone: transaction.userPhone || relatedUser?.phone || transaction.phone || '',
+      userEmail: transaction.userEmail || relatedUser?.email || '',
+      adminName: transaction.adminName !== 'Admin inconnu' && transaction.adminName !== 'Admin'
+        ? transaction.adminName
+        : relatedAdmin?.nomComplet || transaction.adminName,
+      adminEmail: transaction.adminEmail || relatedAdmin?.email || '',
+    };
+  });
+  const normalizedSearch = search.trim().toLocaleLowerCase();
+  const filteredTransactions = enrichedTransactions
+    .filter((transaction) => {
+      const transactionDate = new Date(transaction.createdAt ?? 0);
+      const dateStart = startDate ? new Date(`${startDate}T00:00:00`) : undefined;
+      const dateEnd = endDate ? new Date(`${endDate}T23:59:59.999`) : undefined;
+      const matchesSearch = !normalizedSearch || [
+        transaction.phone,
+        transaction.userFullName,
+        transaction.userPhone,
+        transaction.userEmail,
+        transaction.adminName,
+        transaction.adminEmail,
+      ].some((value) => value?.toLocaleLowerCase().includes(normalizedSearch));
+      const transactionStatus = (transaction as TransactionDisplay & { status?: string }).status;
+      return matchesSearch
+        && (typeFilter === "Tous" || transaction.type === typeFilter)
+        && (statusFilter === "Tous" || transactionStatus?.toLowerCase() === statusFilter.toLowerCase())
+        && (!dateStart || transactionDate >= dateStart)
+        && (!dateEnd || transactionDate <= dateEnd);
+    })
+    .sort((left, right) => {
+      if (sortBy === 'amount') return right.amount - left.amount;
+      if (sortBy === 'type') return left.type.localeCompare(right.type);
+      return new Date(right.createdAt ?? 0).getTime() - new Date(left.createdAt ?? 0).getTime();
+    });
+  const filterKey = [search, typeFilter, statusFilter, sortBy, startDate, endDate].join('|');
+  const pagination = useClientPagination(filteredTransactions, filterKey);
+  const paginatedTransactions = pagination.paginatedItems;
 
   const isLoading = transactionsLoading || usersLoading || adminsLoading;
   const isError = transactionsError || usersError || adminsError;
@@ -69,81 +132,22 @@ const AdminTransactions = () => {
     adminsErrorObj?.message ||
     "Erreur lors du chargement des données";
 
-  // Filtres
-  const [search, setSearch] = useState("");
-  const [typeFilter, setTypeFilter] = useState<FilterType>("Tous");
-  const [statusFilter, setStatusFilter] = useState<string>("Tous");
-  const [sortBy, setSortBy] = useState<SortType>("date");
-
-  // Pagination
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 5;
-
   // Modals
   const [showForm, setShowForm] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [selectedTransaction, setSelectedTransaction] = useState<TransactionDisplay | null>(null);
   const [formTitle, setFormTitle] = useState("");
 
-  // Charger les données initiales
-  useEffect(() => {
-    loadAllData();
-  }, []);
-
-  // Revenir à la première page lorsqu'un filtre change.
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [search, typeFilter, statusFilter, sortBy]);
-
-  const loadAllData = async () => {
+  const loadAllData = useCallback(async () => {
     await Promise.all([refetchTransactions(), refetchUsers(), refetchAdmins()]);
-  };
+  }, [refetchTransactions, refetchUsers, refetchAdmins]);
 
-  const filteredTransactions = useMemo(() => {
-    let filtered = [...transactions];
-
-    // Filtre par recherche (téléphone, ID, bénéficiaire)
-    if (search) {
-      const query = search.toLowerCase();
-      filtered = filtered.filter(t => 
-        t.phone.toLowerCase().includes(query) ||
-        t.id.toLowerCase().includes(query) ||
-        (t.user && users.find(u => u.id === t.user)?.nomComplet?.toLowerCase().includes(query)) ||
-        (t.admin && admins.find(a => a.id === t.admin)?.nomComplet?.toLowerCase().includes(query))
-      );
-    }
-
-    // Filtre par type
-    if (typeFilter !== "Tous") {
-      filtered = filtered.filter(t => t.type === typeFilter);
-    }
-
-    // Filtre par statut (à implémenter selon votre modèle)
-    if (statusFilter !== "Tous") {
-      // filtered = filtered.filter(t => t.status === statusFilter);
-    }
-
-    // Tri
-    filtered.sort((a, b) => {
-      if (sortBy === "date") {
-        return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
-      }
-      if (sortBy === "amount") return b.amount - a.amount;
-      return a.typeLabel.localeCompare(b.typeLabel);
-    });
-
-    return filtered;
-  }, [transactions, users, admins, search, typeFilter, statusFilter, sortBy]);
-
-  // Pagination
-  const totalPages = Math.ceil(filteredTransactions.length / itemsPerPage);
-  const paginatedTransactions = filteredTransactions.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
-  );
+  useEffect(() => {
+    void loadAllData();
+  }, [loadAllData]);
 
   // Statistiques
-  const stats = transactionService.calculateGlobalStats(transactions);
+  const stats = transactionService.calculateGlobalStats(filteredTransactions);
 
   // Handlers pour les opérations CRUD
   const handleCreate = () => {
@@ -163,9 +167,9 @@ const AdminTransactions = () => {
     setShowDeleteModal(true);
   };
 
-  const handleFormSubmit = async (data: any) => {
+  const handleFormSubmit = async (data: CreateTransactionDTO | UpdateTransactionDTO) => {
     try {
-      if (selectedTransaction) {
+      if ('id' in data) {
         await transactionService.updateTransaction(data);
       } else {
         await transactionService.createTransaction(data);
@@ -249,7 +253,7 @@ const AdminTransactions = () => {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Transactions</h1>
           <p className="text-sm text-gray-500 mt-0.5">
-            {filteredTransactions.length} transactions sur {transactions.length}
+            {filteredTransactions.length} transactions au total
           </p>
         </div>
 
@@ -268,7 +272,7 @@ const AdminTransactions = () => {
           <div className="flex items-start justify-between">
             <div>
               <p className="text-sm text-gray-500 mb-1">Total transactions</p>
-              <p className="text-2xl font-bold text-gray-900">{stats.totalTransactions}</p>
+              <p className="text-2xl font-bold text-gray-900">{filteredTransactions.length}</p>
             </div>
             <div className="w-10 h-10 rounded-lg bg-[#006B3F]/10 flex items-center justify-center">
               <Wallet className="w-5 h-5 text-[#006B3F]" />
@@ -279,7 +283,7 @@ const AdminTransactions = () => {
         <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-sm text-gray-500 mb-1">Total dépôts</p>
+              <p className="text-sm text-gray-500 mb-1">Dépôts de la page</p>
               <p className="text-2xl font-bold text-green-600">{stats.montantDepots.toLocaleString()} FCFA</p>
             </div>
             <div className="w-10 h-10 rounded-lg bg-green-50 flex items-center justify-center">
@@ -291,7 +295,7 @@ const AdminTransactions = () => {
         <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-sm text-gray-500 mb-1">Total retraits</p>
+              <p className="text-sm text-gray-500 mb-1">Retraits de la page</p>
               <p className="text-2xl font-bold text-red-600">{stats.montantRetraits.toLocaleString()} FCFA</p>
             </div>
             <div className="w-10 h-10 rounded-lg bg-red-50 flex items-center justify-center">
@@ -303,7 +307,7 @@ const AdminTransactions = () => {
         <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-sm text-gray-500 mb-1">Solde net</p>
+              <p className="text-sm text-gray-500 mb-1">Solde net de la page</p>
               <p className="text-2xl font-bold text-[#006B3F]">{(stats.montantDepots - stats.montantRetraits).toLocaleString()} FCFA</p>
             </div>
             <div className="w-10 h-10 rounded-lg bg-[#006B3F]/10 flex items-center justify-center">
@@ -344,7 +348,7 @@ const AdminTransactions = () => {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
               <input
                 type="text"
-                placeholder="Rechercher par téléphone, ID..."
+                placeholder="Rechercher par téléphone, utilisateur ou admin..."
                 className="w-64 pl-9 pr-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#006B3F]/20 focus:border-[#006B3F]"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -360,10 +364,20 @@ const AdminTransactions = () => {
               <option value="amount">Trier par montant</option>
               <option value="type">Trier par type</option>
             </select>
-
-            <button className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50">
-              <Filter className="w-4 h-4" />
-            </button>
+            <input
+              type="date"
+              aria-label="Date de début"
+              className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
+              value={startDate}
+              onChange={(event) => setStartDate(event.target.value)}
+            />
+            <input
+              type="date"
+              aria-label="Date de fin"
+              className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
+              value={endDate}
+              onChange={(event) => setEndDate(event.target.value)}
+            />
           </div>
         </div>
       </div>
@@ -383,6 +397,8 @@ const AdminTransactions = () => {
               setSearch("");
               setTypeFilter("Tous");
               setStatusFilter("Tous");
+              setStartDate("");
+              setEndDate("");
             }}
             className="px-4 py-2 bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors"
           >
@@ -418,7 +434,7 @@ const AdminTransactions = () => {
                         
                         {/* Utilisateur */}
                         <td className="py-2 px-3">
-                          {transaction.user ? (
+                          {transaction.user || transaction.userId ? (
                             <div>
                               <p className="font-medium text-gray-900">{transaction.userFullName || 'Utilisateur'}</p>
                               <p className="text-[10px] text-gray-400 mt-0.5">{transaction.userPhone}</p>
@@ -490,60 +506,16 @@ const AdminTransactions = () => {
             </div>
           </div>
 
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white rounded-xl border border-gray-100 shadow-sm px-4 py-3">
-              <p className="text-xs text-gray-500">
-                Affichage <span className="font-medium">{(currentPage - 1) * itemsPerPage + 1}</span> à{' '}
-                <span className="font-medium">{Math.min(currentPage * itemsPerPage, filteredTransactions.length)}</span>{' '}
-                sur <span className="font-medium">{filteredTransactions.length}</span> transactions
-              </p>
-              
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                  disabled={currentPage === 1}
-                  className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:border-[#006B3F] hover:text-[#006B3F] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                
-                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                  let pageNum;
-                  if (totalPages <= 5) {
-                    pageNum = i + 1;
-                  } else if (currentPage <= 3) {
-                    pageNum = i + 1;
-                  } else if (currentPage >= totalPages - 2) {
-                    pageNum = totalPages - 4 + i;
-                  } else {
-                    pageNum = currentPage - 2 + i;
-                  }
-                  
-                  return (
-                    <button
-                      key={pageNum}
-                      onClick={() => setCurrentPage(pageNum)}
-                      className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${
-                        currentPage === pageNum
-                          ? 'bg-[#006B3F] text-white'
-                          : 'text-gray-600 hover:bg-gray-100'
-                      }`}
-                    >
-                      {pageNum}
-                    </button>
-                  );
-                })}
-                
-                <button
-                  onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                  disabled={currentPage === totalPages}
-                  className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:border-[#006B3F] hover:text-[#006B3F] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
+          {pagination.totalPages > 1 && (
+            <ClientPagination
+              page={pagination.page}
+              total={pagination.total}
+              totalPages={pagination.totalPages}
+              firstItem={pagination.firstItem}
+              lastItem={pagination.lastItem}
+              itemLabel="transactions"
+              onPageChange={pagination.setPage}
+            />
           )}
         </>
       )}

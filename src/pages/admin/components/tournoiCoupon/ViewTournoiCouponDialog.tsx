@@ -330,7 +330,7 @@ const ViewTournoiCouponDialog = ({ isOpen, onClose, coupon }: ViewTournoiCouponD
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Award className="w-5 h-5 text-primary" />
-            Détails du coupon tournoi #{coupon.id.slice(0, 8)}
+            Détails du coupon tournoi
           </DialogTitle>
         </DialogHeader>
 

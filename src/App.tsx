@@ -64,6 +64,7 @@ import TournamentGate from "./pages/admin/TournamentGate";          // ← NOUVE
 import TournamentDashboard from "./pages/admin/TournamentDashboard"; // ← NOUVEAU
 import PlatformTournaments from "./pages/admin/PlatformTournaments";
 import PlatformTeams from "./pages/admin/PlatformTeams";
+import OrganizationRanking from "./pages/admin/OrganizationRanking";
 import Welcome from "./pages/admin/Welcome"; // ← NOUVEAU
 
 // Pages Admin — gestion tournoi (contextuelles)
@@ -286,6 +287,12 @@ const AppRoutes = () => (
     } />
     <Route path="/admin/platform/teams" element={
       <AdminRoleRoute element={<PlatformTeams />} roles={["SUPER_ADMIN"]} permission="teams:read" />
+    } />
+    <Route path="/admin/platform/players" element={
+      <AdminRoleRoute element={<AdminPlayers platformWide />} roles={["SUPER_ADMIN"]} permission="players:read" />
+    } />
+    <Route path="/admin/platform/organization-ranking" element={
+      <AdminRoleRoute element={<OrganizationRanking />} roles={["SUPER_ADMIN"]} permission="platform:manage" />
     } />
     <Route path="/admin/profile" element={<AdminRoleRoute element={<AdminProfile />} />} />
     <Route path="/admin/users" element={<AdminRoleRoute element={<AdminUsers />} roles={["SUPER_ADMIN"]} permission="users:read" />} />

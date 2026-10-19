@@ -1,4 +1,6 @@
 // data/models/Ticket.ts
+import { EntityReference } from './EntityRelation';
+
 export enum TicketDuration {
     SIMPLE = "SIMPLE",
     PHASE_POULE = "PHASE DE POULE",
@@ -23,8 +25,8 @@ export interface Ticket {
     type: TicketType;
     duree: TicketDuration;
     etat: TicketState;
-    user: string | any; // ID ou objet User
-    matchs?: string[] | any[]; // IDs ou objets Match
+    user: string | { id?: string; firstname?: string; lastname?: string; phone?: string } | null;
+    matchs?: Array<string | { id: string }>;
     amount: number;
     date: Date | string;
     lastScanDate?: Date | string;
@@ -32,6 +34,16 @@ export interface Ticket {
     createdAt?: string;
     updatedAt?: string;
     deletedAt?: string | null;
+    organizationName?: string;
+    tournoiName?: string;
+    organizationId?: string;
+    organisationId?: string;
+    tournoiId?: string;
+    tournamentId?: string;
+    organization?: EntityReference;
+    organisation?: EntityReference;
+    tournoi?: EntityReference;
+    tournament?: EntityReference;
 }
 
 // Interface pour l'affichage avec propriétés calculées
@@ -127,6 +139,12 @@ export const transformTicketForDisplay = (ticket: Ticket): TicketDisplay => {
         userName = `${ticket.user.firstname || ''} ${ticket.user.lastname || ''}`.trim() || 'Utilisateur';
         userPhone = ticket.user.phone || '';
     }
+    const organizationName = ticket.organizationName
+        || (typeof ticket.organization === 'object' && ticket.organization ? ticket.organization.name || ticket.organization.nom : undefined)
+        || (typeof ticket.organisation === 'object' && ticket.organisation ? ticket.organisation.name || ticket.organisation.nom : undefined);
+    const tournament = ticket.tournoi ?? ticket.tournament;
+    const tournoiName = ticket.tournoiName
+        || (typeof tournament === 'object' && tournament ? tournament.name || tournament.nom : undefined);
 
     return {
         ...ticket,
@@ -141,6 +159,8 @@ export const transformTicketForDisplay = (ticket: Ticket): TicketDisplay => {
         amountFormatted: formatAmount(ticket.amount),
         userName,
         userPhone,
+        organizationName,
+        tournoiName,
         matchsCount: ticket.matchs?.length || 0,
         qrCodeUrl: ticket.qrCode ? `/api/qrcodes/${ticket.qrCode}` : undefined,
     };

@@ -55,7 +55,6 @@ interface OrgDetails {
   location?: string;
   tournaments?: number;
   members?: number;
-  balance?: number;
   createdAt?: Date;
 }
 
@@ -113,7 +112,6 @@ const readOrg = (org: object): OrgDetails => {
     location: location || undefined,
     tournaments: countOf(raw, ['tournamentsCount', 'tournoisCount', 'nbTournois', 'tournamentCount'], ['tournaments', 'tournois']),
     members: countOf(raw, ['membersCount', 'nbMembres', 'memberCount', 'usersCount'], ['members', 'membres', 'users']),
-    balance: asNumber(pick(raw, ['balance', 'solde'])),
     createdAt: createdDate && !Number.isNaN(createdDate.getTime()) ? createdDate : undefined,
   };
 };
@@ -134,9 +132,16 @@ const isSuspended = (org: { status?: string; isSuspended?: boolean }): boolean =
 const formatNumber = (value: number): string =>
   new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(value);
 
-const formatMoney = (value: number): string => `${formatNumber(value)} FCFA`;
-
 const formatDate = (date: Date): string => format(date, 'dd MMM yyyy', { locale: fr });
+
+const slugify = (value: string): string =>
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
 
 const OrgLogo: React.FC<{ name: string; logo?: string; className?: string }> = ({ name, logo, className }) => {
   const [failed, setFailed] = useState(false);
@@ -182,15 +187,19 @@ interface CreateOrgFormProps {
 
 const CreateOrgForm: React.FC<CreateOrgFormProps> = ({ onClose }) => {
   const [name, setName] = useState('');
+  const [slug, setSlug] = useState('');
+  const [slugCustomized, setSlugCustomized] = useState(false);
   const [description, setDescription] = useState('');
+  const [logo, setLogo] = useState('');
   const createOrg = useCreateOrganization();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || !slug.trim()) return;
 
-    const dto: CreateOrganizationDTO = { name: name.trim() };
+    const dto: CreateOrganizationDTO = { name: name.trim(), slug: slug.trim() };
     if (description.trim()) dto.description = description.trim();
+    if (logo.trim()) dto.logo = logo.trim();
 
     createOrg.mutate(dto, {
       onSuccess: () => {
@@ -211,10 +220,29 @@ const CreateOrgForm: React.FC<CreateOrgFormProps> = ({ onClose }) => {
           id="org-name"
           placeholder="Ex: Club Petitpoto Paris"
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => {
+            const value = e.target.value;
+            setName(value);
+            if (!slugCustomized) setSlug(slugify(value));
+          }}
           required
           autoFocus
         />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="org-slug">Identifiant URL *</Label>
+        <Input
+          id="org-slug"
+          placeholder="club-petitpoto-paris"
+          value={slug}
+          onChange={(e) => {
+            setSlug(e.target.value);
+            setSlugCustomized(true);
+          }}
+          required
+          pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+        />
+        <p className="text-xs text-muted-foreground">Doit être unique et sans espace.</p>
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="org-desc">Description</Label>
@@ -226,11 +254,21 @@ const CreateOrgForm: React.FC<CreateOrgFormProps> = ({ onClose }) => {
           rows={3}
         />
       </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="org-logo">URL du logo</Label>
+        <Input
+          id="org-logo"
+          type="url"
+          placeholder="https://..."
+          value={logo}
+          onChange={(e) => setLogo(e.target.value)}
+        />
+      </div>
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onClose}>
           Annuler
         </Button>
-        <Button type="submit" disabled={createOrg.isPending || !name.trim()}>
+        <Button type="submit" disabled={createOrg.isPending || !name.trim() || !slug.trim()}>
           {createOrg.isPending ? 'Création...' : 'Créer'}
         </Button>
       </DialogFooter>
@@ -241,7 +279,7 @@ const CreateOrgForm: React.FC<CreateOrgFormProps> = ({ onClose }) => {
 // ─── Tableau ──────────────────────────────────────────────────────────────────
 
 type ViewMode = 'table' | 'cards';
-type SortKey = 'name' | 'tournaments' | 'members' | 'balance' | 'createdAt';
+type SortKey = 'name' | 'tournaments' | 'members' | 'createdAt';
 interface SortState {
   key: SortKey;
   dir: 'asc' | 'desc';
@@ -293,7 +331,7 @@ const Organizations: React.FC = () => {
   const all = useOrganizations(role === 'SUPER_ADMIN');
   const { data: organizations, isLoading, isFetching, error, refetch } =
     role === 'SUPER_ADMIN' ? all : mine;
-  const canCreateOrganization = role === 'SUPER_ADMIN';
+  const canCreateOrganization = role === 'SUPER_ADMIN' || role === 'ORGANISATION';
 
   const rows = useMemo(
     () => (organizations ?? []).map((org) => ({ org, d: readOrg(org) })),
@@ -308,7 +346,6 @@ const Organizations: React.FC = () => {
       location: rows.some((r) => r.d.location),
       tournaments: rows.some((r) => r.d.tournaments !== undefined),
       members: rows.some((r) => r.d.members !== undefined),
-      balance: rows.some((r) => r.d.balance !== undefined),
       createdAt: rows.some((r) => r.d.createdAt),
     }),
     [rows],
@@ -332,8 +369,6 @@ const Organizations: React.FC = () => {
           return d.tournaments ?? -1;
         case 'members':
           return d.members ?? -1;
-        case 'balance':
-          return d.balance ?? -1;
         case 'createdAt':
           return d.createdAt?.getTime() ?? 0;
       }
@@ -536,7 +571,6 @@ const Organizations: React.FC = () => {
                   {has.location && <th scope="col" className={thClass}>Localisation</th>}
                   {has.tournaments && <SortHeader label="Tournois" sortKey="tournaments" sort={sort} onSort={handleSort} align="right" />}
                   {has.members && <SortHeader label="Membres" sortKey="members" sort={sort} onSort={handleSort} align="right" />}
-                  {has.balance && <SortHeader label="Solde" sortKey="balance" sort={sort} onSort={handleSort} align="right" />}
                   {has.createdAt && <SortHeader label="Créée le" sortKey="createdAt" sort={sort} onSort={handleSort} />}
                   <th scope="col" className={thClass}>Statut</th>
                   <th scope="col" className="w-10 px-4 py-4">
@@ -598,11 +632,6 @@ const Organizations: React.FC = () => {
                         {d.members !== undefined ? formatNumber(d.members) : '—'}
                       </td>
                     )}
-                    {has.balance && (
-                      <td className="whitespace-nowrap px-4 py-4 text-right font-medium tabular-nums">
-                        {d.balance !== undefined ? formatMoney(d.balance) : '—'}
-                      </td>
-                    )}
                     {has.createdAt && (
                       <td className="whitespace-nowrap px-4 py-4 text-muted-foreground">
                         {d.createdAt ? formatDate(d.createdAt) : '—'}
@@ -632,7 +661,6 @@ const Organizations: React.FC = () => {
             const stats = [
               d.tournaments !== undefined && { label: 'Tournois', value: formatNumber(d.tournaments) },
               d.members !== undefined && { label: 'Membres', value: formatNumber(d.members) },
-              d.balance !== undefined && { label: 'Solde', value: formatMoney(d.balance) },
             ].filter(Boolean) as Array<{ label: string; value: string }>;
 
             return (

@@ -2,6 +2,8 @@
 export interface Player {
   id: string;
   name: string;
+  firstname?: string;
+  lastname?: string;
   age: number;
   phone: string;
   buts: number;

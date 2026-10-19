@@ -1,6 +1,7 @@
 // data/models/Coupon.ts
 import { CouponBet, CouponBetDisplay, transformCouponBetForDisplay } from './CouponBet';
 import { User } from './User';
+import { EntityReference } from './EntityRelation';
 
 export enum CouponState {
     WIN = "GAGNER",
@@ -10,7 +11,7 @@ export enum CouponState {
 
 export interface Coupon {
     id: string;
-    user: User; // Dans la réponse API, c'est déjà un objet complet
+    user?: Partial<Pick<User, 'id' | 'firstname' | 'lastname' | 'phone' | 'avatar'>> | string | null;
     couponBets: CouponBet[]; // Dans la réponse API, c'est déjà un tableau d'objets complets
     totalOdds: number;
     gains: number;
@@ -18,6 +19,16 @@ export interface Coupon {
     etat: CouponState;
     isDeleted: boolean;
     isPaid: boolean;
+    organizationName?: string;
+    tournoiName?: string;
+    organizationId?: string;
+    organisationId?: string;
+    tournoiId?: string;
+    tournamentId?: string;
+    organization?: EntityReference;
+    organisation?: EntityReference;
+    tournoi?: EntityReference;
+    tournament?: EntityReference;
     createdAt?: string;
     updatedAt?: string;
 }
@@ -66,6 +77,14 @@ export interface UpdateCouponDTO extends Partial<CreateCouponDTO> {
 export const transformCouponForDisplay = (coupon: Coupon): CouponDisplay => {
     // Transformer tous les couponBets
     const couponBetsDisplay = coupon.couponBets?.map(transformCouponBetForDisplay) || [];
+    const user = typeof coupon.user === 'object' && coupon.user !== null ? coupon.user : undefined;
+    const userName = [user?.firstname, user?.lastname].filter(Boolean).join(' ').trim();
+    const organizationName = coupon.organizationName
+        || (typeof coupon.organization === 'object' && coupon.organization ? coupon.organization.name || coupon.organization.nom : undefined)
+        || (typeof coupon.organisation === 'object' && coupon.organisation ? coupon.organisation.name || coupon.organisation.nom : undefined);
+    const tournament = coupon.tournoi ?? coupon.tournament;
+    const tournoiName = coupon.tournoiName
+        || (typeof tournament === 'object' && tournament ? tournament.name || tournament.nom : undefined);
 
     // Calculer les gains potentiels
     const potentialGains = coupon.amount * coupon.totalOdds;
@@ -110,9 +129,11 @@ export const transformCouponForDisplay = (coupon: Coupon): CouponDisplay => {
     return {
         ...coupon,
         couponBets: couponBetsDisplay,
-        userName: `${coupon.user.firstname} ${coupon.user.lastname}`,
-        userPhone: coupon.user.phone,
-        userAvatar: coupon.user.avatar,
+        userName: userName || 'Utilisateur inconnu',
+        userPhone: user?.phone || '',
+        userAvatar: user?.avatar,
+        organizationName,
+        tournoiName,
         betsCount: coupon.couponBets?.length || 0,
         gainsFormatted: formatNumber(coupon.gains || 0),
         amountFormatted: formatNumber(coupon.amount),

@@ -2,6 +2,7 @@
 import { PlayerDisplay, Player, transformPlayerForDisplay } from '@/data/models/Player';
 import { playerEndpoints } from '../endpoints/players';
 import axios from 'axios';
+import { fetchAllPaginatedItems, PaginationQuery } from '@/data/models/Pagination';
 
 interface TournamentPlayerRegistration {
   id?: string;
@@ -30,9 +31,11 @@ class PlayerService {
 
   async getAllPlayers(tournoiId?: string): Promise<PlayerDisplay[]> {
     try {
-      const response = await playerEndpoints.getAll(tournoiId ? { tournoiId } : undefined);
-      const data = this.extractItems<Player>(response.data);
-      return data.map((player: Player) => transformPlayerForDisplay(player));
+      return await fetchAllPaginatedItems(
+        async (query: PaginationQuery) => (await playerEndpoints.getAll(query)).data,
+        transformPlayerForDisplay,
+        tournoiId ? { tournoiId } : {},
+      );
     } catch (error) {
       console.error('Erreur lors de la récupération des joueurs:', error);
       throw error;

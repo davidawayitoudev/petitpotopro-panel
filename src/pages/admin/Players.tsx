@@ -13,12 +13,13 @@ import { PlayerDisplay } from "@/data/models/Player";
 import PlayerForm from "./components/players/PlayerForm";
 import DeletePlayerModal from "./components/players/DeletePlayerModal";
 import { useAdminToast } from "@/components/ui/AdminToast";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { useTournament } from "@/contexts/TournamentContext";
 
-const AdminPlayers = () => {
+const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
   const [search, setSearch] = useState("");
-  const [teamFilter, setTeamFilter] = useState("Toutes équipes");
+  const [searchParams] = useSearchParams();
+  const [teamFilter, setTeamFilter] = useState(() => searchParams.get("teamId") || "all");
   const [sortBy, setSortBy] = useState<"goals" | "assists" | "name">("goals");
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedPlayer, setSelectedPlayer] = useState<PlayerDisplay | null>(null);
@@ -32,9 +33,9 @@ const AdminPlayers = () => {
   const toast = useAdminToast();
   const { tournoiId: paramTournoiId } = useParams<{ tournoiId: string }>();
   const { activeTournoi } = useTournament();
-  const effectiveTournoiId = paramTournoiId || activeTournoi?.id;
+  const effectiveTournoiId = platformWide ? undefined : paramTournoiId || activeTournoi?.id;
 
-  const { data: players = [], isLoading, isError, error, refetch } = usePlayers(effectiveTournoiId);
+  const { data: players = [], isLoading, isError, error, refetch } = usePlayers(effectiveTournoiId, platformWide);
   const [stats, setStats] = useState({
     totalPlayers: 0,
     totalGoals: 0,
@@ -43,6 +44,10 @@ const AdminPlayers = () => {
   });
 
   const itemsPerPage = 50; // Changé de 10 à 50
+
+  useEffect(() => {
+    setTeamFilter(searchParams.get("teamId") || "all");
+  }, [searchParams]);
 
   useEffect(() => {
     setStats(playerService.calculateGlobalStats(players));
@@ -84,8 +89,8 @@ const AdminPlayers = () => {
       }
       await loadPlayers();
       setShowForm(false);
-    } catch (error: any) {
-      toast.error(error.message || 'Erreur lors de l\'opération');
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : 'Erreur lors de l\'opération');
       console.error(error);
     }
   };
@@ -105,13 +110,17 @@ const AdminPlayers = () => {
   };
 
   // Extraire les équipes uniques pour le filtre
-  const uniqueTeams = ['Toutes équipes', ...new Set(players.map(p => p.team?.name || 'Sans équipe'))];
+  const uniqueTeams = Array.from(new Map(
+    players.map((player) => [
+      player.team?.id || "unassigned",
+      { id: player.team?.id || "unassigned", name: player.team?.name || "Sans équipe" },
+    ]),
+  ).values());
   
   // Filtrage et tri
   const filteredPlayers = players
   .filter(player => {
-    const playerTeamName = player.team?.name || 'Sans équipe';
-    if (teamFilter !== "Toutes équipes" && playerTeamName !== teamFilter) return false;
+    if (teamFilter !== "all" && (teamFilter === "unassigned" ? Boolean(player.team) : player.team?.id !== teamFilter)) return false;
     if (search) {
       const query = search.toLowerCase();
       return (
@@ -197,7 +206,9 @@ const AdminPlayers = () => {
             <UserCircle className="w-6 h-6 text-white" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-[#1E293B] tracking-tight">Gestion des Joueurs</h1>
+            <h1 className="text-2xl font-bold text-[#1E293B] tracking-tight">
+              {platformWide ? "Tous les joueurs" : "Gestion des Joueurs"}
+            </h1>
             <p className="text-sm text-gray-500 mt-0.5">{filteredPlayers.length} joueurs sur {stats.totalPlayers}</p>
           </div>
         </div>
@@ -274,8 +285,9 @@ const AdminPlayers = () => {
               onChange={(e) => setTeamFilter(e.target.value)}
               className="px-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-[#006B3F]"
             >
-              {uniqueTeams.map(t => (
-                <option key={t} value={t}>{t}</option>
+              <option value="all">Toutes équipes</option>
+              {uniqueTeams.map((team) => (
+                <option key={team.id} value={team.id}>{team.name}</option>
               ))}
             </select>
           </div>
@@ -318,7 +330,7 @@ const AdminPlayers = () => {
           <button
             onClick={() => {
               setSearch("");
-              setTeamFilter("Toutes équipes");
+              setTeamFilter("all");
             }}
             className="px-4 py-2 bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors"
           >
@@ -444,6 +456,7 @@ const AdminPlayers = () => {
       <PlayerForm
         isOpen={showForm}
         tournoiId={effectiveTournoiId}
+        globalScope={platformWide}
         onClose={() => setShowForm(false)}
         onSubmit={handleFormSubmit}
         initialData={selectedPlayer}

@@ -81,6 +81,7 @@ export function ComboBetProvider({ children }: { children: React.ReactNode }) {
       try {
         setSelections(JSON.parse(saved));
       } catch (error) {
+        console.error('Error loading combo bets selections:', error);
       }
     }
   }, []);
@@ -128,7 +129,7 @@ export function ComboBetProvider({ children }: { children: React.ReactNode }) {
 
   const removeSelection = (matchId: string) => setSelections(prev => prev.filter(s => s.matchId !== matchId));
   const removeSelectionById = (selectionId: string) => setSelections(prev => prev.filter(s => s.id !== selectionId));
-  const clearSelections = () => { setSelections([]); localStorage.removeItem(STORAGE_KEY); };
+  const clearSelections = () => { setSelections([]); localStorage.removeItem(SELECTIONS_STORAGE_KEY); };
   const loadSelections = (newSelections: ComboBetSelection[]) => setSelections(newSelections);
   const isSelected = (matchId: string) => selections.some(s => s.matchId === matchId);
   const getSelectedPrediction = (matchId: string) => selections.find(s => s.matchId === matchId)?.prediction || null;
@@ -228,7 +229,7 @@ export function ComboBetProvider({ children }: { children: React.ReactNode }) {
     <ComboBetContext.Provider value={{
       selections, addSelection, removeSelection, removeSelectionById, clearSelections,
       loadSelections, isSelected, getSelectedPrediction, getTotalOdds, getPotentialWin,
-      placeComboBet, maxSelections
+      placeComboBet, maxSelections, userBets, getUserBets
     }}>
       {children}
     </ComboBetContext.Provider>

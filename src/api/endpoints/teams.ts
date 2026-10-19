@@ -1,11 +1,13 @@
 // api/endpoints/teams.ts — enrichi avec tournoiId
 import api from '../config/axios';
+import { PaginationQuery } from '@/data/models/Pagination';
 
 const TEAMS_ENDPOINT = '/teams';
+type TeamListQuery = Partial<PaginationQuery>;
 
 export const teamEndpoints = {
   // Récupérer toutes les équipes
-  getAll: (params?: { tournoiId?: string }) =>
+  getAll: (params?: TeamListQuery) =>
     api.get(TEAMS_ENDPOINT, { params }),
 
   // Récupérer les équipes d'un tournoi

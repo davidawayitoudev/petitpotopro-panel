@@ -627,7 +627,7 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
                         </TableCell>
                         <TableCell>
                           <span className="text-sm text-muted-foreground">
-                            {getUserName(wallet.id) || wallet.id.slice(0, 8)}
+                            {getUserName(wallet.id) || 'Utilisateur inconnu'}
                           </span>
                         </TableCell>
                         <TableCell>
@@ -680,7 +680,7 @@ export const AdminWallets: React.FC<AdminWalletsProps> = ({ onStatsUpdate }) => 
                         </TableCell>
                         <TableCell>
                           <span className="text-sm text-muted-foreground">
-                            {getUserName(transaction.user_id) || transaction.user_id.slice(0, 8)}
+                            {getUserName(transaction.user_id) || 'Utilisateur inconnu'}
                           </span>
                         </TableCell>
                         <TableCell>

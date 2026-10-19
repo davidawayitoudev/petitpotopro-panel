@@ -48,7 +48,6 @@ const ViewMatchDialog: React.FC<ViewMatchDialogProps> = ({ isOpen, onClose, matc
             </div>
             <div>
               <h2 className="text-xl font-bold text-[#1E293B]">Détails du match</h2>
-              <p className="text-sm text-gray-500">ID: {match.id.slice(0, 8)}...</p>
             </div>
           </div>
           <button

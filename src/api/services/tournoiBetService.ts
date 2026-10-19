@@ -47,9 +47,11 @@ class TournoiBetService {
     try {
       const players = await playerService.getAllPlayers();
       players.forEach(player => {
+        const firstName = player.firstname ?? player.name?.split(' ')[0] ?? '';
+        const lastName = player.lastname ?? player.name?.split(' ').slice(1).join(' ') ?? '';
         this.playersCache.set(player.id, {
-          nom: player.firstname,
-          prenom: player.lastname
+          nom: lastName || player.name || '',
+          prenom: firstName || ''
         });
       });
     } catch (error) {

@@ -2,24 +2,57 @@
 import { teamEndpoints } from '../endpoints/teams';
 import { Team, TeamDisplay, transformTeamForDisplay } from '@/data/models/Team';
 import axios from 'axios';
+import { fetchAllPaginatedItems, mapPaginatedResponse, PaginatedResponse, PaginationQuery } from '@/data/models/Pagination';
 
 class TeamService {
 
-  private extractItems(data: any): Team[] {
+  private isTeam(value: unknown): value is Team {
+    return typeof value === 'object'
+      && value !== null
+      && 'id' in value
+      && typeof value.id === 'string'
+      && 'name' in value
+      && typeof value.name === 'string';
+  }
+
+  private extractItems(data: unknown): Team[] {
     if (!data) return [];
-    if (Array.isArray(data)) return data;
-    if (Array.isArray(data.data)) return data.data;
-    if (Array.isArray(data.items)) return data.items;
+    if (Array.isArray(data)) return data.filter((item): item is Team => this.isTeam(item));
+    if (typeof data !== 'object') return [];
+    if ('data' in data && Array.isArray(data.data)) {
+      return data.data.filter((item): item is Team => this.isTeam(item));
+    }
+    if ('items' in data && Array.isArray(data.items)) {
+      return data.items.filter((item): item is Team => this.isTeam(item));
+    }
     return [];
   }
 
   async getAllTeams(tournoiId?: string): Promise<TeamDisplay[]> {
     try {
-      const response = await teamEndpoints.getAll(tournoiId ? { tournoiId } : undefined);
-      const teams = this.extractItems(response.data);
-      return teams.map((team: Team) => transformTeamForDisplay(team));
+      return await fetchAllPaginatedItems(
+        async (query) => (await teamEndpoints.getAll(query)).data,
+        transformTeamForDisplay,
+        tournoiId ? { tournoiId } : {},
+      );
     } catch (error) {
       console.error('Erreur chargement équipes:', error);
+      if (axios.isAxiosError(error)) {
+        throw new Error(error.response?.data?.message || 'Erreur lors du chargement des équipes');
+      }
+      throw error;
+    }
+  }
+
+  async getAllTeamsPage(query: PaginationQuery): Promise<PaginatedResponse<TeamDisplay>> {
+    try {
+      const response = await teamEndpoints.getAll(query);
+      return mapPaginatedResponse(
+        response.data,
+        transformTeamForDisplay,
+      );
+    } catch (error) {
+      console.error('Erreur chargement paginé des équipes:', error);
       if (axios.isAxiosError(error)) {
         throw new Error(error.response?.data?.message || 'Erreur lors du chargement des équipes');
       }
@@ -90,6 +123,18 @@ class TeamService {
       console.error('Erreur suppression équipe:', error);
       if (axios.isAxiosError(error)) {
         throw new Error(error.response?.data?.message || 'Erreur lors de la suppression');
+      }
+      throw error;
+    }
+  }
+
+  async restoreTeam(id: string, tournoiId?: string): Promise<void> {
+    try {
+      await teamEndpoints.updateState(id, tournoiId ? { tournoiId } : undefined);
+    } catch (error) {
+      console.error('Erreur restauration équipe:', error);
+      if (axios.isAxiosError(error)) {
+        throw new Error(error.response?.data?.message || 'Erreur lors de la restauration');
       }
       throw error;
     }

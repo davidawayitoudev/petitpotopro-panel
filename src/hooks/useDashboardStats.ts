@@ -14,11 +14,15 @@ export const useSuperAdminDashboardStats = (range: PlatformDashboardRange, enabl
 
 export const useOrganizationDashboardStats = (
   range: OrganizationDashboardRange,
+  organisationId: string | undefined,
   tournoiId?: string,
   enabled = true,
 ) =>
   useQuery({
-    queryKey: ['dashboard', 'organisation', range, tournoiId ?? null],
-    queryFn: () => dashboardService.getOrganizationStats(range, tournoiId),
-    enabled,
+    queryKey: ['dashboard', 'organisation', range, organisationId ?? null, tournoiId ?? null],
+    queryFn: () => {
+      if (!organisationId) throw new Error('Un identifiant d’organisation est requis.');
+      return dashboardService.getOrganizationStats(range, organisationId, tournoiId);
+    },
+    enabled: enabled && Boolean(organisationId),
   });
