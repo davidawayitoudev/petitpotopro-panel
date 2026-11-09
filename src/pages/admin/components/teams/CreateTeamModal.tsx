@@ -82,7 +82,7 @@ const CreateTeamModal = ({ isOpen, onClose, onSubmit }: CreateTeamModalProps) =>
               />
               <button
                 type="button"
-                className="absolute -bottom-2 -right-2 p-1.5 bg-[#006B3F] text-white rounded-full hover:bg-[#007a47] transition-colors"
+                className="absolute -bottom-2 -right-2 p-1.5 bg-[hsl(var(--primary))] text-white rounded-full hover:bg-[hsl(var(--primary-hover))] transition-colors"
               >
                 <Upload className="w-3 h-3" />
               </button>
@@ -99,7 +99,7 @@ const CreateTeamModal = ({ isOpen, onClose, onSubmit }: CreateTeamModalProps) =>
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
-              className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:outline-none focus:border-[#006B3F]"
+              className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:outline-none focus:border-[hsl(var(--primary))]"
               placeholder="Ex: ESPERANCE FC"
             />
           </div>
@@ -115,7 +115,7 @@ const CreateTeamModal = ({ isOpen, onClose, onSubmit }: CreateTeamModalProps) =>
             <button
               type="submit"
               disabled={submitting}
-              className="px-4 py-2 text-sm bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors disabled:opacity-50 flex items-center gap-2"
+              className="px-4 py-2 text-sm bg-[hsl(var(--primary))] text-white rounded-lg hover:bg-[hsl(var(--primary-hover))] transition-colors disabled:opacity-50 flex items-center gap-2"
             >
               {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
               {submitting ? 'Création...' : 'Créer'}

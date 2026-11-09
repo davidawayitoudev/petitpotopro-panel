@@ -13,9 +13,7 @@ import ticketService from '@/api/services/ticketService';
 import tournoiService from '@/api/services/tournoiService';
 import tournoiBetService from '@/api/services/tournoiBetService';
 import mvpService from '@/api/services/mvpService';
-import reportService from '@/api/services/reportService';
 import organizationService from '@/api/services/organizationService';
-import { AdminDisplay } from '@/data/models/Admin';
 import { UserDisplay } from '@/data/models/User';
 import { TeamDisplay } from '@/data/models/Team';
 import { PlayerDisplay } from '@/data/models/Player';
@@ -27,10 +25,16 @@ import { MatchDisplay } from '@/data/models/Match';
 import { InfoDisplay } from '@/data/models/Info';
 import { TicketDisplay } from '@/data/models/Ticket';
 import { CreateTournoiDTO, TournoiDisplay, UpdateTournoiDTO } from '@/data/models/Tournoi';
-import { ReportDisplay } from '@/data/models/Report';
-import { AddOrganizationMemberInput, CreateOrganizationDTO, Organization } from '@/data/models/Organization';
+import {
+  AddOrganizationMemberInput,
+  CreateOrganizationDTO,
+  Organization,
+  UpdateOrganizationMemberInput,
+} from '@/data/models/Organization';
 import { PaginationQuery } from '@/data/models/Pagination';
-import { OrganizationRanking, PaginatedResponse } from '@/data/models/Pagination';
+import { PaginatedResponse } from '@/data/models/Pagination';
+import competitionAdminService from '@/api/services/competitionAdminService';
+import { RegistrationRequestsQuery } from '@/data/models/CompetitionAdmin';
 
 // ─── Utilitaire interne ───────────────────────────────────────────────────────
 
@@ -39,11 +43,17 @@ const useAdminQuery = <T>(queryKey: readonly unknown[], queryFn: () => Promise<T
 
 // ─── Hooks sans contexte de tournoi (globaux) ─────────────────────────────────
 
-export const useAdmins = (): UseQueryResult<AdminDisplay[], Error> =>
+export const useAdmins = () =>
   useAdminQuery(['admins'], () => adminService.getAllAdmins());
 
-export const useUsers = (): UseQueryResult<UserDisplay[], Error> =>
-  useAdminQuery(['users'], () => userService.getAllUsers());
+// GET /accounts est réservé au super admin côté API : on ne l'appelle donc
+// que si `enabled` est vrai (sinon un organisateur reçoit un 403).
+export const useUsers = (enabled = true): UseQueryResult<UserDisplay[], Error> =>
+  useQuery<UserDisplay[], Error>({
+    queryKey: ['users'],
+    queryFn: () => userService.getAllUsers(),
+    enabled,
+  });
 
 export const useTransactions = (): UseQueryResult<TransactionDisplay[], Error> =>
   useAdminQuery(['transactions'], () => transactionService.getAllTransactions());
@@ -124,16 +134,38 @@ export const usePaginatedTournoiCoupons = (
     enabled: enabled && (Boolean(organizationId) || organizationId === undefined),
   });
 
-export const useOrganizationRanking = (
-  query: PaginationQuery,
-): UseQueryResult<PaginatedResponse<OrganizationRanking>, Error> =>
+export const useRegistrationRequests = (
+  query: RegistrationRequestsQuery,
+  scope?: { organizationId: string; tournamentId: string },
+  enabled = true,
+) =>
   useQuery({
-    queryKey: ['organization-ranking', query],
-    queryFn: () => organizationService.getOrganizationRanking(query),
+    queryKey: ['registration-requests', scope ?? 'platform', query],
+    queryFn: () => scope
+      ? competitionAdminService.listOrganizationRegistrations(scope.organizationId, scope.tournamentId, query)
+      : competitionAdminService.listAdminRegistrations(query),
+    enabled: enabled && (!scope || Boolean(scope.organizationId && scope.tournamentId)),
   });
 
-export const useReport = (): UseQueryResult<ReportDisplay, Error> =>
-  useAdminQuery(['report'], () => reportService.getReport());
+export const useCompetitionReviewQueue = (enabled = true) =>
+  useQuery({
+    queryKey: ['competition-review-queue'],
+    queryFn: () => competitionAdminService.getReviewQueue(),
+    enabled,
+  });
+
+export const useMyTeams = () =>
+  useQuery({
+    queryKey: ['competition', 'my-teams'],
+    queryFn: () => competitionAdminService.getMyTeams(),
+  });
+
+export const useTournamentPlayerStats = (tournamentId?: string) =>
+  useQuery({
+    queryKey: ['tournament-player-stats', tournamentId],
+    queryFn: () => competitionAdminService.getTournamentPlayerStats(tournamentId!),
+    enabled: Boolean(tournamentId),
+  });
 
 // ─── Tournois ─────────────────────────────────────────────────────────────────
 
@@ -311,6 +343,35 @@ export const useAddOrganizationMember = () => {
   return useMutation({
     mutationFn: ({ orgId, data }: { orgId: string; data: AddOrganizationMemberInput }) =>
       organizationService.addMember(orgId, data),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['organizationMembers', variables.orgId] });
+    },
+  });
+};
+
+export const useUpdateOrganizationMember = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      orgId,
+      memberId,
+      data,
+    }: {
+      orgId: string;
+      memberId: string;
+      data: UpdateOrganizationMemberInput;
+    }) => organizationService.updateMember(orgId, memberId, data),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['organizationMembers', variables.orgId] });
+    },
+  });
+};
+
+export const useDeactivateOrganizationMember = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ orgId, memberId }: { orgId: string; memberId: string }) =>
+      organizationService.deactivateMember(orgId, memberId),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['organizationMembers', variables.orgId] });
     },

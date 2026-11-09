@@ -1,21 +1,20 @@
 // pages/admin/Organizations.tsx
 // Liste des organisations accessibles par le compte connecté
 import React, { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  Ban,
   Building2,
-  ChevronRight,
-  LayoutGrid,
-  List,
-  Mail,
-  MapPin,
-  Phone,
+  MoreVertical,
   PlusCircle,
   RefreshCw,
   Search,
+  Shield,
+  Trophy,
+  Users,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
@@ -40,6 +39,15 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useAdminAuth } from '@/contexts/AdminAuthContext';
 import { cn } from '@/lib/utils';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { useClientPagination } from '@/hooks/useClientPagination';
+import ClientPagination from '@/components/ui/ClientPagination';
+import { useTournament } from '@/contexts/TournamentContext';
 
 // ─── Lecture tolérante des champs d'une organisation ─────────────────────────
 // Les colonnes / infos n'apparaissent que si au moins une organisation a la donnée.
@@ -189,15 +197,20 @@ const CreateOrgForm: React.FC<CreateOrgFormProps> = ({ onClose }) => {
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [slugCustomized, setSlugCustomized] = useState(false);
+  const [email, setEmail] = useState('');
   const [description, setDescription] = useState('');
   const [logo, setLogo] = useState('');
   const createOrg = useCreateOrganization();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !slug.trim()) return;
+    if (!name.trim() || !slug.trim() || !email.trim()) return;
 
-    const dto: CreateOrganizationDTO = { name: name.trim(), slug: slug.trim() };
+    const dto: CreateOrganizationDTO = {
+      name: name.trim(),
+      slug: slug.trim(),
+      email: email.trim(),
+    };
     if (description.trim()) dto.description = description.trim();
     if (logo.trim()) dto.logo = logo.trim();
 
@@ -245,6 +258,17 @@ const CreateOrgForm: React.FC<CreateOrgFormProps> = ({ onClose }) => {
         <p className="text-xs text-muted-foreground">Doit être unique et sans espace.</p>
       </div>
       <div className="space-y-1.5">
+        <Label htmlFor="org-email">Email du propriétaire *</Label>
+        <Input
+          id="org-email"
+          type="email"
+          placeholder="proprietaire@exemple.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+        />
+      </div>
+      <div className="space-y-1.5">
         <Label htmlFor="org-desc">Description</Label>
         <Textarea
           id="org-desc"
@@ -268,7 +292,10 @@ const CreateOrgForm: React.FC<CreateOrgFormProps> = ({ onClose }) => {
         <Button type="button" variant="outline" onClick={onClose}>
           Annuler
         </Button>
-        <Button type="submit" disabled={createOrg.isPending || !name.trim() || !slug.trim()}>
+        <Button
+          type="submit"
+          disabled={createOrg.isPending || !name.trim() || !slug.trim() || !email.trim()}
+        >
           {createOrg.isPending ? 'Création...' : 'Créer'}
         </Button>
       </DialogFooter>
@@ -278,14 +305,13 @@ const CreateOrgForm: React.FC<CreateOrgFormProps> = ({ onClose }) => {
 
 // ─── Tableau ──────────────────────────────────────────────────────────────────
 
-type ViewMode = 'table' | 'cards';
 type SortKey = 'name' | 'tournaments' | 'members' | 'createdAt';
 interface SortState {
   key: SortKey;
   dir: 'asc' | 'desc';
 }
 
-const thClass = 'whitespace-nowrap px-4 py-4 text-left text-base font-bold text-foreground';
+const thClass = 'whitespace-nowrap px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider text-gray-500';
 
 const SortHeader: React.FC<{
   label: string;
@@ -322,33 +348,20 @@ const SortHeader: React.FC<{
 const Organizations: React.FC = () => {
   const navigate = useNavigate();
   const { role } = useAdminAuth();
+  const { activeOrganization } = useTournament();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const [view, setView] = useState<ViewMode>('table');
   const [sort, setSort] = useState<SortState>({ key: 'name', dir: 'asc' });
 
   const mine = useMyOrganizations(role === 'ORGANISATION');
   const all = useOrganizations(role === 'SUPER_ADMIN');
   const { data: organizations, isLoading, isFetching, error, refetch } =
     role === 'SUPER_ADMIN' ? all : mine;
-  const canCreateOrganization = role === 'SUPER_ADMIN' || role === 'ORGANISATION';
+  const canCreateOrganization = role === 'SUPER_ADMIN';
 
   const rows = useMemo(
     () => (organizations ?? []).map((org) => ({ org, d: readOrg(org) })),
     [organizations],
-  );
-
-  // Une colonne n'est affichée que si au moins une organisation a la donnée.
-  const has = useMemo(
-    () => ({
-      description: rows.some((r) => r.d.description),
-      contact: rows.some((r) => r.d.email || r.d.phone),
-      location: rows.some((r) => r.d.location),
-      tournaments: rows.some((r) => r.d.tournaments !== undefined),
-      members: rows.some((r) => r.d.members !== undefined),
-      createdAt: rows.some((r) => r.d.createdAt),
-    }),
-    [rows],
   );
 
   const visible = useMemo(() => {
@@ -384,6 +397,10 @@ const Organizations: React.FC = () => {
   }, [rows, search, sort]);
 
   const total = rows.length;
+  const pagination = useClientPagination(visible, `${search}|${sort.key}|${sort.dir}`);
+  const paginatedOrganizations = pagination.paginatedItems;
+  const profileOrganization = rows.find(({ org }) => org.id === activeOrganization?.id)?.org ?? rows[0]?.org;
+  const profileDetails = profileOrganization ? readOrg(profileOrganization) : undefined;
 
   const handleSort = (key: SortKey) =>
     setSort((current) =>
@@ -412,16 +429,98 @@ const Organizations: React.FC = () => {
 
   const ready = !isLoading && !error;
 
+  if (role === 'ORGANISATION') {
+    if (isLoading) {
+      return (
+        <div className="space-y-5">
+          <Skeleton className="h-56 w-full rounded-2xl" />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[1, 2, 3, 4].map((item) => <Skeleton key={item} className="h-24 w-full rounded-xl" />)}
+          </div>
+        </div>
+      );
+    }
+
+    if (error || !profileOrganization || !profileDetails) {
+      return (
+        <Card className="border-destructive/50">
+          <CardContent className="flex flex-col items-center gap-3 p-8 text-center">
+            <p className="text-sm text-destructive">
+              {error
+                ? error instanceof Error ? error.message : 'Impossible de charger votre organisation.'
+                : "Aucune organisation n'est associée à votre compte."}
+            </p>
+            <Button variant="outline" size="sm" onClick={() => refetch()}>
+              Réessayer
+            </Button>
+          </CardContent>
+        </Card>
+      );
+    }
+
+    return (
+      <div className="space-y-6 p-6">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-[#1E293B]">Mon organisation</h1>
+            <p className="mt-1 text-sm text-gray-500">Informations et espace de gestion</p>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
+            <RefreshCw className={cn('mr-2 h-4 w-4', isFetching && 'animate-spin')} />
+            Actualiser
+          </Button>
+        </header>
+
+        <Card className="overflow-hidden border-gray-100 shadow-sm">
+          <CardContent className="p-0">
+            <div className="h-2 bg-primary" />
+            <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-start sm:p-8">
+              <OrgLogo
+                name={profileOrganization.name}
+                logo={profileDetails.logo}
+                className="h-32 w-32 rounded-2xl text-3xl sm:h-40 sm:w-40"
+              />
+              <div className="min-w-0 flex-1 space-y-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <h2 className="text-2xl font-bold text-[#1E293B] sm:text-3xl">{profileOrganization.name}</h2>
+                  <StatusBadge suspended={isSuspended(profileOrganization)} />
+                </div>
+                <p className="max-w-3xl whitespace-pre-wrap text-base leading-relaxed text-gray-600">
+                  {profileDetails.description || 'Aucune description renseignée.'}
+                </p>
+                <dl className="grid gap-4 pt-2 sm:grid-cols-2 xl:grid-cols-3">
+                  {[
+                    { label: 'E-mail', value: profileDetails.email ?? profileOrganization.email },
+                    { label: 'Téléphone', value: profileDetails.phone ?? profileOrganization.phone },
+                    { label: 'Adresse', value: profileDetails.location ?? profileOrganization.address },
+                    { label: 'Site web', value: profileOrganization.website },
+                    { label: 'Créée le', value: profileDetails.createdAt ? formatDate(profileDetails.createdAt) : undefined },
+                  ].map(({ label, value }) => (
+                    <div key={label} className="min-w-0 rounded-lg bg-gray-50 px-4 py-3">
+                      <dt className="text-xs font-medium uppercase tracking-wide text-gray-500">{label}</dt>
+                      <dd className="mt-1 break-words text-sm font-medium text-[#1E293B]">{value || 'Non renseigné'}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* En-tête */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Organisations</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h1 className="text-2xl font-bold text-[#1E293B]">Organisations</h1>
+          <p className="mt-1 text-sm text-gray-500">
             {isLoading
               ? 'Chargement…'
-              : `${total} organisation${total > 1 ? 's' : ''} au total. Gérez leurs tournois et leurs membres.`}
+              : `${total} organisation${total > 1 ? 's' : ''} au total`}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -431,53 +530,58 @@ const Organizations: React.FC = () => {
           </Button>
           {createDialog}
         </div>
+      </header>
+
+      {/* Statistiques */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          { label: 'Total des organisations', value: total, icon: Building2 },
+          { label: 'Organisations actives', value: rows.filter(({ org }) => !isSuspended(org)).length, icon: Shield },
+          { label: 'Organisations suspendues', value: rows.filter(({ org }) => isSuspended(org)).length, icon: Ban },
+          { label: 'Tournois organisés', value: rows.reduce((count, { d }) => count + (d.tournaments ?? 0), 0), icon: Trophy },
+        ].map(({ label, value, icon: Icon }) => (
+          <Card key={label} className="border-gray-100 shadow-sm">
+            <CardContent className="flex items-center gap-4 p-5">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Icon className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-sm text-gray-500">{label}</p>
+                <p className="text-2xl font-bold text-[#1E293B]">{formatNumber(value)}</p>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
       </div>
 
-      {/* Barre d'outils : recherche + mode d'affichage */}
+      {/* Barre d'outils */}
       {total > 0 && (
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative min-w-56 max-w-sm flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Rechercher une organisation"
-              className="pl-9"
-              aria-label="Rechercher une organisation"
-            />
-          </div>
-          <div
-            className="ml-auto inline-flex rounded-lg border bg-muted/40 p-0.5"
-            role="group"
-            aria-label="Mode d'affichage"
-          >
-            {([
-              { mode: 'table', icon: List, label: 'Tableau' },
-              { mode: 'cards', icon: LayoutGrid, label: 'Cartes' },
-            ] as const).map(({ mode, icon: Icon, label }) => (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => setView(mode)}
-                aria-pressed={view === mode}
-                aria-label={label}
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  view === mode && 'bg-background font-medium text-foreground shadow-sm',
-                )}
-              >
-                <Icon className="h-4 w-4" />
-                <span className="hidden sm:inline">{label}</span>
-              </button>
-            ))}
+        <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+            <div className="relative w-full lg:w-80">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  pagination.resetPage();
+                }}
+                placeholder="Rechercher une organisation"
+                className="pl-9"
+                aria-label="Rechercher une organisation"
+              />
+            </div>
+            <p className="text-sm text-gray-500">
+              {visible.length} résultat{visible.length === 1 ? '' : 's'}
+            </p>
           </div>
         </div>
       )}
 
       {/* Chargement */}
-      {isLoading && view === 'table' && (
+      {isLoading && (
         <Card>
-          <CardContent className="space-y-3 p-4">
+          <CardContent className="space-y-3 p-6">
             {[1, 2, 3, 4, 5].map((i) => (
               <div key={i} className="flex items-center gap-4">
                 <Skeleton className="h-10 w-10 rounded-xl" />
@@ -488,25 +592,6 @@ const Organizations: React.FC = () => {
             ))}
           </CardContent>
         </Card>
-      )}
-      {isLoading && view === 'cards' && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {[1, 2, 3].map((i) => (
-            <Card key={i}>
-              <CardContent className="space-y-4 p-5">
-                <div className="flex items-center gap-4">
-                  <Skeleton className="h-16 w-16 rounded-xl" />
-                  <div className="space-y-2">
-                    <Skeleton className="h-4 w-32" />
-                    <Skeleton className="h-3 w-20" />
-                  </div>
-                </div>
-                <Skeleton className="h-3 w-full" />
-                <Skeleton className="h-3 w-2/3" />
-              </CardContent>
-            </Card>
-          ))}
-        </div>
       )}
 
       {/* Erreur */}
@@ -558,183 +643,89 @@ const Organizations: React.FC = () => {
       )}
 
       {/* Tableau */}
-      {ready && visible.length > 0 && view === 'table' && (
-        <div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] border-collapse text-base">
-              <thead>
-                <tr className="border-b-2 border-border">
-                  <th scope="col" className={cn(thClass, 'w-14')}>#</th>
+      {ready && visible.length > 0 && (
+        <>
+          <div className="overflow-x-auto rounded-xl border border-gray-100 bg-white shadow-sm">
+            <table className="w-full min-w-[900px]">
+              <thead className="bg-gray-50/50">
+                <tr>
                   <SortHeader label="Organisation" sortKey="name" sort={sort} onSort={handleSort} />
-                  {has.description && <th scope="col" className={thClass}>Description</th>}
-                  {has.contact && <th scope="col" className={thClass}>Contact</th>}
-                  {has.location && <th scope="col" className={thClass}>Localisation</th>}
-                  {has.tournaments && <SortHeader label="Tournois" sortKey="tournaments" sort={sort} onSort={handleSort} align="right" />}
-                  {has.members && <SortHeader label="Membres" sortKey="members" sort={sort} onSort={handleSort} align="right" />}
-                  {has.createdAt && <SortHeader label="Créée le" sortKey="createdAt" sort={sort} onSort={handleSort} />}
-                  <th scope="col" className={thClass}>Statut</th>
-                  <th scope="col" className="w-10 px-4 py-4">
-                    <span className="sr-only">Ouvrir</span>
-                  </th>
+                  <th className={thClass}>Contact</th>
+                  <SortHeader label="Tournois" sortKey="tournaments" sort={sort} onSort={handleSort} align="right" />
+                  <SortHeader label="Membres" sortKey="members" sort={sort} onSort={handleSort} align="right" />
+                  <SortHeader label="Créée le" sortKey="createdAt" sort={sort} onSort={handleSort} />
+                  <th className={thClass}>Statut</th>
+                  <th className={cn(thClass, 'text-right')}>Actions</th>
                 </tr>
               </thead>
-              <tbody>
-                {visible.map(({ org, d }, index) => (
-                  <tr
-                    key={org.id}
-                    onClick={() => navigate(`/admin/organisations/${org.id}`)}
-                    className="group cursor-pointer border-b border-border transition-colors odd:bg-muted/50 hover:bg-accent/60"
-                  >
-                    <td className="px-4 py-4 font-bold tabular-nums">{index + 1}</td>
-                    <td className="px-4 py-4">
+              <tbody className="divide-y divide-gray-100">
+                {paginatedOrganizations.map(({ org, d }) => (
+                  <tr key={org.id} className="transition-colors hover:bg-gray-50/50">
+                    <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         <OrgLogo name={org.name} logo={d.logo} className="h-10 w-10" />
-                        <Link
-                          to={`/admin/organisations/${org.id}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="block max-w-[16rem] truncate rounded font-semibold transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          {org.name}
-                        </Link>
+                        <div className="min-w-0">
+                          <p className="max-w-[20rem] truncate font-medium">{org.name}</p>
+                          <p className="max-w-[24rem] truncate text-xs text-muted-foreground">
+                            {d.description || 'Aucune description'}
+                          </p>
+                        </div>
                       </div>
                     </td>
-                    {has.description && (
-                      <td className="max-w-xs px-4 py-4 text-muted-foreground">
-                        <p className="line-clamp-2" title={d.description}>
-                          {d.description || '—'}
-                        </p>
-                      </td>
-                    )}
-                    {has.contact && (
-                      <td className="px-4 py-4">
-                        {d.email || d.phone ? (
-                          <div className="space-y-0.5">
-                            {d.email && <p className="max-w-[14rem] truncate">{d.email}</p>}
-                            {d.phone && <p className="text-sm text-muted-foreground">{d.phone}</p>}
-                          </div>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </td>
-                    )}
-                    {has.location && (
-                      <td className="max-w-[14rem] px-4 py-4 text-muted-foreground">
-                        <p className="truncate" title={d.location}>{d.location || '—'}</p>
-                      </td>
-                    )}
-                    {has.tournaments && (
-                      <td className="px-4 py-4 text-right tabular-nums">
-                        {d.tournaments !== undefined ? formatNumber(d.tournaments) : '—'}
-                      </td>
-                    )}
-                    {has.members && (
-                      <td className="px-4 py-4 text-right tabular-nums">
-                        {d.members !== undefined ? formatNumber(d.members) : '—'}
-                      </td>
-                    )}
-                    {has.createdAt && (
-                      <td className="whitespace-nowrap px-4 py-4 text-muted-foreground">
-                        {d.createdAt ? formatDate(d.createdAt) : '—'}
-                      </td>
-                    )}
-                    <td className="px-4 py-4">
+                    <td className="px-4 py-3 text-sm">
+                      <p className="max-w-[16rem] truncate">{d.email ?? '—'}</p>
+                      <p className="text-xs text-muted-foreground">{d.phone ?? '—'}</p>
+                    </td>
+                    <td className="px-4 py-3 text-right text-sm tabular-nums">
+                      {d.tournaments === undefined ? '—' : formatNumber(d.tournaments)}
+                    </td>
+                    <td className="px-4 py-3 text-right text-sm tabular-nums">
+                      {d.members === undefined ? '—' : formatNumber(d.members)}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-muted-foreground">
+                      {d.createdAt ? formatDate(d.createdAt) : '—'}
+                    </td>
+                    <td className="px-4 py-3">
                       <StatusBadge suspended={isSuspended(org)} />
                     </td>
-                    <td className="px-4 py-4 text-right">
-                      <ChevronRight className="h-4 w-4 text-muted-foreground transition-all group-hover:translate-x-0.5 group-hover:text-primary" />
+                    <td className="px-4 py-3 text-right">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" aria-label={`Actions pour ${org.name}`}>
+                            <MoreVertical className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => navigate(`/admin/organisations/${org.id}`)}>
+                            <Building2 className="mr-2 h-4 w-4" />
+                            Ouvrir l’espace
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => navigate(`/admin/organisations/${org.id}/tournois`)}>
+                            <Trophy className="mr-2 h-4 w-4" />
+                            Voir les tournois
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => navigate(`/admin/organisations/${org.id}/membres`)}>
+                            <Users className="mr-2 h-4 w-4" />
+                            Voir les membres
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <div className="px-4 py-4 text-sm text-muted-foreground">
-            {visible.length} organisation{visible.length > 1 ? 's' : ''} affichée{visible.length > 1 ? 's' : ''} sur {total}
-          </div>
-        </div>
-      )}
-
-      {/* Cartes */}
-      {ready && visible.length > 0 && view === 'cards' && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {visible.map(({ org, d }) => {
-            const stats = [
-              d.tournaments !== undefined && { label: 'Tournois', value: formatNumber(d.tournaments) },
-              d.members !== undefined && { label: 'Membres', value: formatNumber(d.members) },
-            ].filter(Boolean) as Array<{ label: string; value: string }>;
-
-            return (
-              <Link
-                key={org.id}
-                to={`/admin/organisations/${org.id}`}
-                className="group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <Card className="h-full overflow-hidden transition-colors group-hover:border-primary/50">
-                  <CardContent className="flex h-full flex-col gap-4 p-5">
-                    <div className="flex items-start gap-4">
-                      <OrgLogo name={org.name} logo={d.logo} className="h-16 w-16 text-lg" />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-base font-semibold leading-tight">{org.name}</p>
-                        <div className="mt-2">
-                          <StatusBadge suspended={isSuspended(org)} />
-                        </div>
-                        {d.createdAt && (
-                          <p className="mt-2 text-xs text-muted-foreground">Créée le {formatDate(d.createdAt)}</p>
-                        )}
-                      </div>
-                    </div>
-
-                    <p className="line-clamp-2 text-sm text-muted-foreground">
-                      {d.description || 'Aucune description.'}
-                    </p>
-
-                    {(d.email || d.phone || d.location) && (
-                      <ul className="space-y-1.5 text-sm">
-                        {d.email && (
-                          <li className="flex items-center gap-2">
-                            <Mail className="h-4 w-4 shrink-0 text-muted-foreground" />
-                            <span className="truncate">{d.email}</span>
-                          </li>
-                        )}
-                        {d.phone && (
-                          <li className="flex items-center gap-2">
-                            <Phone className="h-4 w-4 shrink-0 text-muted-foreground" />
-                            <span className="truncate">{d.phone}</span>
-                          </li>
-                        )}
-                        {d.location && (
-                          <li className="flex items-center gap-2">
-                            <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
-                            <span className="truncate">{d.location}</span>
-                          </li>
-                        )}
-                      </ul>
-                    )}
-
-                    {stats.length > 0 && (
-                      <dl className="flex gap-2">
-                        {stats.map((stat) => (
-                          <div key={stat.label} className="min-w-0 flex-1 rounded-lg bg-muted/50 px-3 py-2">
-                            <dt className="text-xs text-muted-foreground">{stat.label}</dt>
-                            <dd className="mt-0.5 truncate text-sm font-semibold tabular-nums">{stat.value}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    )}
-
-                    <div className="mt-auto flex items-center justify-between border-t pt-3 text-sm text-muted-foreground">
-                      <span>Tournois et membres</span>
-                      <span className="flex items-center gap-1 font-medium text-foreground transition-transform group-hover:translate-x-0.5">
-                        Ouvrir
-                        <ChevronRight className="h-4 w-4" />
-                      </span>
-                    </div>
-                  </CardContent>
-                </Card>
-              </Link>
-            );
-          })}
-        </div>
+          <ClientPagination
+            page={pagination.page}
+            totalPages={pagination.totalPages}
+            total={pagination.total}
+            firstItem={pagination.firstItem}
+            lastItem={pagination.lastItem}
+            itemLabel="organisations"
+            onPageChange={pagination.setPage}
+          />
+        </>
       )}
     </div>
   );

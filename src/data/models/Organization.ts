@@ -24,6 +24,7 @@ export interface Organization {
 export interface CreateOrganizationDTO {
   name: string;
   slug: string;
+  email: string;
   description?: string;
   logo?: string;
 }
@@ -46,7 +47,11 @@ export interface OrganizationMember {
 export type OrganizationRole = 'OWNER' | 'ADMIN' | 'MANAGER' | 'STAFF';
 
 export type AddOrganizationMemberInput = {
-  accountId: string;
+  email: string;
+  role: Exclude<OrganizationRole, 'OWNER'>;
+};
+
+export type UpdateOrganizationMemberInput = {
   role: Exclude<OrganizationRole, 'OWNER'>;
 };
 

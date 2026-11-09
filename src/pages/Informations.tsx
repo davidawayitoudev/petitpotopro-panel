@@ -117,7 +117,7 @@ const TournamentHub = () => {
 
   return (
     <WalletProvider>
-      <div className="min-h-screen bg-[#f8f9fa] pb-24 font-sans">
+      <div className="min-h-screen bg-background pb-24 font-sans">
         <Header showBack title="Zemoz Tournaments" subtitle="Hub Compétition" />
         
         <div className="container mx-auto max-w-2xl px-4 py-6">

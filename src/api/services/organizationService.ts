@@ -6,15 +6,10 @@ import {
   CreateOrganizationDTO,
   OrganizationMember,
   OrganizationBalance,
+  UpdateOrganizationMemberInput,
 } from '@/data/models/Organization';
 import { CreateTournoiDTO, Tournoi, UpdateTournoiDTO } from '@/data/models/Tournoi';
 import { organizationEndpoints } from '../endpoints/organizations';
-import {
-  mapPaginatedResponse,
-  OrganizationRanking,
-  PaginatedResponse,
-  PaginationQuery,
-} from '@/data/models/Pagination';
 
 const getApiErrorMessage = (error: unknown, fallback: string): string => {
   if (!axios.isAxiosError<{ message?: string | string[] }>(error)) return fallback;
@@ -24,19 +19,6 @@ const getApiErrorMessage = (error: unknown, fallback: string): string => {
 };
 
 class OrganizationService {
-  async getOrganizationRanking(query: PaginationQuery): Promise<PaginatedResponse<OrganizationRanking>> {
-    try {
-      const response = await organizationEndpoints.getRanking(query);
-      return mapPaginatedResponse<OrganizationRanking, OrganizationRanking>(
-        response.data,
-        (row) => row,
-      );
-    } catch (error: unknown) {
-      console.error('Erreur chargement du classement des organisations:', error);
-      throw new Error(getApiErrorMessage(error, 'Erreur lors du chargement du classement'));
-    }
-  }
-
   async getAllOrganizations(): Promise<Organization[]> {
     try {
       const response = await organizationEndpoints.getAll();
@@ -93,6 +75,27 @@ class OrganizationService {
       return response.data.data || response.data;
     } catch (error: unknown) {
       throw new Error(getApiErrorMessage(error, 'Erreur lors de l\'ajout du membre'));
+    }
+  }
+
+  async updateMember(
+    orgId: string,
+    memberId: string,
+    data: UpdateOrganizationMemberInput,
+  ): Promise<OrganizationMember> {
+    try {
+      const response = await organizationEndpoints.updateMember(orgId, memberId, data);
+      return response.data.data || response.data;
+    } catch (error: unknown) {
+      throw new Error(getApiErrorMessage(error, 'Erreur lors de la modification du membre'));
+    }
+  }
+
+  async deactivateMember(orgId: string, memberId: string): Promise<void> {
+    try {
+      await organizationEndpoints.deactivateMember(orgId, memberId);
+    } catch (error: unknown) {
+      throw new Error(getApiErrorMessage(error, 'Erreur lors de la désactivation du membre'));
     }
   }
 

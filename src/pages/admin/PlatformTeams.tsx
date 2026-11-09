@@ -193,7 +193,7 @@ const PlatformTeams = () => {
                         <tr key={team.id} className="transition-colors hover:bg-gray-50/50">
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-3">
-                              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gray-200 bg-gradient-to-br from-[#006B3F]/10 to-[#00925a]/10 text-sm font-bold text-[#006B3F]">
+                              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gray-200 bg-gradient-to-br from-[hsl(var(--primary))]/10 to-[hsl(var(--primary-hover))]/10 text-sm font-bold text-[hsl(var(--primary))]">
                                 {team.name.trim().slice(0, 2).toLocaleUpperCase()}
                               </div>
                               <p className="font-semibold text-gray-900">{team.name}</p>

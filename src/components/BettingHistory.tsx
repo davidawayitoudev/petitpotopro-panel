@@ -316,7 +316,7 @@ export function BettingHistory({ coupons = [], loading = false, allPlayers = [],
 
       {/* Detailed Ticket Dialog */}
       <Dialog open={!!selectedBet} onOpenChange={(open) => !open && setSelectedBet(null)}>
-        <DialogContent className="max-w-md rounded-3xl p-0 overflow-hidden bg-[#F4F7FE] border-none max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-md rounded-3xl p-0 overflow-hidden bg-background border-none max-h-[90vh] overflow-y-auto">
           {selectedBet && (
             <div className="flex flex-col">
               <div className="bg-white p-6 pb-8 rounded-b-[2rem] shadow-sm relative z-10">

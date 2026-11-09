@@ -16,6 +16,33 @@ import { useAdminToast } from "@/components/ui/AdminToast";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useTournament } from "@/contexts/TournamentContext";
 
+const PlayerAvatar = ({ player }: { player: PlayerDisplay }) => {
+  const [imageFailed, setImageFailed] = useState(false);
+  const photo = player.avatarUrl || player.avatar;
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [photo]);
+
+  return (
+    <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[hsl(var(--primary))]/10">
+      {photo && !imageFailed ? (
+        <img
+          src={photo}
+          alt={`Photo de ${player.name || 'joueur'}`}
+          className="h-full w-full object-cover"
+          loading="lazy"
+          onError={() => setImageFailed(true)}
+        />
+      ) : (
+        <span className="text-xs font-bold text-[hsl(var(--primary))]">
+          {player.name?.[0]?.toUpperCase() || '?'}
+        </span>
+      )}
+    </div>
+  );
+};
+
 const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
   const [search, setSearch] = useState("");
   const [searchParams] = useSearchParams();
@@ -182,7 +209,7 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
           <p className="text-red-600 font-medium mb-2">{error?.message ?? 'Erreur lors du chargement des joueurs'}</p>
           <button 
             onClick={() => refetch()}
-            className="px-4 py-2 bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors"
+            className="px-4 py-2 bg-[hsl(var(--primary))] text-white rounded-lg hover:bg-[hsl(var(--primary-hover))] transition-colors"
           >
             Réessayer
           </button>
@@ -199,7 +226,7 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
           <div 
             className="w-12 h-12 rounded-xl flex items-center justify-center shadow-lg"
             style={{
-              background: "linear-gradient(145deg, #006B3F 0%, #00a85a 100%)",
+              background: "linear-gradient(145deg, hsl(var(--primary)) 0%, hsl(var(--primary-light)) 100%)",
               boxShadow: "0 8px 16px -4px rgba(0, 107, 63, 0.3)"
             }}
           >
@@ -217,7 +244,7 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
           onClick={handleCreate}
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white font-medium text-sm transition-all duration-200"
           style={{
-            background: "linear-gradient(135deg, #006B3F 0%, #00925a 100%)",
+            background: "linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--primary-hover)) 100%)",
             boxShadow: "0 4px 12px rgba(0, 107, 63, 0.3)"
           }}
         >
@@ -234,8 +261,8 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
               <p className="text-sm text-gray-500 mb-1">Total joueurs</p>
               <p className="text-2xl font-bold text-[#1E293B]">{stats.totalPlayers}</p>
             </div>
-            <div className="w-10 h-10 rounded-lg bg-[#006B3F]/10 flex items-center justify-center">
-              <Users className="w-5 h-5 text-[#006B3F]" />
+            <div className="w-10 h-10 rounded-lg bg-[hsl(var(--primary))]/10 flex items-center justify-center">
+              <Users className="w-5 h-5 text-[hsl(var(--primary))]" />
             </div>
           </div>
         </div>
@@ -283,7 +310,7 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
             <select
               value={teamFilter}
               onChange={(e) => setTeamFilter(e.target.value)}
-              className="px-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-[#006B3F]"
+              className="px-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-[hsl(var(--primary))]"
             >
               <option value="all">Toutes équipes</option>
               {uniqueTeams.map((team) => (
@@ -298,7 +325,7 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
               <input
                 type="text"
                 placeholder="Rechercher un joueur..."
-                className="w-64 pl-9 pr-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-[#006B3F] focus:ring-2 focus:ring-[#006B3F]/10"
+                className="w-64 pl-9 pr-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-[hsl(var(--primary))] focus:ring-2 focus:ring-[hsl(var(--primary))]/10"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -307,7 +334,7 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as "goals" | "assists" | "name")}
-              className="px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-[#006B3F]"
+              className="px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-[hsl(var(--primary))]"
             >
               <option value="goals">Trier par buts</option>
               <option value="assists">Trier par passes</option>
@@ -332,7 +359,7 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
               setSearch("");
               setTeamFilter("all");
             }}
-            className="px-4 py-2 bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors"
+            className="px-4 py-2 bg-[hsl(var(--primary))] text-white rounded-lg hover:bg-[hsl(var(--primary-hover))] transition-colors"
           >
             Réinitialiser les filtres
           </button>
@@ -357,11 +384,7 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
                     <tr key={player.id} className="hover:bg-gray-50/50 transition-colors">
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-[#006B3F]/10 flex items-center justify-center">
-                            <span className="text-xs font-bold text-[#006B3F]">
-                              {player.name?.[0]?.toUpperCase() || '?'}
-                            </span>
-                          </div>
+                          <PlayerAvatar player={player} />
                           <div>
                             <p className="font-semibold text-[#1E293B]">{player.name || 'Joueur sans nom'}</p>
                           </div>
@@ -371,7 +394,7 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
                         <span className="text-sm font-medium text-[#1E293B]">{player.team?.name || 'Sans équipe'}</span>
                       </td>
                       <td className="py-3 px-4 text-center">
-                        <span className="text-lg font-bold text-[#006B3F]">{player.buts}</span>
+                        <span className="text-lg font-bold text-[hsl(var(--primary))]">{player.buts}</span>
                       </td>
                       <td className="py-3 px-4 text-center">
                         <span className="text-lg font-bold text-[#FFCB00]">{player.passes}</span>
@@ -380,14 +403,14 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
                         <div className="flex items-center justify-end gap-1">
                           <button 
                             onClick={() => handleView(player)}
-                            className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-[#006B3F] transition-colors"
+                            className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-[hsl(var(--primary))] transition-colors"
                             title="Voir les détails"
                           >
                             <Eye className="w-3.5 h-3.5" />
                           </button>
                           <button 
                             onClick={() => handleEdit(player)}
-                            className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-[#006B3F] transition-colors"
+                            className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-[hsl(var(--primary))] transition-colors"
                             title="Modifier"
                           >
                             <Edit className="w-3.5 h-3.5" />
@@ -419,7 +442,7 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
                   <button
                     onClick={() => setCurrentPage(p => p - 1)}
                     disabled={currentPage === 1}
-                    className="min-w-[28px] h-7 rounded-md border border-gray-200 text-gray-500 hover:border-[#006B3F] hover:text-[#006B3F] transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center px-2"
+                    className="min-w-[28px] h-7 rounded-md border border-gray-200 text-gray-500 hover:border-[hsl(var(--primary))] hover:text-[hsl(var(--primary))] transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center px-2"
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
                   </button>
@@ -430,8 +453,8 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
                       onClick={() => setCurrentPage(page)}
                       className={`min-w-[28px] h-7 rounded-md text-xs font-medium transition-colors ${
                         currentPage === page
-                          ? 'bg-[#006B3F] text-white'
-                          : 'border border-gray-200 text-gray-600 hover:border-[#006B3F] hover:text-[#006B3F]'
+                          ? 'bg-[hsl(var(--primary))] text-white'
+                          : 'border border-gray-200 text-gray-600 hover:border-[hsl(var(--primary))] hover:text-[hsl(var(--primary))]'
                       }`}
                     >
                       {page}
@@ -441,7 +464,7 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
                   <button
                     onClick={() => setCurrentPage(p => p + 1)}
                     disabled={currentPage === totalPages}
-                    className="min-w-[28px] h-7 rounded-md border border-gray-200 text-gray-500 hover:border-[#006B3F] hover:text-[#006B3F] transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center px-2"
+                    className="min-w-[28px] h-7 rounded-md border border-gray-200 text-gray-500 hover:border-[hsl(var(--primary))] hover:text-[hsl(var(--primary))] transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center px-2"
                   >
                     <ChevronRight className="w-3.5 h-3.5" />
                   </button>
@@ -475,7 +498,7 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-xl max-w-md w-full p-5">
             <div className="flex items-center gap-3 mb-4">
-              <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-[#006B3F]/10 to-[#00925a]/10 flex items-center justify-center text-[#006B3F] font-bold text-2xl border border-gray-200">
+              <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-[hsl(var(--primary))]/10 to-[hsl(var(--primary-hover))]/10 flex items-center justify-center text-[hsl(var(--primary))] font-bold text-2xl border border-gray-200">
                 {selectedPlayer.name[0]}
               </div>
               <div>
@@ -487,7 +510,7 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
             <div className="grid grid-cols-2 gap-3 mb-4">
               <div className="bg-gray-50 rounded-lg p-3">
                 <p className="text-xs text-gray-500 mb-1">Équipe</p>
-                <p className="text-sm font-bold text-[#006B3F]">{selectedPlayer.team?.name || 'Sans équipe'}</p>
+                <p className="text-sm font-bold text-[hsl(var(--primary))]">{selectedPlayer.team?.name || 'Sans équipe'}</p>
               </div>
               <div className="bg-gray-50 rounded-lg p-3">
                 <p className="text-xs text-gray-500 mb-1">Téléphone</p>
@@ -495,7 +518,7 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
               </div>
               <div className="bg-gray-50 rounded-lg p-3">
                 <p className="text-xs text-gray-500 mb-1">Buts</p>
-                <p className="text-lg font-bold text-[#006B3F]">{selectedPlayer.buts}</p>
+                <p className="text-lg font-bold text-[hsl(var(--primary))]">{selectedPlayer.buts}</p>
               </div>
               <div className="bg-gray-50 rounded-lg p-3">
                 <p className="text-xs text-gray-500 mb-1">Passes</p>
@@ -519,7 +542,7 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
                   setShowPlayerDetails(false);
                   handleEdit(selectedPlayer);
                 }}
-                className="px-3 py-1.5 text-sm bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors"
+                className="px-3 py-1.5 text-sm bg-[hsl(var(--primary))] text-white rounded-lg hover:bg-[hsl(var(--primary-hover))] transition-colors"
               >
                 Modifier
               </button>

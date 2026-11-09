@@ -313,9 +313,9 @@ const Tickets = () => {
         </div>
 
         <div className="flex justify-between items-center -mt-3 relative z-20">
-          <div className="w-6 h-6 bg-[#f0f2f5] rounded-full -ml-3 shadow-inner border border-gray-100"></div>
+          <div className="w-6 h-6 bg-background rounded-full -ml-3 shadow-inner border border-gray-100"></div>
           <div className="flex-1 border-b-2 border-dashed border-gray-300 mx-2"></div>
-          <div className="w-6 h-6 bg-[#f0f2f5] rounded-full -mr-3 shadow-inner border border-gray-100"></div>
+          <div className="w-6 h-6 bg-background rounded-full -mr-3 shadow-inner border border-gray-100"></div>
         </div>
 
         <div className="p-6 relative z-10">
@@ -346,7 +346,7 @@ const Tickets = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#f0f2f5] pb-36 font-sans">
+    <div className="min-h-screen bg-background pb-36 font-sans">
       <Header showBack title="Billetterie" subtitle=" tournoie Zemoz " />
 
       <main className="container mx-auto max-w-md px-4 mt-6 pb-12">
@@ -354,8 +354,8 @@ const Tickets = () => {
         {step === 'form' && user && (
           <Tabs value={view} onValueChange={(v: any) => setView(v)} className="w-full mb-6">
             <TabsList className="w-full flex h-12 bg-white rounded-xl shadow-sm border border-gray-100 p-1">
-              <TabsTrigger value="buy" className="flex-1 font-bold text-xs rounded-lg data-[state=active]:bg-[#1a2c38] data-[state=active]:text-white">Acheter</TabsTrigger>
-              <TabsTrigger value="my-tickets" className="flex-1 font-bold text-xs rounded-lg data-[state=active]:bg-[#1a2c38] data-[state=active]:text-white">Mes Billets</TabsTrigger>
+              <TabsTrigger value="buy" className="flex-1 font-bold text-xs rounded-lg data-[state=active]:bg-primary data-[state=active]:text-white">Acheter</TabsTrigger>
+              <TabsTrigger value="my-tickets" className="flex-1 font-bold text-xs rounded-lg data-[state=active]:bg-primary data-[state=active]:text-white">Mes Billets</TabsTrigger>
             </TabsList>
           </Tabs>
         )}

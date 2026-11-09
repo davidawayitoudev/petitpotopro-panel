@@ -1,230 +1,294 @@
-// hooks/useMatchWebSocket.ts
-import { 
-  UpdateMatchScoreEventDto, 
-  UpdateStateDto,
-  UpdateMatchPenaltyScoreDto,
+import {
+  EventType,
+  HalfPauseState,
   Match,
   MatchState,
-  EventType,
   UpdateHalfTimeDTO,
-  HalfPauseState,
+  UpdateMatchPenaltyScoreDto,
+  UpdateMatchScoreEventDto,
+  UpdateStateDto,
 } from '@/data/models/Match';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 
-// INSTANCE GLOBALE (Singleton) POUR ÉVITER LES DÉCONNEXIONS LORS DE LA NAVIGATION
-let globalSocket: Socket | null = null;
+export type RealtimeMatchUpdate = Omit<Partial<Match>, 'scores'> & {
+  id: string;
+  minute?: number;
+  scores?: NonNullable<Match['scores']> & {
+    penalties?: { home: number; away: number };
+    penaltiesHome?: number;
+    penaltiesAway?: number;
+  };
+};
 
-export const useMatchWebSocket = (url: string = 'wss://zemoz-api-oxtf.onrender.com') => {
-  const [socket, setSocket] = useState<Socket | null>(globalSocket);
-  const [isConnected, setIsConnected] = useState(globalSocket?.connected || false);
-  const [lastMatchUpdate, setLastMatchUpdate] = useState<Match | null>(null);
+export type RealtimeEventName =
+  | 'halfTime'
+  | 'couponBetWon'
+  | 'couponBetLost'
+  | 'couponStatusUpdated';
+
+type SubscriptionState = {
+  matches: unknown;
+  tournaments: unknown;
+  error: string | null;
+};
+
+type RealtimeSocket = Socket;
+type SocketPayload = Record<string, unknown>;
+
+const isRecord = (value: unknown): value is SocketPayload =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const toIds = (ids: string[]): string[] =>
+  [...new Set(ids.map((id) => id.trim()).filter(Boolean))];
+
+const getApiOrigin = (): string => {
+  const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3333/api/v1';
+  return new URL(apiUrl, window.location.origin).origin;
+};
+
+let sharedSocket: RealtimeSocket | null = null;
+
+export const useMatchWebSocket = () => {
+  const [socket, setSocket] = useState<RealtimeSocket | null>(sharedSocket);
+  const [isConnected, setIsConnected] = useState(sharedSocket?.connected ?? false);
+  const [matchesById, setMatchesById] = useState<Record<string, RealtimeMatchUpdate>>({});
+  const [lastMatchUpdate, setLastMatchUpdate] = useState<RealtimeMatchUpdate | null>(null);
+  const [realtimeEvents, setRealtimeEvents] = useState<Partial<Record<RealtimeEventName, unknown>>>({});
+  const [subscriptionState, setSubscriptionState] = useState<SubscriptionState>({
+    matches: null,
+    tournaments: null,
+    error: null,
+  });
   const [error, setError] = useState<string | null>(null);
+  const activeMatches = useRef(new Map<string, number>());
+  const activeTournaments = useRef(new Map<string, number>());
+
+  const subscribeMatch = useCallback((matchIds: string[]): (() => void) => {
+    const ids = toIds(matchIds);
+    const newlyActive: string[] = [];
+    ids.forEach((id) => {
+      const count = activeMatches.current.get(id) ?? 0;
+      activeMatches.current.set(id, count + 1);
+      if (count === 0) newlyActive.push(id);
+    });
+    if (newlyActive.length && sharedSocket?.connected) {
+      sharedSocket.emit('subscribeMatch', { matchIds: newlyActive });
+    }
+
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const noLongerActive: string[] = [];
+      ids.forEach((id) => {
+        const count = activeMatches.current.get(id) ?? 0;
+        if (count <= 1) {
+          activeMatches.current.delete(id);
+          if (count === 1) noLongerActive.push(id);
+        } else {
+          activeMatches.current.set(id, count - 1);
+        }
+      });
+      if (noLongerActive.length && sharedSocket?.connected) {
+        sharedSocket.emit('unsubscribeMatch', { matchIds: noLongerActive });
+      }
+    };
+  }, []);
+
+  const subscribeTournament = useCallback((tournoiIds: string[]): (() => void) => {
+    const ids = toIds(tournoiIds);
+    const newlyActive: string[] = [];
+    ids.forEach((id) => {
+      const count = activeTournaments.current.get(id) ?? 0;
+      activeTournaments.current.set(id, count + 1);
+      if (count === 0) newlyActive.push(id);
+    });
+    if (newlyActive.length && sharedSocket?.connected) {
+      sharedSocket.emit('subscribeTournament', { tournoiIds: newlyActive });
+    }
+
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const noLongerActive: string[] = [];
+      ids.forEach((id) => {
+        const count = activeTournaments.current.get(id) ?? 0;
+        if (count <= 1) {
+          activeTournaments.current.delete(id);
+          if (count === 1) noLongerActive.push(id);
+        } else {
+          activeTournaments.current.set(id, count - 1);
+        }
+      });
+      if (noLongerActive.length && sharedSocket?.connected) {
+        sharedSocket.emit('unsubscribeTournament', { tournoiIds: noLongerActive });
+      }
+    };
+  }, []);
 
   useEffect(() => {
-    // Initialisation de la connexion une seule fois pour toute l'application
-    if (!globalSocket) {
-      globalSocket = io(url, {
-        transports: ['websocket'],
-        autoConnect: true,
-        reconnection: true,
-        reconnectionAttempts: 5,
-        reconnectionDelay: 1000,
-      });
-      setSocket(globalSocket);
-    }
+    const socketInstance = sharedSocket ?? io(getApiOrigin(), {
+      transports: ['websocket'],
+      withCredentials: true,
+      autoConnect: false,
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 10_000,
+    });
+    sharedSocket = socketInstance;
+    setSocket(socketInstance);
 
-    const socketInstance = globalSocket;
-
-    // Gestionnaires d'événements de connexion
-    const handleConnect = () => {
+    const sendActiveSubscriptions = () => {
       setIsConnected(true);
       setError(null);
+      const matchIds = [...activeMatches.current.keys()];
+      const tournoiIds = [...activeTournaments.current.keys()];
+      if (matchIds.length) socketInstance.emit('subscribeMatch', { matchIds });
+      if (tournoiIds.length) socketInstance.emit('subscribeTournament', { tournoiIds });
     };
     const handleDisconnect = () => setIsConnected(false);
-    const handleConnectError = () => setError('Failed to connect to WebSocket server');
-    const handleReconnect = () => {
-      setIsConnected(true);
-      setError(null);
+    const handleConnectError = (connectError: Error) => {
+      setIsConnected(false);
+      setError(connectError.message || 'Impossible de se connecter au serveur temps réel.');
     };
+    const handleMatchUpdate = (payload: unknown) => {
+      const candidate = isRecord(payload) && isRecord(payload.match) ? payload.match : payload;
+      if (!isRecord(candidate)) return;
+      const idValue = candidate.id ?? candidate.matchId;
+      if (typeof idValue !== 'string' && typeof idValue !== 'number') return;
+      const id = String(idValue);
+      const update: RealtimeMatchUpdate = { ...candidate, id };
+      setMatchesById((current) => ({
+        ...current,
+        [id]: { ...current[id], ...update },
+      }));
+      setLastMatchUpdate(update);
+    };
+    const handleMatchSubscribed = (payload: unknown) => {
+      setSubscriptionState((current) => ({ ...current, matches: payload, error: null }));
+    };
+    const handleTournamentSubscribed = (payload: unknown) => {
+      setSubscriptionState((current) => ({ ...current, tournaments: payload, error: null }));
+    };
+    const handleSubscriptionError = (payload: unknown) => {
+      const message = isRecord(payload) && typeof payload.message === 'string'
+        ? payload.message
+        : 'Le serveur a refusé un abonnement temps réel.';
+      setSubscriptionState((current) => ({ ...current, error: message }));
+      setError(message);
+    };
+    const rememberEvent = (eventName: RealtimeEventName) => (payload: unknown) => {
+      setRealtimeEvents((current) => ({ ...current, [eventName]: payload }));
+      if (eventName === 'halfTime') handleMatchUpdate(payload);
+    };
+    const handleScoreUpdated = (payload: unknown) => handleMatchUpdate(payload);
+    const handleStateUpdated = (payload: unknown) => handleMatchUpdate(payload);
+    const handleHalfTimeStateUpdated = (payload: unknown) => handleMatchUpdate(payload);
+    const handleCouponBetWon = rememberEvent('couponBetWon');
+    const handleCouponBetLost = rememberEvent('couponBetLost');
+    const handleCouponStatusUpdated = rememberEvent('couponStatusUpdated');
+    const handleHalfTime = rememberEvent('halfTime');
 
-    // Écoute des événements du serveur - CORRESPONDANCE AVEC VOTRE GATEWAY
-    const handleScoreUpdated = (match: Match) => setLastMatchUpdate(match);
-    const handleStateUpdated = (match: Match) => setLastMatchUpdate(match);
-    const handleHalfTimeStateUpdated = (match: Match) => setLastMatchUpdate(match);
-    const handlePenaltyScoreUpdated = (match: Match) => setLastMatchUpdate(match);
-    const handleOddsUpdated = (match: Match) => setLastMatchUpdate(match);
-    const handleServerError = (err: { message: string }) => setError(err.message);
-
-    // Attachement des écouteurs
-    socketInstance.on('connect', handleConnect);
+    socketInstance.on('connect', sendActiveSubscriptions);
     socketInstance.on('disconnect', handleDisconnect);
     socketInstance.on('connect_error', handleConnectError);
-    socketInstance.on('reconnect', handleReconnect);
+    socketInstance.on('matchSubscribed', handleMatchSubscribed);
+    socketInstance.on('tournamentSubscribed', handleTournamentSubscribed);
+    socketInstance.on('subscriptionError', handleSubscriptionError);
     socketInstance.on('scoreUpdated', handleScoreUpdated);
     socketInstance.on('stateUpdated', handleStateUpdated);
+    socketInstance.on('halfTime', handleHalfTime);
     socketInstance.on('halfTimeStateUpdated', handleHalfTimeStateUpdated);
-    socketInstance.on('penaltyScoreUpdated', handlePenaltyScoreUpdated);
-    socketInstance.on('oddsUpdated', handleOddsUpdated);
-    socketInstance.on('error', handleServerError);
+    socketInstance.on('couponBetWon', handleCouponBetWon);
+    socketInstance.on('couponBetLost', handleCouponBetLost);
+    socketInstance.on('couponStatusUpdated', handleCouponStatusUpdated);
+    socketInstance.connect();
 
-    // Synchro immédiate si le socket est déjà connecté avant ce render
-    if (socketInstance.connected) {
-      setIsConnected(true);
-    }
-
-    // Nettoyage au démontage
     return () => {
-      // ON NE DÉCONNECTE PLUS LE SOCKET ICI, on retire juste les écouteurs !
-      socketInstance.off('connect', handleConnect);
+      socketInstance.off('connect', sendActiveSubscriptions);
       socketInstance.off('disconnect', handleDisconnect);
       socketInstance.off('connect_error', handleConnectError);
-      socketInstance.off('reconnect', handleReconnect);
+      socketInstance.off('matchSubscribed', handleMatchSubscribed);
+      socketInstance.off('tournamentSubscribed', handleTournamentSubscribed);
+      socketInstance.off('subscriptionError', handleSubscriptionError);
       socketInstance.off('scoreUpdated', handleScoreUpdated);
       socketInstance.off('stateUpdated', handleStateUpdated);
+      socketInstance.off('halfTime', handleHalfTime);
       socketInstance.off('halfTimeStateUpdated', handleHalfTimeStateUpdated);
-      socketInstance.off('penaltyScoreUpdated', handlePenaltyScoreUpdated);
-      socketInstance.off('oddsUpdated', handleOddsUpdated);
-      socketInstance.off('error', handleServerError);
+      socketInstance.off('couponBetWon', handleCouponBetWon);
+      socketInstance.off('couponBetLost', handleCouponBetLost);
+      socketInstance.off('couponStatusUpdated', handleCouponStatusUpdated);
+      socketInstance.disconnect();
+      setIsConnected(false);
     };
-  }, [url]);
+  }, []);
 
-  // FONCTIONS POUR ENVOYER DES MESSAGES AU SERVEUR
-
-  const getMatchDetails = async (matchId: string) => {
-    try {
-      // Appel API pour récupérer le match avec les détails des équipes et joueurs
-      const response = await fetch(`/api/matches/${matchId}?include=teams,players`);
-      const data = await response.json();
-      return data;
-    } catch (error) {
-      console.error('Erreur lors du chargement des détails du match:', error);
+  const requireConnectedSocket = (): RealtimeSocket | null => {
+    if (!socket?.connected) {
+      setError('WebSocket non connecté.');
       return null;
     }
+    return socket;
   };
 
-  /**
-   * Met à jour le score du match avec un événement (but, carton, etc.)
-   * Correspond à @SubscribeMessage('updateScore') dans votre gateway
-   */
   const updateScore = (dto: UpdateMatchScoreEventDto) => {
-    if (!socket || !isConnected) {
-      setError('WebSocket not connected');
-      return;
-    }
-    console.log('📤 Emitting updateScore:', dto);
-    socket.emit('updateScore', dto);
+    requireConnectedSocket()?.emit('updateScore', dto);
   };
-
-  /**
-   * Met à jour l'état du match (LIVE, PAUSED, FINISHED, etc.)
-   * Correspond à @SubscribeMessage('updateState') dans votre gateway
-   */
   const updateState = (dto: UpdateStateDto) => {
-    if (!socket || !isConnected) {
-      setError('WebSocket not connected');
-      return;
-    }
-    console.log('📤 Emitting updateState:', dto);
-    socket.emit('updateState', dto);
+    requireConnectedSocket()?.emit('updateState', dto);
   };
-
-  /**
-   * Met à jour l'état de la mi-temps
-   * Correspond à @SubscribeMessage('updateHalfTimeState') dans votre gateway
-   */
   const updateHalfTimeState = (id: string, halfPauseState: HalfPauseState) => {
-    if (!socket || !isConnected) {
-      setError('WebSocket not connected');
-      return;
-    }
-    console.log('📤 Emitting updateHalfTimeState:', { id, halfPauseState });
-    socket.emit('updateHalfTimeState', { id, halfPauseState });
+    requireConnectedSocket()?.emit('updateHalfTimeState', { id, halfPauseState });
   };
-
-  /**
-   * Met à jour le score des penalties
-   * Correspond à @SubscribeMessage('updatePenaltyScore') - À AJOUTER DANS VOTRE GATEWAY ?
-   */
   const updatePenaltyScore = (dto: UpdateMatchPenaltyScoreDto) => {
-    if (!socket || !isConnected) {
-      setError('WebSocket not connected');
-      return;
-    }
-    console.log('📤 Emitting updatePenaltyScore:', dto);
-    socket.emit('updatePenaltyScore', dto);
+    requireConnectedSocket()?.emit('updatePenaltyScore', dto);
   };
-
-  const addGoal = (matchId: string, teamId: string, playerId: string, minute: number, homeScore: number, awayScore: number) => {
-    const dto: UpdateMatchScoreEventDto = {
-      id: matchId,
-      teamId,
-      playerId,
-      minuite: minute,
-      eventType: EventType.BUT,
-      homeScore,
-      awayScore,
-    };
-    updateScore(dto);
-  };
-
-  /**
-   * Fonction utilitaire pour démarrer un match
-   */
-  const startMatch = (matchId: string) => {
-    const dto: UpdateStateDto = {
-      id: matchId,
-      etat: MatchState.EN_COURS,
-    };
-    updateState(dto);
-  };
-
-  /**
-   * Fonction utilitaire pour terminer un match
-   */
-  const finishMatch = (matchId: string) => {
-    const dto: UpdateStateDto = {
-      id: matchId,
-      etat: MatchState.TERMINER,
-    };
-    updateState(dto);
-  };
-
-  /**
-   * Fonction utilitaire pour mettre en pause
-   */
+  const addGoal = (
+    matchId: string,
+    teamId: string,
+    playerId: string,
+    minute: number,
+    homeScore: number,
+    awayScore: number,
+  ) => updateScore({
+    id: matchId,
+    teamId,
+    playerId,
+    minuite: minute,
+    eventType: EventType.BUT,
+    homeScore,
+    awayScore,
+  });
+  const startMatch = (matchId: string) => updateState({ id: matchId, etat: MatchState.EN_COURS });
+  const finishMatch = (matchId: string) => updateState({ id: matchId, etat: MatchState.TERMINER });
   const pauseMatch = (matchId: string, halfPauseState: HalfPauseState) => {
-    const dto: UpdateHalfTimeDTO = {
-      id: matchId,
-      halfPauseState: halfPauseState,
-    };
-    updateHalfTimeState(dto.id, halfPauseState);
+    const dto: UpdateHalfTimeDTO = { id: matchId, halfPauseState };
+    updateHalfTimeState(dto.id, dto.halfPauseState);
   };
 
   return {
-    // États
     isConnected,
+    matchesById,
     lastMatchUpdate,
+    realtimeEvents,
+    subscriptionState,
     error,
-    
-    // Fonctions principales
+    subscribeMatch,
+    subscribeTournament,
     updateScore,
     updateState,
     updateHalfTimeState,
     updatePenaltyScore,
-    
-    // Fonctions utilitaires
     addGoal,
     startMatch,
     finishMatch,
     pauseMatch,
-    
-    // Enums pour utilisation dans les composants
     MatchState,
     EventType,
     HalfPauseState,
-    
-    // Référence directe au socket si nécessaire (rare)
     socket,
   };
 };

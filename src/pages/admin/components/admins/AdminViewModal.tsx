@@ -26,7 +26,7 @@ const AdminViewModal = ({ isOpen, onClose, admin }: AdminViewModalProps) => {
         <div className="p-5">
           {/* Avatar et nom */}
           <div className="flex items-center gap-4 mb-6">
-            <div className="w-16 h-16 rounded-xl bg-gradient-to-br from-[#006B3F] to-[#00925a] flex items-center justify-center text-white font-bold text-2xl shadow-md">
+            <div className="w-16 h-16 rounded-xl bg-gradient-to-br from-[hsl(var(--primary))] to-[hsl(var(--primary-hover))] flex items-center justify-center text-white font-bold text-2xl shadow-md">
               {admin.initiales}
             </div>
             <div>
@@ -37,7 +37,7 @@ const AdminViewModal = ({ isOpen, onClose, admin }: AdminViewModalProps) => {
           {/* Informations détaillées */}
           <div className="space-y-3">
             <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-              <Mail className="w-5 h-5 text-[#006B3F]" />
+              <Mail className="w-5 h-5 text-[hsl(var(--primary))]" />
               <div>
                 <p className="text-xs text-gray-500">Email</p>
                 <p className="text-sm font-medium text-[#1E293B]">{admin.email}</p>
@@ -46,7 +46,7 @@ const AdminViewModal = ({ isOpen, onClose, admin }: AdminViewModalProps) => {
             </div>
 
             <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-              <Shield className="w-5 h-5 text-[#006B3F]" />
+              <Shield className="w-5 h-5 text-[hsl(var(--primary))]" />
               <div>
                 <p className="text-xs text-gray-500">Rôle</p>
                 <p className="text-sm font-medium">
@@ -58,7 +58,7 @@ const AdminViewModal = ({ isOpen, onClose, admin }: AdminViewModalProps) => {
             </div>
 
             <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-              <User className="w-5 h-5 text-[#006B3F]" />
+              <User className="w-5 h-5 text-[hsl(var(--primary))]" />
               <div>
                 <p className="text-xs text-gray-500">Statut</p>
                 <p className="text-sm font-medium">
@@ -70,7 +70,7 @@ const AdminViewModal = ({ isOpen, onClose, admin }: AdminViewModalProps) => {
             </div>
 
             <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-              <Calendar className="w-5 h-5 text-[#006B3F]" />
+              <Calendar className="w-5 h-5 text-[hsl(var(--primary))]" />
               <div>
                 <p className="text-xs text-gray-500">Dernière connexion</p>
                 <p className="text-sm font-medium text-[#1E293B]">{admin.lastLogin || 'Non disponible'}</p>
@@ -78,7 +78,7 @@ const AdminViewModal = ({ isOpen, onClose, admin }: AdminViewModalProps) => {
             </div>
 
             <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-              <Clock className="w-5 h-5 text-[#006B3F]" />
+              <Clock className="w-5 h-5 text-[hsl(var(--primary))]" />
               <div>
                 <p className="text-xs text-gray-500">Compte créé le</p>
                 <p className="text-sm font-medium text-[#1E293B]">
@@ -92,7 +92,7 @@ const AdminViewModal = ({ isOpen, onClose, admin }: AdminViewModalProps) => {
           <div className="mt-6 flex justify-end">
             <button
               onClick={onClose}
-              className="px-4 py-2 bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors"
+              className="px-4 py-2 bg-[hsl(var(--primary))] text-white rounded-lg hover:bg-[hsl(var(--primary-hover))] transition-colors"
             >
               Fermer
             </button>
@@ -111,13 +111,13 @@ const roleLabels: Record<string, string> = {
 };
 
 const roleColors: Record<string, string> = { 
-  super_admin: "bg-gradient-to-r from-[#006B3F] to-[#00925a] text-white", 
-  admin: "bg-[#E8F5E9] text-[#006B3F] border border-[#006B3F]/20", 
+  super_admin: "bg-gradient-to-r from-[hsl(var(--primary))] to-[hsl(var(--primary-hover))] text-white",
+  admin: "bg-[hsl(var(--sand-100))] text-[hsl(var(--primary))] border border-[hsl(var(--primary))]/20",
   moderator: "bg-[#FFF8E7] text-[#B76E00] border border-[#FFCB00]/30" 
 };
 
 const statusColors: Record<string, string> = {
-  active: "bg-[#E8F5E9] text-[#006B3F]",
+  active: "bg-[hsl(var(--sand-100))] text-[hsl(var(--primary))]",
   inactive: "bg-gray-100 text-gray-600"
 };
 

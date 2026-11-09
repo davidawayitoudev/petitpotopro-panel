@@ -23,7 +23,7 @@ const MatchDetails = () => {
   const { toast } = useToast();
   const { addSelection, selections, removeSelectionById } = useComboBet();
   
-  const { lastMatchUpdate } = useWebSocket();
+  const { matchesById, subscribeMatch } = useWebSocket();
   const [match, setMatch] = useState<any | null>(null);
   const [allPlayers, setAllPlayers] = useState<any[]>([]);
   const [matchEvents, setMatchEvents] = useState<any[]>([]); // Nouvel état pour les événements
@@ -37,6 +37,11 @@ const MatchDetails = () => {
   const [loading, setLoading] = useState(true);
   const [activeMarket, setActiveMarket] = useState('temps-reglementaire');
   const [conflictDialog, setConflictDialog] = useState<any>({ isOpen: false, selection: null, existingSelection: null });
+
+  useEffect(() => {
+    if (!matchId) return undefined;
+    return subscribeMatch([matchId]);
+  }, [matchId, subscribeMatch]);
 
   // 1. Récupérer le vrai matchId si l'utilisateur accède via un lien propre (Slug) directement
   useEffect(() => {
@@ -274,11 +279,11 @@ const MatchDetails = () => {
 
   // Mise à jour des événements via WebSocket si nécessaire
   useEffect(() => {
-    if (!matchId || !lastMatchUpdate) return; 
-    const updateId = lastMatchUpdate.id || (lastMatchUpdate as any).matchId;
-    if (String(updateId) === String(matchId)) {
+    if (!matchId) return;
+    const updateData = matchesById[matchId];
+    if (updateData) {
       // Si l'update contient des événements, on les récupère à nouveau
-      if ((lastMatchUpdate as any).events) {
+      if (updateData.events) {
         fetchMatchEvents(matchId);
       }
       
@@ -286,8 +291,6 @@ const MatchDetails = () => {
         if (!prev) return prev;
         
         // Cast en 'any' pour éviter que TypeScript ne souligne les propriétés non déclarées
-        const updateData = lastMatchUpdate as any;
-
         const newRawEtat = updateData.etat !== undefined ? updateData.etat : prev.rawEtat;
         const newRawPauseState = updateData.halfPauseState !== undefined ? updateData.halfPauseState : prev.rawPauseState;
         const newIsProlongation = updateData.isProlongation !== undefined ? updateData.isProlongation : prev.isProlongation;
@@ -363,7 +366,7 @@ const MatchDetails = () => {
         };
       });
     }
-  }, [lastMatchUpdate, matchId]); 
+  }, [matchesById, matchId, Boolean(match)]);
 
   // 2. Transformer l'URL avec l'ID en URL propre avec les noms d'équipes
   useEffect(() => {

@@ -259,7 +259,7 @@ export const GoldenCard = () => {
       {/* LA GOLDEN CARD */}
       <div 
         onClick={handleOpen}
-        className="relative overflow-hidden bg-gradient-to-br from-[#006B3F] to-emerald-500 rounded-2xl p-5 shadow-[0_4px_20px_rgba(0,107,63,0.4)] cursor-pointer transform transition-all duration-300 hover:scale-[1.02] border border-emerald-400/30 group"
+        className="relative overflow-hidden bg-gradient-to-br from-[hsl(var(--primary))] to-emerald-500 rounded-2xl p-5 shadow-[0_4px_20px_rgba(0,107,63,0.4)] cursor-pointer transform transition-all duration-300 hover:scale-[1.02] border border-emerald-400/30 group"
       >
         <div className="absolute -right-6 -top-6 opacity-10 group-hover:opacity-20 transition-opacity duration-300">
           <Trophy size={140} />
@@ -297,7 +297,7 @@ export const GoldenCard = () => {
           <div className="flex justify-between items-center mb-6">
             <div>
               <h2 className="text-2xl font-bold text-gray-900">Golden Bet</h2>
-              <p className="text-sm text-gray-500">Sélectionnez vos favoris (Cote globale: <span className="font-bold text-[#006B3F]">{calculatedOdds > 1 ? calculatedOdds : '-'}</span>)</p>
+              <p className="text-sm text-gray-500">Sélectionnez vos favoris (Cote globale: <span className="font-bold text-[hsl(var(--primary))]">{calculatedOdds > 1 ? calculatedOdds : '-'}</span>)</p>
             </div>
             <button onClick={handleClose} className="p-2 bg-gray-100 rounded-full hover:bg-gray-200 transition-colors">
               <X size={20} className="text-gray-600" />
@@ -308,17 +308,17 @@ export const GoldenCard = () => {
             <div className="space-y-2">
               <div className="flex justify-between items-center">
                 <Label htmlFor="winner">Équipe Vainqueur</Label>
-                {winner && (winnerOdd > 0 ? <span className="text-[10px] font-black bg-[#006B3F]/10 text-[#006B3F] px-2 py-0.5 rounded-full border border-[#006B3F]/20">Cote : {winnerOdd}</span> : <span className="text-[10px] font-black bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full border border-gray-200">Indisponible</span>)}
+                {winner && (winnerOdd > 0 ? <span className="text-[10px] font-black bg-[hsl(var(--primary))]/10 text-[hsl(var(--primary))] px-2 py-0.5 rounded-full border border-[hsl(var(--primary))]/20">Cote : {winnerOdd}</span> : <span className="text-[10px] font-black bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full border border-gray-200">Indisponible</span>)}
               </div>
               <div 
-                className="flex items-center gap-3 bg-gray-50 border border-gray-200 rounded-xl p-2 focus-within:border-[#006B3F] focus-within:ring-1 focus-within:ring-[#006B3F] transition-all cursor-text relative z-20"
+                className="flex items-center gap-3 bg-gray-50 border border-gray-200 rounded-xl p-2 focus-within:border-[hsl(var(--primary))] focus-within:ring-1 focus-within:ring-[hsl(var(--primary))] transition-all cursor-text relative z-20"
                 onClick={() => setWinnerOpen(true)}
               >
                 {selectedTeam?.logo ? (
                   <img src={selectedTeam.logo} alt={selectedTeam.name} className="w-8 h-8 rounded-full object-cover shadow-sm bg-white" />
                 ) : (
                   <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center shrink-0">
-                    <Trophy className="w-4 h-4 text-[#006B3F]" />
+                    <Trophy className="w-4 h-4 text-[hsl(var(--primary))]" />
                   </div>
                 )}
                 <Input 
@@ -379,17 +379,17 @@ export const GoldenCard = () => {
             <div className="space-y-2">
               <div className="flex justify-between items-center">
                 <Label htmlFor="scorer">Meilleur Buteur</Label>
-                {scorer && (scorerOdd > 0 ? <span className="text-[10px] font-black bg-[#006B3F]/10 text-[#006B3F] px-2 py-0.5 rounded-full border border-[#006B3F]/20">Cote : {scorerOdd}</span> : <span className="text-[10px] font-black bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full border border-gray-200">Indisponible</span>)}
+                {scorer && (scorerOdd > 0 ? <span className="text-[10px] font-black bg-[hsl(var(--primary))]/10 text-[hsl(var(--primary))] px-2 py-0.5 rounded-full border border-[hsl(var(--primary))]/20">Cote : {scorerOdd}</span> : <span className="text-[10px] font-black bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full border border-gray-200">Indisponible</span>)}
               </div>
               <div 
-                className="flex items-center gap-3 bg-gray-50 border border-gray-200 rounded-xl p-2 focus-within:border-[#006B3F] focus-within:ring-1 focus-within:ring-[#006B3F] transition-all cursor-text relative z-10"
+                className="flex items-center gap-3 bg-gray-50 border border-gray-200 rounded-xl p-2 focus-within:border-[hsl(var(--primary))] focus-within:ring-1 focus-within:ring-[hsl(var(--primary))] transition-all cursor-text relative z-10"
                 onClick={() => setScorerOpen(true)}
               >
                 {selectedPlayer?.avatar ? (
                   <img src={selectedPlayer.avatar} alt={selectedPlayer.lastname} className="w-8 h-8 rounded-full object-cover shadow-sm bg-white" />
                 ) : (
                   <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center shrink-0">
-                    <Target className="w-4 h-4 text-[#006B3F]" />
+                    <Target className="w-4 h-4 text-[hsl(var(--primary))]" />
                   </div>
                 )}
                 <Input 
@@ -455,10 +455,10 @@ export const GoldenCard = () => {
 
             <div className="bg-emerald-50 rounded-xl p-4 border border-emerald-100 flex justify-between items-center mt-2">
               <span className="text-emerald-800 font-medium">Gains potentiels</span>
-              <span className="text-2xl font-black text-[#006B3F]">{gains} CFA</span>
+              <span className="text-2xl font-black text-[hsl(var(--primary))]">{gains} CFA</span>
             </div>
 
-            <Button type="submit" disabled={loading || !winner || !scorer || !amount || Number(amount) <= 0 || calculatedOdds <= 0} className="w-full h-12 bg-[#006B3F] hover:bg-emerald-700 text-lg mt-4 rounded-xl disabled:opacity-50">
+            <Button type="submit" disabled={loading || !winner || !scorer || !amount || Number(amount) <= 0 || calculatedOdds <= 0} className="w-full h-12 bg-[hsl(var(--primary))] hover:bg-emerald-700 text-lg mt-4 rounded-xl disabled:opacity-50">
               {loading ? (
                 <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Validation...</>
               ) : (

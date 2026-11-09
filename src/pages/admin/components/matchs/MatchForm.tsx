@@ -499,7 +499,7 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
         {/* Header du bet */}
         <div className="bg-gray-50 px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="w-6 h-6 rounded-full bg-[#006B3F] text-white text-xs flex items-center justify-center font-bold">
+            <span className="w-6 h-6 rounded-full bg-[hsl(var(--primary))] text-white text-xs flex items-center justify-center font-bold">
               {index + 1}
             </span>
             <span className="text-sm font-medium text-[#1E293B]">
@@ -567,7 +567,7 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
                         className={`w-full px-3 py-2 rounded-lg border text-sm transition-all focus:outline-none focus:ring-2
                           ${errs[key]
                             ? "border-red-300 bg-red-50 focus:border-red-400 focus:ring-red-100"
-                            : "border-gray-200 focus:border-[#006B3F] focus:ring-[#006B3F]/10"
+                            : "border-gray-200 focus:border-[hsl(var(--primary))] focus:ring-[hsl(var(--primary))]/10"
                           }`}
                       />
                       {bet.odds[key] && !errs[key] && parseFloat(bet.odds[key]) > 1 && (
@@ -609,15 +609,15 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
                   {/* Domicile */}
                   {homePlayers.length > 0 && (
                     <div>
-                      <p className="text-xs font-semibold text-[#006B3F] mb-2 flex items-center gap-1">
-                        <span className="w-2 h-2 rounded-full bg-[#006B3F] inline-block" />
+                      <p className="text-xs font-semibold text-[hsl(var(--primary))] mb-2 flex items-center gap-1">
+                        <span className="w-2 h-2 rounded-full bg-[hsl(var(--primary))] inline-block" />
                         {teams.find(t => t.id === formData.home)?.name ?? "Domicile"}
                       </p>
                       <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
                         {homePlayers.map(p => (
                           <div key={p.id} className="flex items-center gap-2">
-                            <div className="w-6 h-6 rounded-full bg-[#006B3F]/10 flex items-center justify-center shrink-0">
-                              <span className="text-[10px] font-bold text-[#006B3F]">
+                            <div className="w-6 h-6 rounded-full bg-[hsl(var(--primary))]/10 flex items-center justify-center shrink-0">
+                              <span className="text-[10px] font-bold text-[hsl(var(--primary))]">
                                 {p.firstname?.charAt(0)}{p.lastname?.charAt(0)}
                               </span>
                             </div>
@@ -632,7 +632,7 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
                               className={`w-20 px-2 py-1.5 rounded-lg border text-xs text-center focus:outline-none focus:ring-1
                                 ${errs[p.id]
                                   ? "border-red-300 bg-red-50"
-                                  : "border-gray-200 focus:border-[#006B3F] focus:ring-[#006B3F]/20"
+                                  : "border-gray-200 focus:border-[hsl(var(--primary))] focus:ring-[hsl(var(--primary))]/20"
                                 }`}
                             />
                           </div>
@@ -666,7 +666,7 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
                               className={`w-20 px-2 py-1.5 rounded-lg border text-xs text-center focus:outline-none focus:ring-1
                                 ${errs[p.id]
                                   ? "border-red-300 bg-red-50"
-                                  : "border-gray-200 focus:border-[#006B3F] focus:ring-[#006B3F]/20"
+                                  : "border-gray-200 focus:border-[hsl(var(--primary))] focus:ring-[hsl(var(--primary))]/20"
                                 }`}
                             />
                           </div>
@@ -705,7 +705,7 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
                 <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                 <input type="text" value={formData.lieu}
                   onChange={e => setFormData({ ...formData, lieu: e.target.value })}
-                  className={`w-full pl-9 pr-3 py-2 rounded-lg border ${errors.lieu ? 'border-red-300' : 'border-gray-200'} focus:outline-none focus:border-[#006B3F]`}
+                  className={`w-full pl-9 pr-3 py-2 rounded-lg border ${errors.lieu ? 'border-red-300' : 'border-gray-200'} focus:outline-none focus:border-[hsl(var(--primary))]`}
                   placeholder="Stade Municipal" />
               </div>
               {errors.lieu && <p className="text-xs text-red-500 mt-1">{errors.lieu}</p>}
@@ -716,7 +716,7 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
               <label className="block text-xs font-medium text-gray-500 mb-1">Type <span className="text-red-400">*</span></label>
               <select value={formData.type}
                 onChange={e => setFormData({ ...formData, type: e.target.value as MatchType, poule: "" })}
-                className="w-full px-3 py-2 rounded-lg border border-gray-200 focus:outline-none focus:border-[#006B3F]">
+                className="w-full px-3 py-2 rounded-lg border border-gray-200 focus:outline-none focus:border-[hsl(var(--primary))]">
                 <option value={MatchType.POULE}>Phase de poule</option>
                 <option value={MatchType.HUITIEME}>1/8 finale</option>
                 <option value={MatchType.QUART}>1/4 finale</option>
@@ -731,7 +731,7 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
                 <label className="block text-xs font-medium text-gray-500 mb-1">Journée</label>
                 <input type="number" value={formData.journee}
                   onChange={e => setFormData({ ...formData, journee: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-200 focus:outline-none focus:border-[#006B3F]"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-200 focus:outline-none focus:border-[hsl(var(--primary))]"
                   placeholder="1" min="1" />
               </div>
             )}
@@ -741,7 +741,7 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
               <label className="block text-xs font-medium text-gray-500 mb-1">État</label>
               <select value={formData.etat}
                 onChange={e => setFormData({ ...formData, etat: e.target.value as MatchState })}
-                className="w-full px-3 py-2 rounded-lg border border-gray-200 focus:outline-none focus:border-[#006B3F]">
+                className="w-full px-3 py-2 rounded-lg border border-gray-200 focus:outline-none focus:border-[hsl(var(--primary))]">
                 <option value={MatchState.A_VENIR}>À venir</option>
                 <option value={MatchState.EN_COURS}>En cours</option>
                 <option value={MatchState.TERMINER}>Terminé</option>
@@ -755,7 +755,7 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
                 <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                 <input type="date" value={formData.date}
                   onChange={e => setFormData({ ...formData, date: e.target.value })}
-                  className={`w-full pl-9 pr-3 py-2 rounded-lg border ${errors.date ? 'border-red-300' : 'border-gray-200'} focus:outline-none focus:border-[#006B3F]`} />
+                  className={`w-full pl-9 pr-3 py-2 rounded-lg border ${errors.date ? 'border-red-300' : 'border-gray-200'} focus:outline-none focus:border-[hsl(var(--primary))]`} />
               </div>
               {errors.date && <p className="text-xs text-red-500 mt-1">{errors.date}</p>}
             </div>
@@ -767,7 +767,7 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
                 <Clock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                 <input type="time" value={formData.time}
                   onChange={e => setFormData({ ...formData, time: e.target.value })}
-                  className={`w-full pl-9 pr-3 py-2 rounded-lg border ${errors.time ? 'border-red-300' : 'border-gray-200'} focus:outline-none focus:border-[#006B3F]`} />
+                  className={`w-full pl-9 pr-3 py-2 rounded-lg border ${errors.time ? 'border-red-300' : 'border-gray-200'} focus:outline-none focus:border-[hsl(var(--primary))]`} />
               </div>
               {errors.time && <p className="text-xs text-red-500 mt-1">{errors.time}</p>}
             </div>
@@ -779,7 +779,7 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
               <label className="block text-xs font-medium text-gray-500 mb-1">Poule <span className="text-red-400">*</span></label>
               <select value={formData.poule}
                 onChange={e => setFormData({ ...formData, poule: e.target.value })}
-                className={`w-full px-3 py-2 rounded-lg border ${errors.poule ? 'border-red-300' : 'border-gray-200'} focus:outline-none focus:border-[#006B3F]`}>
+                className={`w-full px-3 py-2 rounded-lg border ${errors.poule ? 'border-red-300' : 'border-gray-200'} focus:outline-none focus:border-[hsl(var(--primary))]`}>
                 <option value="">Sélectionner une poule</option>
                 {poules.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
@@ -797,7 +797,7 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
                 <input type="text" placeholder="Rechercher une équipe..." value={searchHomeTeam}
                   onChange={e => { setSearchHomeTeam(e.target.value); setShowHomeDropdown(true); }}
                   onFocus={() => setShowHomeDropdown(true)}
-                  className="w-full pl-9 pr-10 py-2 rounded-lg border border-gray-200 focus:outline-none focus:border-[#006B3F]"
+                  className="w-full pl-9 pr-10 py-2 rounded-lg border border-gray-200 focus:outline-none focus:border-[hsl(var(--primary))]"
                   autoComplete="off" />
                 <button type="button" onClick={() => setShowHomeDropdown(!showHomeDropdown)} className="absolute right-2 top-1/2 -translate-y-1/2 p-1">
                   <ChevronDown className="w-4 h-4 text-gray-400" />
@@ -808,9 +808,9 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
                   {filteredHomeTeams.length > 0 ? filteredHomeTeams.map(team => (
                     <button key={team.id} type="button" onClick={() => handleHomeTeamSelect(team)}
                       className="w-full px-4 py-2 text-left hover:bg-gray-50 flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-[#006B3F]/10 flex items-center justify-center">
+                      <div className="w-8 h-8 rounded-full bg-[hsl(var(--primary))]/10 flex items-center justify-center">
                         {team.logo ? <img src={team.logo} alt={team.name} className="w-6 h-6 object-contain" />
-                          : <span className="text-xs font-bold text-[#006B3F]">{team.name.charAt(0)}</span>}
+                          : <span className="text-xs font-bold text-[hsl(var(--primary))]">{team.name.charAt(0)}</span>}
                       </div>
                       <div>
                         <p className="text-sm font-medium text-gray-900">{team.name}</p>
@@ -831,7 +831,7 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
                 <input type="text" placeholder="Rechercher une équipe..." value={searchAwayTeam}
                   onChange={e => { setSearchAwayTeam(e.target.value); setShowAwayDropdown(true); }}
                   onFocus={() => setShowAwayDropdown(true)}
-                  className="w-full pl-9 pr-10 py-2 rounded-lg border border-gray-200 focus:outline-none focus:border-[#006B3F]"
+                  className="w-full pl-9 pr-10 py-2 rounded-lg border border-gray-200 focus:outline-none focus:border-[hsl(var(--primary))]"
                   autoComplete="off" />
                 <button type="button" onClick={() => setShowAwayDropdown(!showAwayDropdown)} className="absolute right-2 top-1/2 -translate-y-1/2 p-1">
                   <ChevronDown className="w-4 h-4 text-gray-400" />
@@ -842,9 +842,9 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
                   {filteredAwayTeams.length > 0 ? filteredAwayTeams.map(team => (
                     <button key={team.id} type="button" onClick={() => handleAwayTeamSelect(team)}
                       className="w-full px-4 py-2 text-left hover:bg-gray-50 flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-[#006B3F]/10 flex items-center justify-center">
+                      <div className="w-8 h-8 rounded-full bg-[hsl(var(--primary))]/10 flex items-center justify-center">
                         {team.logo ? <img src={team.logo} alt={team.name} className="w-6 h-6 object-contain" />
-                          : <span className="text-xs font-bold text-[#006B3F]">{team.name.charAt(0)}</span>}
+                          : <span className="text-xs font-bold text-[hsl(var(--primary))]">{team.name.charAt(0)}</span>}
                       </div>
                       <div>
                         <p className="text-sm font-medium text-gray-900">{team.name}</p>
@@ -866,7 +866,7 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
               <input type="text" placeholder="Rechercher des arbitres..." value={searchArbitre}
                 onChange={e => { setSearchArbitre(e.target.value); setShowArbitreDropdown(true); }}
                 onFocus={() => setShowArbitreDropdown(true)}
-                className="w-full pl-9 pr-10 py-2 rounded-lg border border-gray-200 focus:outline-none focus:border-[#006B3F]"
+                className="w-full pl-9 pr-10 py-2 rounded-lg border border-gray-200 focus:outline-none focus:border-[hsl(var(--primary))]"
                 autoComplete="off" />
               <button type="button" onClick={() => setShowArbitreDropdown(!showArbitreDropdown)} className="absolute right-2 top-1/2 -translate-y-1/2 p-1">
                 <ChevronDown className="w-4 h-4 text-gray-400" />
@@ -877,7 +877,7 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
                 {formData.arbitres.map(id => {
                   const a = arbitres.find(x => x.id === id);
                   return a ? (
-                    <span key={id} className="inline-flex items-center gap-1 px-2 py-1 bg-[#006B3F]/10 text-[#006B3F] text-xs rounded-lg">
+                    <span key={id} className="inline-flex items-center gap-1 px-2 py-1 bg-[hsl(var(--primary))]/10 text-[hsl(var(--primary))] text-xs rounded-lg">
                       {a.name}
                       <button type="button" onClick={() => handleArbitreRemove(id)} className="ml-1 hover:text-red-600">
                         <X className="w-3 h-3" />
@@ -893,7 +893,7 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
                   <button key={a.id} type="button" onClick={() => handleArbitreSelect(a.id)}
                     className="w-full px-4 py-2 text-left hover:bg-gray-50 flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-full bg-[#006B3F]/10 flex items-center justify-center text-xs font-bold text-[#006B3F]">
+                      <div className="w-6 h-6 rounded-full bg-[hsl(var(--primary))]/10 flex items-center justify-center text-xs font-bold text-[hsl(var(--primary))]">
                         {a.initiales}
                       </div>
                       <span className="text-sm">{a.name}</span>
@@ -940,13 +940,13 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
                 <label className="flex items-center gap-2">
                   <input type="checkbox" checked={formData.isProlongation}
                     onChange={e => setFormData({ ...formData, isProlongation: e.target.checked })}
-                    className="rounded border-gray-300 text-[#006B3F]" />
+                    className="rounded border-gray-300 text-[hsl(var(--primary))]" />
                   <span className="text-sm text-gray-700">Prolongation</span>
                 </label>
                 <label className="flex items-center gap-2">
                   <input type="checkbox" checked={formData.isTirAuxButs}
                     onChange={e => setFormData({ ...formData, isTirAuxButs: e.target.checked })}
-                    className="rounded border-gray-300 text-[#006B3F]" />
+                    className="rounded border-gray-300 text-[hsl(var(--primary))]" />
                   <span className="text-sm text-gray-700">Tirs au but</span>
                 </label>
                 {(formData.isProlongation || formData.isTirAuxButs) && (
@@ -976,7 +976,7 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
               Annuler
             </button>
             <button type="submit" disabled={loading}
-              className="px-4 py-2 text-sm bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors disabled:opacity-50">
+              className="px-4 py-2 text-sm bg-[hsl(var(--primary))] text-white rounded-lg hover:bg-[hsl(var(--primary-hover))] transition-colors disabled:opacity-50">
               {loading ? 'Enregistrement...' : initialData ? 'Modifier' : 'Créer'}
             </button>
           </div>

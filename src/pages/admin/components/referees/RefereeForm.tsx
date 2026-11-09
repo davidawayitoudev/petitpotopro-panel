@@ -130,16 +130,16 @@ const RefereeForm = ({ isOpen, onClose, onSubmit, initialData, title }: RefereeF
           {/* Avatar */}
           <div className="flex justify-center">
             <div className="relative">
-              <div className="w-24 h-24 rounded-full bg-gradient-to-br from-[#006B3F]/10 to-[#00925a]/10 flex items-center justify-center border-2 border-gray-200 overflow-hidden">
+              <div className="w-24 h-24 rounded-full bg-gradient-to-br from-[hsl(var(--primary))]/10 to-[hsl(var(--primary-hover))]/10 flex items-center justify-center border-2 border-gray-200 overflow-hidden">
                 {avatarPreview ? (
                   <img src={avatarPreview} alt="Avatar" className="w-full h-full object-cover" />
                 ) : (
-                  <User className="w-8 h-8 text-[#006B3F]" />
+                  <User className="w-8 h-8 text-[hsl(var(--primary))]" />
                 )}
               </div>
               <label
                 htmlFor="avatar-upload"
-                className="absolute bottom-0 right-0 p-1.5 bg-[#006B3F] text-white rounded-full cursor-pointer hover:bg-[#007a47] transition-colors"
+                className="absolute bottom-0 right-0 p-1.5 bg-[hsl(var(--primary))] text-white rounded-full cursor-pointer hover:bg-[hsl(var(--primary-hover))] transition-colors"
               >
                 <Upload className="w-4 h-4" />
                 <input
@@ -164,7 +164,7 @@ const RefereeForm = ({ isOpen, onClose, onSubmit, initialData, title }: RefereeF
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               className={`w-full px-3 py-2 rounded-lg border ${
                 errors.name ? 'border-red-300' : 'border-gray-200'
-              } focus:outline-none focus:border-[#006B3F] focus:ring-2 focus:ring-[#006B3F]/10`}
+              } focus:outline-none focus:border-[hsl(var(--primary))] focus:ring-2 focus:ring-[hsl(var(--primary))]/10`}
               placeholder="Ex: AKAKPO Bertin"
             />
             {errors.name && <p className="text-xs text-red-500 mt-1">{errors.name}</p>}
@@ -183,7 +183,7 @@ const RefereeForm = ({ isOpen, onClose, onSubmit, initialData, title }: RefereeF
                 onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                 className={`w-full pl-9 pr-3 py-2 rounded-lg border ${
                   errors.phone ? 'border-red-300' : 'border-gray-200'
-                } focus:outline-none focus:border-[#006B3F] focus:ring-2 focus:ring-[#006B3F]/10`}
+                } focus:outline-none focus:border-[hsl(var(--primary))] focus:ring-2 focus:ring-[hsl(var(--primary))]/10`}
                 placeholder="+225 07 00 00 00"
               />
             </div>
@@ -198,7 +198,7 @@ const RefereeForm = ({ isOpen, onClose, onSubmit, initialData, title }: RefereeF
               <select
                 value={formData.role}
                 onChange={(e) => setFormData({ ...formData, role: e.target.value as RoleArbitre })}
-                className="w-full pl-9 pr-3 py-2 rounded-lg border border-gray-200 focus:outline-none focus:border-[#006B3F] focus:ring-2 focus:ring-[#006B3F]/10 appearance-none"
+                className="w-full pl-9 pr-3 py-2 rounded-lg border border-gray-200 focus:outline-none focus:border-[hsl(var(--primary))] focus:ring-2 focus:ring-[hsl(var(--primary))]/10 appearance-none"
               >
                 <option value={RoleArbitre.PRINCIPAL}>Principal</option>
                 <option value={RoleArbitre.VAR}>VAR</option>
@@ -219,7 +219,7 @@ const RefereeForm = ({ isOpen, onClose, onSubmit, initialData, title }: RefereeF
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 text-sm bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors disabled:opacity-50"
+              className="px-4 py-2 text-sm bg-[hsl(var(--primary))] text-white rounded-lg hover:bg-[hsl(var(--primary-hover))] transition-colors disabled:opacity-50"
             >
               {loading ? 'Enregistrement...' : initialData ? 'Modifier' : 'Créer'}
             </button>

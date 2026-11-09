@@ -159,8 +159,8 @@ const PlayerForm: React.FC<PlayerFormProps> = ({
     team.logo ? (
       <img src={team.logo} alt={team.name} className="w-5 h-5 object-contain rounded-full" />
     ) : (
-      <div className="w-5 h-5 rounded-full bg-[#006B3F]/10 flex items-center justify-center">
-        <span className="text-[8px] font-bold text-[#006B3F]">{team.name.charAt(0)}</span>
+      <div className="w-5 h-5 rounded-full bg-[hsl(var(--primary))]/10 flex items-center justify-center">
+        <span className="text-[8px] font-bold text-[hsl(var(--primary))]">{team.name.charAt(0)}</span>
       </div>
     )
   );
@@ -188,7 +188,7 @@ const PlayerForm: React.FC<PlayerFormProps> = ({
           }}
           disabled={loadingTeams}
           className={`w-full px-3 py-2 border border-gray-200 rounded-lg bg-white text-left flex items-center justify-between text-sm
-            ${loadingTeams ? 'opacity-50 cursor-not-allowed' : 'hover:border-[#006B3F]'}`}
+            ${loadingTeams ? 'opacity-50 cursor-not-allowed' : 'hover:border-[hsl(var(--primary))]'}`}
         >
           {selected ? (
             <span className="flex items-center gap-2">
@@ -212,7 +212,7 @@ const PlayerForm: React.FC<PlayerFormProps> = ({
                   value={teamSearch}
                   onChange={(e) => setTeamSearch(e.target.value)}
                   placeholder="Rechercher..."
-                  className="w-full pl-9 pr-3 py-1.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-[#006B3F]"
+                  className="w-full pl-9 pr-3 py-1.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-[hsl(var(--primary))]"
                 />
               </div>
             </div>
@@ -230,11 +230,11 @@ const PlayerForm: React.FC<PlayerFormProps> = ({
                       setTeamSearch('');
                     }}
                     className={`w-full px-3 py-2 text-left flex items-center gap-2 hover:bg-gray-50 text-sm
-                      ${value === team.id ? 'bg-[#006B3F]/5' : ''}`}
+                      ${value === team.id ? 'bg-[hsl(var(--primary))]/5' : ''}`}
                   >
                     {renderTeamLogo(team)}
                     <span className="text-[#1E293B]">{team.name}</span>
-                    {value === team.id && <span className="ml-auto text-xs text-[#006B3F]">✓</span>}
+                    {value === team.id && <span className="ml-auto text-xs text-[hsl(var(--primary))]">✓</span>}
                   </button>
                 ))
               )}
@@ -258,8 +258,8 @@ const PlayerForm: React.FC<PlayerFormProps> = ({
         {/* En-tête */}
         <div className="sticky top-0 bg-white border-b border-gray-100 px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#006B3F]/10 flex items-center justify-center">
-              <User className="w-5 h-5 text-[#006B3F]" />
+            <div className="w-10 h-10 rounded-xl bg-[hsl(var(--primary))]/10 flex items-center justify-center">
+              <User className="w-5 h-5 text-[hsl(var(--primary))]" />
             </div>
             <h2 className="text-xl font-bold text-[#1E293B]">{title}</h2>
           </div>
@@ -284,7 +284,7 @@ const PlayerForm: React.FC<PlayerFormProps> = ({
                   onChange={(e) => setEditName(e.target.value)}
                   required
                   placeholder="Ex: Kofi Mensah"
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-[#006B3F] focus:ring-2 focus:ring-[#006B3F]/10"
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-[hsl(var(--primary))] focus:ring-2 focus:ring-[hsl(var(--primary))]/10"
                 />
               </div>
               <div>
@@ -318,7 +318,7 @@ const PlayerForm: React.FC<PlayerFormProps> = ({
                     value={row.name}
                     onChange={(e) => updateRow(row.id, 'name', e.target.value)}
                     placeholder={`Joueur ${index + 1}`}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-[#006B3F] focus:ring-2 focus:ring-[#006B3F]/10"
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-[hsl(var(--primary))] focus:ring-2 focus:ring-[hsl(var(--primary))]/10"
                   />
                   <TeamDropdown
                     dropdownKey={row.id}
@@ -340,7 +340,7 @@ const PlayerForm: React.FC<PlayerFormProps> = ({
               <button
                 type="button"
                 onClick={addRow}
-                className="mt-1 flex items-center gap-2 text-sm text-[#006B3F] hover:text-[#007a47] font-medium transition-colors"
+                className="mt-1 flex items-center gap-2 text-sm text-[hsl(var(--primary))] hover:text-[hsl(var(--primary-hover))] font-medium transition-colors"
               >
                 <Plus className="w-4 h-4" />
                 Ajouter un joueur
@@ -367,7 +367,7 @@ const PlayerForm: React.FC<PlayerFormProps> = ({
             <button
               type="submit"
               disabled={loading || !canSubmit}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm bg-[hsl(var(--primary))] text-white rounded-lg hover:bg-[hsl(var(--primary-hover))] transition-colors disabled:opacity-50"
             >
               {loading ? (
                 <>

@@ -147,7 +147,7 @@ const AdminReferees = () => {
           <p className="text-red-600 mb-2">{error?.message ?? 'Erreur lors du chargement des arbitres'}</p>
           <button
             onClick={() => refetch()}
-            className="px-4 py-2 bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors"
+            className="px-4 py-2 bg-[hsl(var(--primary))] text-white rounded-lg hover:bg-[hsl(var(--primary-hover))] transition-colors"
           >
             Réessayer
           </button>
@@ -164,7 +164,7 @@ const AdminReferees = () => {
           <div 
             className="w-12 h-12 rounded-xl flex items-center justify-center shadow-lg"
             style={{
-              background: "linear-gradient(145deg, #006B3F 0%, #00a85a 100%)",
+              background: "linear-gradient(145deg, hsl(var(--primary)) 0%, hsl(var(--primary-light)) 100%)",
               boxShadow: "0 8px 16px -4px rgba(0, 107, 63, 0.3)"
             }}
           >
@@ -180,7 +180,7 @@ const AdminReferees = () => {
           onClick={handleCreate}
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white font-medium text-sm transition-all duration-200"
           style={{
-            background: "linear-gradient(135deg, #006B3F 0%, #00925a 100%)",
+            background: "linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--primary-hover)) 100%)",
             boxShadow: "0 4px 12px rgba(0, 107, 63, 0.3)"
           }}
         >
@@ -197,8 +197,8 @@ const AdminReferees = () => {
               <p className="text-sm text-gray-500 mb-1">Total arbitres</p>
               <p className="text-2xl font-bold text-[#1E293B]">{stats.totalReferees}</p>
             </div>
-            <div className="w-10 h-10 rounded-lg bg-[#006B3F]/10 flex items-center justify-center">
-              <Users className="w-5 h-5 text-[#006B3F]" />
+            <div className="w-10 h-10 rounded-lg bg-[hsl(var(--primary))]/10 flex items-center justify-center">
+              <Users className="w-5 h-5 text-[hsl(var(--primary))]" />
             </div>
           </div>
         </div>
@@ -244,7 +244,7 @@ const AdminReferees = () => {
             <select
               value={cityFilter}
               onChange={(e) => setCityFilter(e.target.value)}
-              className="px-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-[#006B3F]"
+              className="px-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-[hsl(var(--primary))]"
             >
               {cities.map(c => (
                 <option key={c} value={c}>{c}</option>
@@ -258,7 +258,7 @@ const AdminReferees = () => {
               <input
                 type="text"
                 placeholder="Rechercher un arbitre..."
-                className="w-64 pl-9 pr-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-[#006B3F] focus:ring-2 focus:ring-[#006B3F]/10"
+                className="w-64 pl-9 pr-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-[hsl(var(--primary))] focus:ring-2 focus:ring-[hsl(var(--primary))]/10"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -267,7 +267,7 @@ const AdminReferees = () => {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as "matchsCount" | "name" | "role")}
-              className="px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-[#006B3F]"
+              className="px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-[hsl(var(--primary))]"
             >
               <option value="matchsCount">Trier par matchs</option>
               <option value="name">Trier par nom</option>
@@ -292,7 +292,7 @@ const AdminReferees = () => {
               setSearch("");
               setCityFilter("Toutes villes");
             }}
-            className="px-4 py-2 bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors"
+            className="px-4 py-2 bg-[hsl(var(--primary))] text-white rounded-lg hover:bg-[hsl(var(--primary-hover))] transition-colors"
           >
             Réinitialiser les filtres
           </button>
@@ -318,7 +318,7 @@ const AdminReferees = () => {
                     <tr key={referee.id} className="hover:bg-gray-50/50 transition-colors">
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#006B3F]/10 to-[#00925a]/10 flex items-center justify-center text-[#006B3F] font-bold text-lg border border-gray-200 overflow-hidden">
+                          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[hsl(var(--primary))]/10 to-[hsl(var(--primary-hover))]/10 flex items-center justify-center text-[hsl(var(--primary))] font-bold text-lg border border-gray-200 overflow-hidden">
                             {referee.avatarUrl && referee.avatarUrl !== '/default-avatar.png' ? (
                               <img src={referee.avatarUrl} alt={referee.name} className="w-full h-full object-cover" />
                             ) : (
@@ -336,7 +336,7 @@ const AdminReferees = () => {
                         </span>
                       </td>
                       <td className="py-3 px-4 text-center">
-                        <span className="text-lg font-bold text-[#006B3F]">{referee.matchsCount}</span>
+                        <span className="text-lg font-bold text-[hsl(var(--primary))]">{referee.matchsCount}</span>
                       </td>
                       <td className="py-3 px-4">
                         <div>
@@ -357,7 +357,7 @@ const AdminReferees = () => {
                         <div className="flex items-center justify-end gap-1">
                           <button 
                             onClick={() => handleEdit(referee)}
-                            className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-[#006B3F] transition-colors"
+                            className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-[hsl(var(--primary))] transition-colors"
                             title="Modifier"
                           >
                             <Edit className="w-3.5 h-3.5" />
@@ -392,7 +392,7 @@ const AdminReferees = () => {
                 <button
                   onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
                   disabled={currentPage === 1}
-                  className="p-1.5 sm:p-2 rounded-lg border border-gray-200 text-gray-500 hover:border-[#006B3F] hover:text-[#006B3F] transition-colors disabled:opacity-50"
+                  className="p-1.5 sm:p-2 rounded-lg border border-gray-200 text-gray-500 hover:border-[hsl(var(--primary))] hover:text-[hsl(var(--primary))] transition-colors disabled:opacity-50"
                 >
                   <ChevronLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </button>
@@ -402,7 +402,7 @@ const AdminReferees = () => {
                     onClick={() => setCurrentPage(page)}
                     className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg text-xs sm:text-sm font-medium transition-colors ${
                       currentPage === page
-                        ? 'bg-[#006B3F] text-white'
+                        ? 'bg-[hsl(var(--primary))] text-white'
                         : 'text-gray-600 hover:bg-gray-100'
                     }`}
                   >
@@ -412,7 +412,7 @@ const AdminReferees = () => {
                 <button
                   onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
                   disabled={currentPage === totalPages}
-                  className="p-1.5 sm:p-2 rounded-lg border border-gray-200 text-gray-500 hover:border-[#006B3F] hover:text-[#006B3F] transition-colors disabled:opacity-50"
+                  className="p-1.5 sm:p-2 rounded-lg border border-gray-200 text-gray-500 hover:border-[hsl(var(--primary))] hover:text-[hsl(var(--primary))] transition-colors disabled:opacity-50"
                 >
                   <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </button>

@@ -46,7 +46,6 @@ import Scan from "./pages/Scan";
 import LoginAdmin from "./pages/admin/Login";
 import AdminProfile from "./pages/admin/Profile";
 import AdminUsers from "./pages/admin/Users";
-import AdminAdmins from "./pages/admin/Admins";
 import AdminTickets from "./pages/admin/Tickets";
 import AdminTransactions from "./pages/admin/Transactions";
 import AdminCoupons from "./pages/admin/Coupons";
@@ -64,8 +63,14 @@ import TournamentGate from "./pages/admin/TournamentGate";          // ← NOUVE
 import TournamentDashboard from "./pages/admin/TournamentDashboard"; // ← NOUVEAU
 import PlatformTournaments from "./pages/admin/PlatformTournaments";
 import PlatformTeams from "./pages/admin/PlatformTeams";
-import OrganizationRanking from "./pages/admin/OrganizationRanking";
 import Welcome from "./pages/admin/Welcome"; // ← NOUVEAU
+import CompetitionReviewQueue from "./pages/admin/CompetitionReviewQueue";
+import RegistrationRequests from "./pages/admin/RegistrationRequests";
+import TournamentDecisions from "./pages/admin/TournamentDecisions";
+import LicenceLookup from "./pages/LicenceLookup";
+import MyTeams from "./pages/MyTeams";
+import PublicTeamRegistration from "./pages/PublicTeamRegistration";
+import PublicTournamentInvite from "./pages/PublicTournamentInvite";
 
 // Pages Admin — gestion tournoi (contextuelles)
 import AdminMatches from "./pages/admin/MatchesAdmin";
@@ -102,8 +107,8 @@ const ProtectedRoute = ({ children }: { children: JSX.Element }) => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F4F7FE]">
-        <Loader2 className="w-10 h-10 animate-spin text-[#1a2c38]" />
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Loader2 className="w-10 h-10 animate-spin text-primary" />
       </div>
     );
   }
@@ -119,7 +124,7 @@ const ProtectedRoute = ({ children }: { children: JSX.Element }) => {
 
 const NavigationHandler = () => {
   const location = useLocation();
-  const hideNavRoutes = ["/auth", "/login", "/welcome", "/403", "/terms", "/admin", "/admin/login", "/admin-auth", "/scan"];
+  const hideNavRoutes = ["/auth", "/login", "/welcome", "/403", "/terms", "/admin", "/admin/login", "/admin-auth", "/scan", "/inscription"];
   const showNav = !hideNavRoutes.some(route => location.pathname.startsWith(route));
   return showNav ? <BottomNav /> : null;
 };
@@ -258,6 +263,8 @@ const AppRoutes = () => (
     <Route path="/auth" element={<Auth />} />
     <Route path="/terms" element={<Terms />} />
     <Route path="/match/:matchId" element={<MatchDetails />} />
+    <Route path="/public/tournaments/:tournoiId/registration" element={<PublicTeamRegistration />} />
+    <Route path="/inscription/:token" element={<PublicTournamentInvite />} />
 
     {/* ── Client (protégées) ── */}
     <Route path="/wallet"       element={<ProtectedRoute><Wallet /></ProtectedRoute>} />
@@ -267,6 +274,7 @@ const AppRoutes = () => (
     <Route path="/coupon"       element={<ProtectedRoute><Coupon /></ProtectedRoute>} />
     <Route path="/tickets"      element={<ProtectedRoute><Tickets /></ProtectedRoute>} />
     <Route path="/bracket"      element={<ProtectedRoute><Bracket /></ProtectedRoute>} />
+    <Route path="/my-teams" element={<ProtectedRoute><MyTeams /></ProtectedRoute>} />
 
     {/* ── Admin (publique) ── */}
     <Route path="/login" element={<LoginAdmin />} />
@@ -291,12 +299,17 @@ const AppRoutes = () => (
     <Route path="/admin/platform/players" element={
       <AdminRoleRoute element={<AdminPlayers platformWide />} roles={["SUPER_ADMIN"]} permission="players:read" />
     } />
-    <Route path="/admin/platform/organization-ranking" element={
-      <AdminRoleRoute element={<OrganizationRanking />} roles={["SUPER_ADMIN"]} permission="platform:manage" />
+    <Route path="/admin/platform/review" element={
+      <AdminRoleRoute element={<CompetitionReviewQueue />} roles={["SUPER_ADMIN"]} permission="platform:manage" />
+    } />
+    <Route path="/admin/registration-requests" element={
+      <AdminRoleRoute element={<RegistrationRequests />} roles={["SUPER_ADMIN", "ORGANISATION"]} permission="tournaments:read" />
+    } />
+    <Route path="/admin/licences" element={
+      <AdminRoleRoute element={<LicenceLookup />} roles={["SUPER_ADMIN", "ORGANISATION"]} permission="players:read" />
     } />
     <Route path="/admin/profile" element={<AdminRoleRoute element={<AdminProfile />} />} />
     <Route path="/admin/users" element={<AdminRoleRoute element={<AdminUsers />} roles={["SUPER_ADMIN"]} permission="users:read" />} />
-    <Route path="/admin/admins" element={<AdminRoleRoute element={<AdminAdmins />} roles={["SUPER_ADMIN"]} permission="platform:manage" />} />
     <Route path="/admin/tickets" element={<AdminRoleRoute element={<AdminTickets />} roles={["SUPER_ADMIN"]} permission="platform:manage" />} />
     <Route path="/admin/transactions" element={<AdminRoleRoute element={<AdminTransactions />} roles={["SUPER_ADMIN"]} permission="platform:manage" />} />
     <Route path="/admin/coupons" element={<AdminRoleRoute element={<AdminCoupons />} permission="coupons:read" />} />
@@ -322,6 +335,7 @@ const AppRoutes = () => (
     <Route path="/admin/tournois/:tournoiId/joueurs" element={<AdminTournamentRoute element={<AdminPlayers />} permission="players:read" />} />
     <Route path="/admin/tournois/:tournoiId/arbitres" element={<AdminTournamentRoute element={<AdminReferees />} permission="referees:read" />} />
     <Route path="/admin/tournois/:tournoiId/informations" element={<AdminTournamentRoute element={<AdminInformations />} permission="tournaments:read" />} />
+    <Route path="/admin/tournois/:tournoiId/operations" element={<AdminTournamentRoute element={<TournamentDecisions />} permission="tournaments:manage" />} />
 
     {/* Legacy : routes sans :tournoiId (compat pages existantes) */}
     <Route path="/admin/matches" element={<AdminRoleRoute element={<AdminMatches />} permission="matches:read" />} />

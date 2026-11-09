@@ -243,7 +243,7 @@ const TransactionForm = ({ isOpen, onClose, onSubmit, initialData, title }: Tran
                 onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
                 className={`w-full pl-9 pr-3 py-2 rounded-lg border ${
                   errors.amount ? 'border-red-300' : 'border-gray-200'
-                } focus:outline-none focus:border-[#006B3F]`}
+                } focus:outline-none focus:border-[hsl(var(--primary))]`}
                 placeholder="Ex: 10000"
               />
             </div>
@@ -263,7 +263,7 @@ const TransactionForm = ({ isOpen, onClose, onSubmit, initialData, title }: Tran
                 onChange={(e) => setFormData({ ...formData, pass: e.target.value })}
                 className={`w-full pl-9 pr-3 py-2 rounded-lg border ${
                   errors.pass ? 'border-red-300' : 'border-gray-200'
-                } focus:outline-none focus:border-[#006B3F]`}
+                } focus:outline-none focus:border-[hsl(var(--primary))]`}
                 placeholder="Mot de passe de confirmation"
               />
             </div>
@@ -292,7 +292,7 @@ const TransactionForm = ({ isOpen, onClose, onSubmit, initialData, title }: Tran
                 onFocus={() => setShowUserDropdown(true)}
                 className={`w-full pl-9 pr-10 py-2 rounded-lg border ${
                   errors.phone ? 'border-red-300' : 'border-gray-200'
-                } focus:outline-none focus:border-[#006B3F]`}
+                } focus:outline-none focus:border-[hsl(var(--primary))]`}
                 autoComplete="off"
               />
               <button
@@ -314,7 +314,7 @@ const TransactionForm = ({ isOpen, onClose, onSubmit, initialData, title }: Tran
                       onClick={() => handleUserSelect(user)}
                       className="w-full px-4 py-2 text-left hover:bg-gray-50 flex items-center gap-3"
                     >
-                      <div className="w-8 h-8 rounded-full bg-[#006B3F]/10 flex items-center justify-center text-xs font-bold text-[#006B3F]">
+                      <div className="w-8 h-8 rounded-full bg-[hsl(var(--primary))]/10 flex items-center justify-center text-xs font-bold text-[hsl(var(--primary))]">
                         {user.initiales || `${user.firstname?.[0] || ''}${user.lastname?.[0] || ''}`}
                       </div>
                       <div>
@@ -357,7 +357,7 @@ const TransactionForm = ({ isOpen, onClose, onSubmit, initialData, title }: Tran
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 text-sm bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors disabled:opacity-50"
+              className="px-4 py-2 text-sm bg-[hsl(var(--primary))] text-white rounded-lg hover:bg-[hsl(var(--primary-hover))] transition-colors disabled:opacity-50"
             >
               {loading ? 'Enregistrement...' : initialData ? 'Modifier' : 'Créer'}
             </button>

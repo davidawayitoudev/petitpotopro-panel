@@ -56,6 +56,9 @@ class PlayerService {
         const player: Player = {
           id: String(nestedPlayer.id ?? registration.id ?? ''),
           name: String(nestedPlayer.name ?? ''),
+          firstname: typeof nestedPlayer.firstName === 'string' ? nestedPlayer.firstName : undefined,
+          lastname: typeof nestedPlayer.lastName === 'string' ? nestedPlayer.lastName : undefined,
+          licenceNo: typeof nestedPlayer.licenceNo === 'string' ? nestedPlayer.licenceNo : undefined,
           age: Number(nestedPlayer.age ?? 0),
           phone: String(nestedPlayer.phone ?? ''),
           avatar: typeof nestedPlayer.avatar === 'string' ? nestedPlayer.avatar : undefined,
@@ -65,7 +68,7 @@ class PlayerService {
             ? {
                 id: String(registration.team.id ?? ''),
                 name: String(registration.team.name ?? ''),
-                logo: registration.team.logo,
+                logo: typeof registration.team.logo === 'string' ? registration.team.logo : undefined,
               }
             : null,
           createdAt: String(nestedPlayer.createdAt ?? ''),

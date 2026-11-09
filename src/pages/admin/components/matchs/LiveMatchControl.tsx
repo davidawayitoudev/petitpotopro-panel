@@ -298,7 +298,7 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
         .lmc-heading { font-family: 'Syne', sans-serif; }
         .lmc-mono { font-family: 'DM Mono', monospace; }
         .lmc-score-num { font-family: 'DM Mono', monospace; font-weight: 700; font-size: 56px; line-height: 1; transition: color 0.3s, transform 0.3s; display: inline-block; }
-        .lmc-score-flash { color: #00C86F !important; transform: scale(1.18) !important; }
+        .lmc-score-flash { color: hsl(var(--primary-light)) !important; transform: scale(1.18) !important; }
         .lmc-ctrl-btn { transition: background 0.15s, transform 0.1s; }
         .lmc-ctrl-btn:hover:not(:disabled) { transform: translateY(-1px); }
         .lmc-ctrl-btn:active:not(:disabled) { transform: scale(0.97); }
@@ -316,7 +316,7 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
         <div className="bg-[#0F172A] px-5 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-[#1E293B] flex items-center justify-center">
-              <Trophy className="w-4 h-4 text-[#00C86F]" />
+              <Trophy className="w-4 h-4 text-[hsl(var(--primary-light))]" />
             </div>
             <div>
               <p className="lmc-heading text-white text-sm font-700 leading-tight">Contrôle en direct</p>
@@ -328,7 +328,7 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
           <div className="flex items-center gap-2">
             {isMatchLive && <LivePulse />}
             <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold ${
-              isConnected ? 'bg-[#00C86F]/15 text-[#00C86F]' : 'bg-red-500/15 text-red-400'
+              isConnected ? 'bg-[hsl(var(--primary-light))]/15 text-[hsl(var(--primary-light))]' : 'bg-red-500/15 text-red-400'
             }`}>
               {isConnected ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
               {isConnected ? 'Connecté' : 'Hors ligne'}
@@ -350,7 +350,7 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
                 <div className="w-14 h-14 rounded-2xl bg-[#0F172A] flex items-center justify-center overflow-hidden">
                   {resolvedHome?.logo
                     ? <img src={resolvedHome.logo} alt={homeTeamName} className="w-10 h-10 object-contain" />
-                    : <span className="lmc-heading text-[#00C86F] text-lg font-800">{homeTeamName.slice(0, 2).toUpperCase()}</span>
+                    : <span className="lmc-heading text-[hsl(var(--primary-light))] text-lg font-800">{homeTeamName.slice(0, 2).toUpperCase()}</span>
                   }
                 </div>
                 <span className="lmc-heading text-white text-sm font-600 text-center leading-tight max-w-[90px]">{homeTeamName}</span>
@@ -374,7 +374,7 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
                 )}
                 <div className="mt-1">
                   {isMatchLive && (
-                    <span className="lmc-mono text-[11px] text-[#00C86F] bg-[#00C86F]/10 px-2 py-0.5 rounded-full">En cours</span>
+                    <span className="lmc-mono text-[11px] text-[hsl(var(--primary-light))] bg-[hsl(var(--primary-light))]/10 px-2 py-0.5 rounded-full">En cours</span>
                   )}
                   {isMatchScheduled && (
                     <span className="lmc-mono text-[11px] text-[#64748B] bg-[#0F172A] px-2 py-0.5 rounded-full">À venir</span>
@@ -390,7 +390,7 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
                 <div className="w-14 h-14 rounded-2xl bg-[#0F172A] flex items-center justify-center overflow-hidden">
                   {resolvedAway?.logo
                     ? <img src={resolvedAway.logo} alt={awayTeamName} className="w-10 h-10 object-contain" />
-                    : <span className="lmc-heading text-[#00C86F] text-lg font-800">{awayTeamName.slice(0, 2).toUpperCase()}</span>
+                    : <span className="lmc-heading text-[hsl(var(--primary-light))] text-lg font-800">{awayTeamName.slice(0, 2).toUpperCase()}</span>
                   }
                 </div>
                 <span className="lmc-heading text-white text-sm font-600 text-center leading-tight max-w-[90px]">{awayTeamName}</span>
@@ -410,7 +410,7 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
                 <button
                   onClick={handleStartMatch}
                   disabled={!isConnected}
-                  className="lmc-ctrl-btn flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#00C86F] text-white text-sm font-600 disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+                  className="lmc-ctrl-btn flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[hsl(var(--primary-light))] text-white text-sm font-600 disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
                   style={{ fontFamily: "'DM Sans', sans-serif", fontWeight: 600 }}
                 >
                   <Play className="w-4 h-4 fill-white" /> Démarrer
@@ -484,7 +484,7 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
                 <button
                   onClick={() => setShowEventForm(true)}
                   disabled={!isConnected}
-                  className="lmc-ctrl-btn w-full py-3 rounded-xl border-2 border-dashed border-gray-200 text-gray-400 hover:border-[#00C86F] hover:text-[#00C86F] text-sm font-500 flex items-center justify-center gap-2 disabled:opacity-40 transition-colors"
+                  className="lmc-ctrl-btn w-full py-3 rounded-xl border-2 border-dashed border-gray-200 text-gray-400 hover:border-[hsl(var(--primary-light))] hover:text-[hsl(var(--primary-light))] text-sm font-500 flex items-center justify-center gap-2 disabled:opacity-40 transition-colors"
                 >
                   <Zap className="w-4 h-4" /> Nouveau but
                 </button>
@@ -514,7 +514,7 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
                     <select
                       value={selectedPlayer}
                       onChange={e => setSelectedPlayer(e.target.value)}
-                      className="lmc-player-select w-full px-3 py-2.5 rounded-xl border border-gray-200 bg-white text-sm text-gray-700 focus:outline-none focus:border-[#00C86F] focus:ring-2 focus:ring-[#00C86F]/10 pr-8"
+                      className="lmc-player-select w-full px-3 py-2.5 rounded-xl border border-gray-200 bg-white text-sm text-gray-700 focus:outline-none focus:border-[hsl(var(--primary-light))] focus:ring-2 focus:ring-[hsl(var(--primary-light))]/10 pr-8"
                     >
                       <option value="">— Sélectionner un joueur —</option>
                       {currentPlayers.map(p => (
@@ -539,7 +539,7 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
                       value={minute}
                       onChange={e => setMinute(e.target.value === '' ? '' : Number(e.target.value))}
                       min="1" max="120"
-                      className="lmc-mono w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 bg-white text-sm focus:outline-none focus:border-[#00C86F] focus:ring-2 focus:ring-[#00C86F]/10"
+                      className="lmc-mono w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 bg-white text-sm focus:outline-none focus:border-[hsl(var(--primary-light))] focus:ring-2 focus:ring-[hsl(var(--primary-light))]/10"
                     />
                   </div>
 
@@ -548,7 +548,7 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
                     <button
                       onClick={handleAddGoal}
                       disabled={!selectedPlayer || !minute}
-                      className="lmc-ctrl-btn flex-1 py-2.5 rounded-xl bg-[#00C86F] text-white text-sm font-600 flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="lmc-ctrl-btn flex-1 py-2.5 rounded-xl bg-[hsl(var(--primary-light))] text-white text-sm font-600 flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
                       style={{ fontFamily: "'DM Sans', sans-serif", fontWeight: 600 }}
                     >
                       <Check className="w-4 h-4" /> Valider le but
@@ -633,7 +633,7 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
                       <span className="text-sm font-600 text-[#0F172A]">{g.player}</span>
                       <span className="text-xs text-gray-400 ml-1.5">· {g.team}</span>
                     </div>
-                    <span className="lmc-mono text-xs text-[#00C86F] font-600 bg-[#00C86F]/10 px-2 py-0.5 rounded-full">{g.minute}'</span>
+                    <span className="lmc-mono text-xs text-[hsl(var(--primary-light))] font-600 bg-[hsl(var(--primary-light))]/10 px-2 py-0.5 rounded-full">{g.minute}'</span>
                     <span className="lmc-mono text-[11px] text-gray-300">{g.time}</span>
                   </div>
                 ))}

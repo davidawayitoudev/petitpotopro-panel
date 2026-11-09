@@ -183,7 +183,7 @@ const PouleForm = ({
                 onChange={e => setFormData({ ...formData, name: e.target.value })}
                 className={`w-full pl-9 pr-3 py-2 rounded-lg border ${
                   errors.name ? "border-red-300" : "border-gray-200"
-                } focus:outline-none focus:border-[#006B3F] focus:ring-2 focus:ring-[#006B3F]/10`}
+                } focus:outline-none focus:border-[hsl(var(--primary))] focus:ring-2 focus:ring-[hsl(var(--primary))]/10`}
                 placeholder="Ex: POULE A"
               />
             </div>
@@ -200,15 +200,15 @@ const PouleForm = ({
 
             {/* Équipes sélectionnées */}
             {selectedTeams.length > 0 && (
-              <div className="mb-3 p-3 bg-[#006B3F]/5 rounded-lg">
-                <p className="text-xs font-medium text-[#006B3F] mb-2">
+              <div className="mb-3 p-3 bg-[hsl(var(--primary))]/5 rounded-lg">
+                <p className="text-xs font-medium text-[hsl(var(--primary))] mb-2">
                   Équipes sélectionnées ({selectedTeams.length}/4) :
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {selectedTeams.map(team => (
                     <span
                       key={team.id}
-                      className="inline-flex items-center gap-1 px-2 py-1 bg-[#006B3F] text-white text-xs rounded-lg"
+                      className="inline-flex items-center gap-1 px-2 py-1 bg-[hsl(var(--primary))] text-white text-xs rounded-lg"
                     >
                       <Users className="w-3 h-3" />
                       {team.name}
@@ -250,11 +250,11 @@ const PouleForm = ({
                     key={team.id}
                     onClick={() => handleTeamToggle(team)}
                     className={`flex items-center justify-between p-3 hover:bg-gray-50 cursor-pointer border-b border-gray-100 last:border-0 ${
-                      formData.equipes.includes(team.id) ? "bg-[#006B3F]/5" : ""
+                      formData.equipes.includes(team.id) ? "bg-[hsl(var(--primary))]/5" : ""
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#006B3F]/10 to-[#00925a]/10 flex items-center justify-center text-[#006B3F] font-bold text-xs border border-gray-200 overflow-hidden">
+                      <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[hsl(var(--primary))]/10 to-[hsl(var(--primary-hover))]/10 flex items-center justify-center text-[hsl(var(--primary))] font-bold text-xs border border-gray-200 overflow-hidden">
                         {team.logo ? (
                           <img
                             src={team.logo}
@@ -273,7 +273,7 @@ const PouleForm = ({
                     <div
                       className={`w-5 h-5 rounded border ${
                         formData.equipes.includes(team.id)
-                          ? "bg-[#006B3F] border-[#006B3F]"
+                          ? "bg-[hsl(var(--primary))] border-[hsl(var(--primary))]"
                           : "border-gray-300"
                       } flex items-center justify-center`}
                     >
@@ -324,7 +324,7 @@ const PouleForm = ({
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 text-sm bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors disabled:opacity-50"
+              className="px-4 py-2 text-sm bg-[hsl(var(--primary))] text-white rounded-lg hover:bg-[hsl(var(--primary-hover))] transition-colors disabled:opacity-50"
             >
               {loading ? "Enregistrement..." : initialData ? "Modifier" : "Créer"}
             </button>

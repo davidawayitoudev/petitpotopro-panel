@@ -1,15 +1,17 @@
 // api/endpoints/organizations.ts
 import api from '../config/axios';
-import { AddOrganizationMemberInput, CreateOrganizationDTO } from '@/data/models/Organization';
+import {
+  AddOrganizationMemberInput,
+  CreateOrganizationDTO,
+  UpdateOrganizationMemberInput,
+} from '@/data/models/Organization';
 import { CreateTournoiDTO, UpdateTournoiDTO } from '@/data/models/Tournoi';
-import { PaginationQuery } from '@/data/models/Pagination';
 
 const ORG_ENDPOINT = '/organizations';
 
 export const organizationEndpoints = {
   // Liste toutes les organisations
   getAll: () => api.get(ORG_ENDPOINT),
-  getRanking: (params: PaginationQuery) => api.get(`${ORG_ENDPOINT}/ranking`, { params }),
 
   // Liste les organisations de l'utilisateur connecté
   getMine: () => api.get(`${ORG_ENDPOINT}/mine`),
@@ -26,6 +28,10 @@ export const organizationEndpoints = {
   // Ajouter un membre à l'organisation
   addMember: (orgId: string, memberData: AddOrganizationMemberInput) =>
     api.post(`${ORG_ENDPOINT}/${orgId}/members`, memberData),
+  updateMember: (orgId: string, memberId: string, data: UpdateOrganizationMemberInput) =>
+    api.patch(`${ORG_ENDPOINT}/${orgId}/members/${memberId}`, data),
+  deactivateMember: (orgId: string, memberId: string) =>
+    api.delete(`${ORG_ENDPOINT}/${orgId}/members/${memberId}`),
 
   // Tournois rattachés à une organisation
   getTournois: (orgId: string) => api.get(`${ORG_ENDPOINT}/${orgId}/tournois`),

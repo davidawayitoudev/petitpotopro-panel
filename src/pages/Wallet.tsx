@@ -193,7 +193,7 @@ export default function Wallet() {
 
   if (contactLoading) {
     return (
-      <div className="min-h-screen bg-[#F4F7FE] flex flex-col items-center justify-center">
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center">
         <Loader2 className="w-10 h-10 animate-spin text-green-600 mb-4" />
         <p className="text-gray-500 font-medium">Chargement de votre portefeuille...</p>
       </div>
@@ -201,13 +201,13 @@ export default function Wallet() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F7FE] pb-24 font-sans animate-in fade-in duration-500">
+    <div className="min-h-screen bg-background pb-24 font-sans animate-in fade-in duration-500">
       <Header showBack title="Mon Portefeuille" subtitle="Dépôts & Retraits" />
       
       <main className="p-4 max-w-md mx-auto space-y-6">
         
         {/* CARTE DE SOLDE PREMIUM */}
-        <div className="bg-gradient-to-br from-[#1a2c38] to-[#2c4a5c] rounded-[2rem] p-6 text-white shadow-xl relative overflow-hidden">
+        <div className="bg-gradient-to-br from-primary to-primary-hover rounded-[2rem] p-6 text-white shadow-xl relative overflow-hidden">
           <div className="absolute -right-4 -top-4 w-32 h-32 bg-white opacity-5 rounded-full blur-2xl"></div>
           <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-green-500 opacity-10 rounded-full blur-3xl"></div>
           
@@ -302,11 +302,11 @@ export default function Wallet() {
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Button onClick={() => openWhatsAppSpecific('97495050', 'RETRAIT')} className="w-full h-12 rounded-xl bg-[#1a2c38] hover:bg-[#2c4a5c] text-white font-bold text-sm flex items-center justify-center gap-2">
+                  <Button onClick={() => openWhatsAppSpecific('97495050', 'RETRAIT')} className="w-full h-12 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-sm flex items-center justify-center gap-2">
                     <MessageCircle className="w-5 h-5" />
                     WhatsApp (97 49 50 50)
                   </Button>
-                  <Button onClick={() => openWhatsAppSpecific('70128888', 'RETRAIT')} className="w-full h-12 rounded-xl bg-[#1a2c38] hover:bg-[#2c4a5c] text-white font-bold text-sm flex items-center justify-center gap-2">
+                  <Button onClick={() => openWhatsAppSpecific('70128888', 'RETRAIT')} className="w-full h-12 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-sm flex items-center justify-center gap-2">
                     <MessageCircle className="w-5 h-5" />
                     WhatsApp (70 12 88 88)
                   </Button>

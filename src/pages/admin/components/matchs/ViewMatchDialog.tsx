@@ -43,8 +43,8 @@ const ViewMatchDialog: React.FC<ViewMatchDialogProps> = ({ isOpen, onClose, matc
         {/* En-tête */}
         <div className="sticky top-0 bg-white border-b border-gray-100 px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#006B3F]/10 flex items-center justify-center">
-              <Trophy className="w-5 h-5 text-[#006B3F]" />
+            <div className="w-10 h-10 rounded-xl bg-[hsl(var(--primary))]/10 flex items-center justify-center">
+              <Trophy className="w-5 h-5 text-[hsl(var(--primary))]" />
             </div>
             <div>
               <h2 className="text-xl font-bold text-[#1E293B]">Détails du match</h2>
@@ -71,15 +71,15 @@ const ViewMatchDialog: React.FC<ViewMatchDialogProps> = ({ isOpen, onClose, matc
           </div>
 
           {/* Carte du score */}
-          <div className="bg-gradient-to-br from-[#006B3F]/5 to-[#00a85a]/5 rounded-2xl p-6 border border-[#006B3F]/10">
+          <div className="bg-gradient-to-br from-[hsl(var(--primary))]/5 to-[hsl(var(--primary-light))]/5 rounded-2xl p-6 border border-[hsl(var(--primary))]/10">
             <div className="flex items-center justify-between">
               {/* Équipe domicile */}
               <div className="text-center flex-1">
-                <div className="w-24 h-24 mx-auto mb-3 rounded-full bg-white shadow-lg border-2 border-[#006B3F]/20 flex items-center justify-center overflow-hidden">
+                <div className="w-24 h-24 mx-auto mb-3 rounded-full bg-white shadow-lg border-2 border-[hsl(var(--primary))]/20 flex items-center justify-center overflow-hidden">
                   {match.homeLogo ? (
                     <img src={match.homeLogo} alt={match.homeName} className="w-16 h-16 object-contain" />
                   ) : (
-                    <span className="text-3xl font-bold text-[#006B3F]">{match.homeName.charAt(0)}</span>
+                    <span className="text-3xl font-bold text-[hsl(var(--primary))]">{match.homeName.charAt(0)}</span>
                   )}
                 </div>
                 <h3 className="font-bold text-[#1E293B] text-lg">{match.homeName}</h3>
@@ -90,7 +90,7 @@ const ViewMatchDialog: React.FC<ViewMatchDialogProps> = ({ isOpen, onClose, matc
               <div className="px-8">
                 {match.etat !== MatchState.A_VENIR ? (
                   <>
-                    <div className="text-5xl font-black text-[#006B3F]">{match.scoreText}</div>
+                    <div className="text-5xl font-black text-[hsl(var(--primary))]">{match.scoreText}</div>
                     {match.scores?.halfTime && (
                       <div className="text-sm text-gray-400 mt-2 text-center">
                         Mi-temps: {match.scores.halfTime.home} - {match.scores.halfTime.away}
@@ -103,7 +103,7 @@ const ViewMatchDialog: React.FC<ViewMatchDialogProps> = ({ isOpen, onClose, matc
                     )}
                   </>
                 ) : (
-                  <div className="text-3xl font-bold text-[#006B3F] bg-[#006B3F]/10 px-6 py-3 rounded-full">
+                  <div className="text-3xl font-bold text-[hsl(var(--primary))] bg-[hsl(var(--primary))]/10 px-6 py-3 rounded-full">
                     VS
                   </div>
                 )}
@@ -111,11 +111,11 @@ const ViewMatchDialog: React.FC<ViewMatchDialogProps> = ({ isOpen, onClose, matc
 
               {/* Équipe extérieur */}
               <div className="text-center flex-1">
-                <div className="w-24 h-24 mx-auto mb-3 rounded-full bg-white shadow-lg border-2 border-[#006B3F]/20 flex items-center justify-center overflow-hidden">
+                <div className="w-24 h-24 mx-auto mb-3 rounded-full bg-white shadow-lg border-2 border-[hsl(var(--primary))]/20 flex items-center justify-center overflow-hidden">
                   {match.awayLogo ? (
                     <img src={match.awayLogo} alt={match.awayName} className="w-16 h-16 object-contain" />
                   ) : (
-                    <span className="text-3xl font-bold text-[#006B3F]">{match.awayName.charAt(0)}</span>
+                    <span className="text-3xl font-bold text-[hsl(var(--primary))]">{match.awayName.charAt(0)}</span>
                   )}
                 </div>
                 <h3 className="font-bold text-[#1E293B] text-lg">{match.awayName}</h3>
@@ -137,23 +137,23 @@ const ViewMatchDialog: React.FC<ViewMatchDialogProps> = ({ isOpen, onClose, matc
           {/* Informations du match */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="bg-gray-50 rounded-xl p-3">
-              <Calendar className="w-4 h-4 text-[#006B3F] mb-1" />
+              <Calendar className="w-4 h-4 text-[hsl(var(--primary))] mb-1" />
               <p className="text-xs text-gray-500">Date</p>
               <p className="font-medium text-[#1E293B] text-sm">{match.dateFormatted}</p>
               <p className="text-xs text-gray-400">{match.timeFormatted}</p>
             </div>
             <div className="bg-gray-50 rounded-xl p-3">
-              <MapPin className="w-4 h-4 text-[#006B3F] mb-1" />
+              <MapPin className="w-4 h-4 text-[hsl(var(--primary))] mb-1" />
               <p className="text-xs text-gray-500">Lieu</p>
               <p className="font-medium text-[#1E293B] text-sm">{match.lieu}</p>
             </div>
             <div className="bg-gray-50 rounded-xl p-3">
-              <Activity className="w-4 h-4 text-[#006B3F] mb-1" />
+              <Activity className="w-4 h-4 text-[hsl(var(--primary))] mb-1" />
               <p className="text-xs text-gray-500">Type</p>
               <p className="font-medium text-[#1E293B] text-sm">{match.typeLabel}</p>
             </div>
             <div className="bg-gray-50 rounded-xl p-3">
-              <Users className="w-4 h-4 text-[#006B3F] mb-1" />
+              <Users className="w-4 h-4 text-[hsl(var(--primary))] mb-1" />
               <p className="text-xs text-gray-500">{match.pouleName ? 'Poule' : 'Journée'}</p>
               <p className="font-medium text-[#1E293B] text-sm">
                 {match.pouleName || `Journée ${match.journee || '-'}`}
@@ -166,7 +166,7 @@ const ViewMatchDialog: React.FC<ViewMatchDialogProps> = ({ isOpen, onClose, matc
             <div className="border border-gray-100 rounded-xl overflow-hidden">
               <div className="bg-gray-50 px-4 py-3 border-b border-gray-100">
                 <h4 className="font-semibold text-[#1E293B] flex items-center gap-2">
-                  <Target className="w-4 h-4 text-[#006B3F]" />
+                  <Target className="w-4 h-4 text-[hsl(var(--primary))]" />
                   Événements du match ({match.events.length})
                 </h4>
               </div>
@@ -199,7 +199,7 @@ const ViewMatchDialog: React.FC<ViewMatchDialogProps> = ({ isOpen, onClose, matc
             <div className="border border-gray-100 rounded-xl overflow-hidden">
               <div className="bg-gray-50 px-4 py-3 border-b border-gray-100">
                 <h4 className="font-semibold text-[#1E293B] flex items-center gap-2">
-                  <Shield className="w-4 h-4 text-[#006B3F]" />
+                  <Shield className="w-4 h-4 text-[hsl(var(--primary))]" />
                   Arbitres
                 </h4>
               </div>
@@ -219,7 +219,7 @@ const ViewMatchDialog: React.FC<ViewMatchDialogProps> = ({ isOpen, onClose, matc
           <div className="grid grid-cols-2 gap-4">
             <div className="bg-gray-50 rounded-xl p-4">
               <div className="flex items-center gap-2 mb-2">
-                <PenTool className="w-4 h-4 text-[#006B3F]" />
+                <PenTool className="w-4 h-4 text-[hsl(var(--primary))]" />
                 <span className="text-sm font-medium text-[#1E293B]">Possession</span>
               </div>
               <div className="space-y-2">
@@ -229,7 +229,7 @@ const ViewMatchDialog: React.FC<ViewMatchDialogProps> = ({ isOpen, onClose, matc
                     <span>52%</span>
                   </div>
                   <div className="w-full bg-gray-200 rounded-full h-1.5">
-                    <div className="bg-[#006B3F] h-1.5 rounded-full" style={{ width: '52%' }} />
+                    <div className="bg-[hsl(var(--primary))] h-1.5 rounded-full" style={{ width: '52%' }} />
                   </div>
                 </div>
                 <div>
@@ -238,7 +238,7 @@ const ViewMatchDialog: React.FC<ViewMatchDialogProps> = ({ isOpen, onClose, matc
                     <span>48%</span>
                   </div>
                   <div className="w-full bg-gray-200 rounded-full h-1.5">
-                    <div className="bg-[#006B3F] h-1.5 rounded-full" style={{ width: '48%' }} />
+                    <div className="bg-[hsl(var(--primary))] h-1.5 rounded-full" style={{ width: '48%' }} />
                   </div>
                 </div>
               </div>
@@ -246,7 +246,7 @@ const ViewMatchDialog: React.FC<ViewMatchDialogProps> = ({ isOpen, onClose, matc
 
             <div className="bg-gray-50 rounded-xl p-4">
               <div className="flex items-center gap-2 mb-2">
-                <Activity className="w-4 h-4 text-[#006B3F]" />
+                <Activity className="w-4 h-4 text-[hsl(var(--primary))]" />
                 <span className="text-sm font-medium text-[#1E293B]">Tirs</span>
               </div>
               <div className="flex justify-between items-center">

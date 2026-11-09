@@ -150,7 +150,7 @@ const AdminForm = ({ isOpen, onClose, onSubmit, initialData, title }: AdminFormP
                 onChange={(e) => setFormData({ ...formData, nom: e.target.value })}
                 className={`w-full pl-9 pr-3 py-2 rounded-lg border ${
                   errors.nom ? 'border-red-300' : 'border-gray-200'
-                } focus:outline-none focus:border-[#006B3F] focus:ring-2 focus:ring-[#006B3F]/10`}
+                } focus:outline-none focus:border-[hsl(var(--primary))] focus:ring-2 focus:ring-[hsl(var(--primary))]/10`}
                 placeholder="Admin Principal"
               />
             </div>
@@ -170,7 +170,7 @@ const AdminForm = ({ isOpen, onClose, onSubmit, initialData, title }: AdminFormP
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                 className={`w-full pl-9 pr-3 py-2 rounded-lg border ${
                   errors.email ? 'border-red-300' : 'border-gray-200'
-                } focus:outline-none focus:border-[#006B3F] focus:ring-2 focus:ring-[#006B3F]/10`}
+                } focus:outline-none focus:border-[hsl(var(--primary))] focus:ring-2 focus:ring-[hsl(var(--primary))]/10`}
                 placeholder="admin@zemoz.com"
               />
             </div>
@@ -191,7 +191,7 @@ const AdminForm = ({ isOpen, onClose, onSubmit, initialData, title }: AdminFormP
                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                 className={`w-full pl-9 pr-3 py-2 rounded-lg border ${
                   errors.password ? 'border-red-300' : 'border-gray-200'
-                } focus:outline-none focus:border-[#006B3F] focus:ring-2 focus:ring-[#006B3F]/10`}
+                } focus:outline-none focus:border-[hsl(var(--primary))] focus:ring-2 focus:ring-[hsl(var(--primary))]/10`}
                 placeholder={initialData ? "Laisser vide pour conserver" : "********"}
               />
             </div>
@@ -213,7 +213,7 @@ const AdminForm = ({ isOpen, onClose, onSubmit, initialData, title }: AdminFormP
                   onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
                   className={`w-full pl-9 pr-3 py-2 rounded-lg border ${
                     errors.confirmPassword ? 'border-red-300' : 'border-gray-200'
-                  } focus:outline-none focus:border-[#006B3F] focus:ring-2 focus:ring-[#006B3F]/10`}
+                  } focus:outline-none focus:border-[hsl(var(--primary))] focus:ring-2 focus:ring-[hsl(var(--primary))]/10`}
                   placeholder="********"
                 />
               </div>
@@ -233,7 +233,7 @@ const AdminForm = ({ isOpen, onClose, onSubmit, initialData, title }: AdminFormP
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 text-sm bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors disabled:opacity-50"
+              className="px-4 py-2 text-sm bg-[hsl(var(--primary))] text-white rounded-lg hover:bg-[hsl(var(--primary-hover))] transition-colors disabled:opacity-50"
             >
               {loading ? 'Enregistrement...' : initialData ? 'Modifier' : 'Créer'}
             </button>

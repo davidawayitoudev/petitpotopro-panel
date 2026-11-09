@@ -4,7 +4,6 @@ import { Mail, Lock as LockIcon, Eye, EyeOff, ChevronRight, AlertCircle } from "
 
 import { useAdminAuth } from "@/contexts/AdminAuthContext";
 import { useAuthStore } from "@/stores/authStore";
-import logo from "../../assets/logo.png";
 
 const LoginAdmin = () => {
   const [showPassword, setShowPassword] = useState(false);
@@ -100,19 +99,19 @@ const LoginAdmin = () => {
         }
 
         .input-group:focus-within {
-          border-color: #006B3F !important;
+          border-color: hsl(var(--primary)) !important;
           box-shadow: 0 0 0 3px rgba(0, 107, 63, 0.08) !important;
         }
 
         .btn-primary {
-          background: linear-gradient(135deg, #006B3F 0%, #00925a 100%);
+          background: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--primary-hover)) 100%);
           box-shadow: 0 4px 12px rgba(0, 107, 63, 0.3);
           transition: all 0.25s ease;
           border: none;
         }
 
         .btn-primary:hover:not(:disabled) {
-          background: linear-gradient(135deg, #007a47 0%, #00a364 100%);
+          background: linear-gradient(135deg, hsl(var(--primary-hover)) 0%, hsl(var(--primary-light)) 100%);
           box-shadow: 0 8px 18px rgba(0, 107, 63, 0.4);
           transform: translateY(-2px);
         }
@@ -125,7 +124,7 @@ const LoginAdmin = () => {
         .btn-primary:disabled {
           opacity: 0.6;
           cursor: not-allowed;
-          background: linear-gradient(135deg, #4a8b6f 0%, #5aa07d 100%);
+          background: linear-gradient(135deg, hsl(var(--primary-light)) 0%, hsl(var(--sand-400)) 100%);
         }
 
         .spinner {
@@ -183,9 +182,9 @@ const LoginAdmin = () => {
         {/* Login Card */}
         <div className="admin-card rounded-2xl p-8 animate-slideUp">
           <div className="flex justify-center mb-6">
-            <img 
-              src={logo} 
-              alt="Zemoz Logo" 
+            <img
+              src="/logo.png"
+              alt="Petitpoto Pro"
               className="h-28 w-auto object-contain"
             />
           </div>
@@ -239,7 +238,7 @@ const LoginAdmin = () => {
                 </label>
                 <Link
                   to="/admin/forgot-password"
-                  className="text-xs text-[#006B3F] font-medium hover:underline"
+                  className="text-xs text-[hsl(var(--primary))] font-medium hover:underline"
                   tabIndex={loading ? -1 : 0}
                 >
                   Mot de passe oublié ?
@@ -276,7 +275,7 @@ const LoginAdmin = () => {
               <input
                 type="checkbox"
                 id="remember"
-                className="w-4 h-4 border-gray-300 rounded text-[#006B3F] focus:ring-[#006B3F] focus:ring-2"
+                className="w-4 h-4 border-gray-300 rounded text-[hsl(var(--primary))] focus:ring-[hsl(var(--primary))] focus:ring-2"
                 disabled={loading}
               />
               <label htmlFor="remember" className="text-sm text-gray-500 cursor-pointer">

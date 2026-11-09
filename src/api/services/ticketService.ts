@@ -119,18 +119,6 @@ class TicketService {
         }
     }
 
-    // Récupérer les tickets d'un utilisateur
-    async getUserTickets(userId: string): Promise<TicketDisplay[]> {
-        try {
-            const response = await ticketEndpoints.getUserTickets(userId);
-            const tickets = response.data.data || response.data;
-            return tickets.map((ticket: Ticket) => transformTicketForDisplay(ticket));
-        } catch (error) {
-            console.error('Erreur chargement tickets utilisateur:', error);
-            throw error;
-        }
-    }
-
     // Scanner un ticket
     async scanTicket(code: string): Promise<{ ticket: Ticket; message: string }> {
         try {
@@ -141,17 +129,6 @@ class TicketService {
             if (axios.isAxiosError(error)) {
                 throw new Error(error.response?.data?.message || 'Ticket invalide');
             }
-            throw error;
-        }
-    }
-
-    // Valider un ticket
-    async validateTicket(id: string): Promise<Ticket> {
-        try {
-            const response = await ticketEndpoints.validateTicket(id);
-            return response.data.data || response.data;
-        } catch (error) {
-            console.error('Erreur validation ticket:', error);
             throw error;
         }
     }

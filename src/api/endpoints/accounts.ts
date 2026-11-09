@@ -1,5 +1,6 @@
 // api/endpoints/accounts.ts
 import api from '../config/axios';
+import { RegisterData } from '@/data/models/admin.auth.type';
 
 const AUTH_ENDPOINT = '/account/auth';
 const ACCOUNTS_ENDPOINT = '/accounts';
@@ -9,7 +10,7 @@ export const accountEndpoints = {
   login: (data: { email?: string; phone?: string; identifier?: string; password: string }) =>
     api.post(`${AUTH_ENDPOINT}/login`, data),
 
-  register: (data: any) =>
+  register: (data: RegisterData) =>
     api.post(`${AUTH_ENDPOINT}/register`, data),
 
   refreshToken: (data: { refresh_token: string }) =>
@@ -18,7 +19,7 @@ export const accountEndpoints = {
   sendOtp: (data: { email?: string; phone?: string }) =>
     api.post(`${AUTH_ENDPOINT}/sendOtp`, data),
 
-  verifyOtp: (data: any) =>
+  verifyOtp: (data: unknown) =>
     api.post(`${AUTH_ENDPOINT}/verifyOtp`, data),
 
   // ── Accounts ──
@@ -31,9 +32,10 @@ export const accountEndpoints = {
   getById: (id: string) =>
     api.get(`${ACCOUNTS_ENDPOINT}/${id}`),
 
-  updateRole: (id: string, role: 'SUPER_ADMIN' | 'ORGANISATION') =>
-    api.patch(`${ACCOUNTS_ENDPOINT}/${id}/role`, { role }),
+  requestPasswordReset: (data: unknown) =>
+    api.post('/forgotpass', data),
 
-  updateStatus: (id: string, status: 'ACTIVE' | 'BLOCKED') =>
-    api.patch(`${ACCOUNTS_ENDPOINT}/${id}/status`, { status }),
+  verifyPasswordResetCode: (data: unknown) =>
+    api.post('/forgotpass/verify-code', data),
+
 };

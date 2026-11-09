@@ -267,7 +267,7 @@ const BetFormModal = ({ isOpen, match, onClose, onSubmit }: BetFormModalProps) =
           {/* Joueurs domicile */}
           {homePlayers.length > 0 && (
             <div>
-              <p className="text-xs font-semibold text-[#006B3F] mb-2">
+              <p className="text-xs font-semibold text-[hsl(var(--primary))] mb-2">
                 {match.homeName}
               </p>
               <div className="space-y-2 max-h-60 overflow-y-auto">
@@ -449,7 +449,7 @@ const BetFormModal = ({ isOpen, match, onClose, onSubmit }: BetFormModalProps) =
             <button
               type="submit"
               disabled={loading || bets.length === 0}
-              className="px-4 py-2 text-sm bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] disabled:opacity-50"
+              className="px-4 py-2 text-sm bg-[hsl(var(--primary))] text-white rounded-lg hover:bg-[hsl(var(--primary-hover))] disabled:opacity-50"
             >
               {loading ? "Création..." : `Créer ${bets.length} bet${bets.length > 1 ? 's' : ''}`}
             </button>

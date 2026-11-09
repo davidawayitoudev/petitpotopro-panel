@@ -1,17 +1,18 @@
 import React, { useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { LayoutGrid, List, Loader2, Plus, Search, UserRound, Users } from 'lucide-react';
+import { Eye, Loader2, MoreHorizontal, Pencil, Plus, Search, Trash2, UserRound, Users } from 'lucide-react';
 import { useAdminAuth } from '@/contexts/AdminAuthContext';
 import { useTournament } from '@/contexts/TournamentContext';
 import {
   useAddOrganizationMember,
+  useDeactivateOrganizationMember,
   useOrganizationMembers,
+  useUpdateOrganizationMember,
 } from '@/hooks/useAdminQueries';
 import { AddOrganizationMemberInput, OrganizationMember } from '@/data/models/Organization';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -24,7 +25,25 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
+import { useClientPagination } from '@/hooks/useClientPagination';
+import ClientPagination from '@/components/ui/ClientPagination';
 
 // ─── Rôles ────────────────────────────────────────────────────────────────────
 
@@ -60,7 +79,6 @@ const RoleBadge: React.FC<{ role: string }> = ({ role }) => (
 const getMemberName = (member: OrganizationMember): string =>
   [member.account?.firstname, member.account?.lastname].filter(Boolean).join(' ').trim()
   || member.account?.email
-  || member.account?.id
   || 'Membre';
 
 const getInitials = (name: string): string =>
@@ -83,8 +101,6 @@ const MemberAvatar: React.FC<{ member: OrganizationMember; name: string }> = ({ 
     </div>
   );
 
-type ViewMode = 'grid' | 'list';
-
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 const OrganizationMembers: React.FC = () => {
@@ -97,13 +113,20 @@ const OrganizationMembers: React.FC = () => {
   const membershipRole = organization?.membershipRole ?? activeOrganization?.membershipRole;
   const canManageMembers = membershipRole === 'OWNER' || membershipRole === 'ADMIN';
   const addMember = useAddOrganizationMember();
+  const updateMember = useUpdateOrganizationMember();
+  const deactivateMember = useDeactivateOrganizationMember();
 
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [accountId, setAccountId] = useState('');
+  const [accountEmail, setAccountEmail] = useState('');
   const [role, setRole] = useState<AddOrganizationMemberInput['role']>('STAFF');
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
-  const [view, setView] = useState<ViewMode>('grid');
+  const [selectedMember, setSelectedMember] = useState<OrganizationMember | null>(null);
+  const [viewMember, setViewMember] = useState<OrganizationMember | null>(null);
+  const [roleDialogOpen, setRoleDialogOpen] = useState(false);
+  const [deactivateDialogOpen, setDeactivateDialogOpen] = useState(false);
+  const [nextRole, setNextRole] = useState<AddOrganizationMemberInput['role']>('STAFF');
+  const [actionError, setActionError] = useState('');
 
   const members = query.data ?? [];
 
@@ -128,19 +151,59 @@ const OrganizationMembers: React.FC = () => {
       })
       .sort((a, b) => roleOrder.indexOf(a.role) - roleOrder.indexOf(b.role));
   }, [members, roleFilter, search]);
+  const pagination = useClientPagination(visibleMembers, `${search}|${roleFilter}`);
+  const paginatedMembers = pagination.paginatedItems;
 
   const handleAddMember = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!orgId || !accountId) return;
+    if (!orgId || !accountEmail) return;
 
     addMember.mutate(
-      { orgId, data: { accountId, role } },
+      { orgId, data: { email: accountEmail.trim(), role } },
       {
         onSuccess: () => {
-          setAccountId('');
+          setAccountEmail('');
           setRole('STAFF');
           setDialogOpen(false);
         },
+      },
+    );
+  };
+
+  const openRoleDialog = (member: OrganizationMember) => {
+    setSelectedMember(member);
+    setNextRole(member.role === 'OWNER' ? 'STAFF' : member.role);
+    setActionError('');
+    setRoleDialogOpen(true);
+  };
+
+  const handleUpdateRole = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!orgId || !selectedMember) return;
+    setActionError('');
+    updateMember.mutate(
+      { orgId, memberId: selectedMember.id, data: { role: nextRole } },
+      {
+        onSuccess: () => {
+          setRoleDialogOpen(false);
+          setSelectedMember(null);
+        },
+        onError: (error) => setActionError(error.message),
+      },
+    );
+  };
+
+  const handleDeactivate = () => {
+    if (!orgId || !selectedMember) return;
+    setActionError('');
+    deactivateMember.mutate(
+      { orgId, memberId: selectedMember.id },
+      {
+        onSuccess: () => {
+          setDeactivateDialogOpen(false);
+          setSelectedMember(null);
+        },
+        onError: (error) => setActionError(error.message),
       },
     );
   };
@@ -164,13 +227,12 @@ const OrganizationMembers: React.FC = () => {
   return (
     <section className="space-y-6">
       {/* En-tête */}
-      <header className="flex flex-wrap items-end justify-between gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <Users className="h-6 w-6 text-primary" />
+          <h1 className="text-2xl font-bold text-[#1E293B]">
             Membres de {organization?.name ?? activeOrganization?.name ?? 'l’organisation'}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-gray-500">
             {query.isLoading
               ? 'Chargement des membres…'
               : `${members.length} membre${members.length === 1 ? '' : 's'}`}
@@ -184,85 +246,63 @@ const OrganizationMembers: React.FC = () => {
         )}
       </header>
 
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          { label: 'Total des membres', value: members.length },
+          { label: 'Administrateurs', value: (roleCounts.OWNER ?? 0) + (roleCounts.ADMIN ?? 0) },
+          { label: 'Gestionnaires', value: roleCounts.MANAGER ?? 0 },
+          { label: 'Membres', value: roleCounts.STAFF ?? 0 },
+        ].map((stat) => (
+          <div key={stat.label} className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+            <p className="mb-1 text-sm text-gray-500">{stat.label}</p>
+            <p className="text-2xl font-bold text-[#1E293B]">{stat.value}</p>
+          </div>
+        ))}
+      </div>
+
       {/* Barre d'outils */}
       {members.length > 0 && (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative min-w-56 max-w-sm flex-1">
+        <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+            <div className="flex flex-wrap items-center gap-2">
+              {filterChips.map((chip) => (
+                <button
+                  key={chip.value}
+                  type="button"
+                  onClick={() => {
+                    setRoleFilter(chip.value);
+                    pagination.resetPage();
+                  }}
+                  className={`rounded-lg px-4 py-2 text-sm font-medium transition-all ${
+                    roleFilter === chip.value
+                      ? 'bg-primary text-white'
+                      : 'text-gray-600 hover:bg-gray-100'
+                  }`}
+                >
+                  {chip.label} ({chip.count})
+                </button>
+              ))}
+            </div>
+            <div className="relative w-full lg:w-72">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  pagination.resetPage();
+                }}
                 placeholder="Rechercher par nom ou e-mail"
                 className="pl-9"
                 aria-label="Rechercher un membre"
               />
             </div>
-            <div
-              className="ml-auto inline-flex rounded-lg border bg-muted/40 p-0.5"
-              role="group"
-              aria-label="Mode d’affichage"
-            >
-              {([
-                { mode: 'grid', icon: LayoutGrid, label: 'Grille' },
-                { mode: 'list', icon: List, label: 'Liste' },
-              ] as const).map(({ mode, icon: Icon, label }) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setView(mode)}
-                  aria-pressed={view === mode}
-                  aria-label={label}
-                  className={cn(
-                    'rounded-md p-1.5 text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                    view === mode && 'bg-background text-foreground shadow-sm',
-                  )}
-                >
-                  <Icon className="h-4 w-4" />
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrer par rôle">
-            {filterChips.map((chip) => (
-              <button
-                key={chip.value}
-                type="button"
-                onClick={() => setRoleFilter(chip.value)}
-                aria-pressed={roleFilter === chip.value}
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  roleFilter === chip.value
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:bg-accent/50',
-                )}
-              >
-                {chip.label}
-                <span className={cn('text-xs', roleFilter === chip.value ? 'opacity-80' : 'opacity-60')}>
-                  {chip.count}
-                </span>
-              </button>
-            ))}
           </div>
         </div>
       )}
 
       {/* Chargement */}
       {query.isLoading && (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {[1, 2, 3, 4, 5, 6].map((item) => (
-            <Card key={item}>
-              <CardContent className="flex items-center gap-3 p-4">
-                <Skeleton className="h-11 w-11 rounded-full" />
-                <div className="flex-1 space-y-2">
-                  <Skeleton className="h-4 w-2/3" />
-                  <Skeleton className="h-3 w-full" />
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        <Card><CardContent className="p-6 text-sm text-muted-foreground">Chargement des membres…</CardContent></Card>
       )}
 
       {/* Erreur */}
@@ -307,59 +347,188 @@ const OrganizationMembers: React.FC = () => {
         </Card>
       )}
 
-      {/* Grille */}
-      {!query.isLoading && !query.isError && visibleMembers.length > 0 && view === 'grid' && (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {visibleMembers.map((member) => {
-            const name = getMemberName(member);
-            const isCurrentUser = member.account?.id === admin?.id;
-            return (
-              <Card key={member.id}>
-                <CardContent className="flex flex-col items-center gap-3 p-5 text-center">
-                  <MemberAvatar member={member} name={name} />
-                  <div className="w-full min-w-0">
-                    <p className="truncate font-semibold">
-                      {name}
-                      {isCurrentUser && <Badge variant="outline" className="ml-2 align-middle text-xs">Vous</Badge>}
-                    </p>
-                    <p className="mt-0.5 truncate text-sm text-muted-foreground">
-                      {member.account?.email ?? '—'}
-                    </p>
-                  </div>
-                  <RoleBadge role={member.role} />
-                </CardContent>
-              </Card>
-            );
-          })}
+      {!query.isLoading && !query.isError && visibleMembers.length > 0 && (
+        <>
+        <div className="overflow-x-auto rounded-xl border border-gray-100 bg-white shadow-sm">
+          <table className="w-full min-w-[900px]">
+            <thead className="bg-gray-50/50">
+              <tr>
+                <th className="px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">Membre</th>
+                <th className="px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">Contact</th>
+                <th className="px-4 py-4 text-center text-xs font-semibold uppercase tracking-wider text-gray-500">Rôle</th>
+                <th className="px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">Date d’ajout</th>
+                <th className="px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider text-gray-500">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {paginatedMembers.map((member) => {
+                const name = getMemberName(member);
+                const isCurrentUser = member.account?.id === admin?.id;
+                const canManageThisMember = canManageMembers && member.role !== 'OWNER';
+                return (
+                  <tr key={member.id} className="transition-colors hover:bg-gray-50/50">
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <MemberAvatar member={member} name={name} />
+                        <div className="min-w-0">
+                          <p className="truncate font-medium">
+                            {name}
+                            {isCurrentUser && <Badge variant="outline" className="ml-2 align-middle text-xs">Vous</Badge>}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-sm">
+                      <p>{member.account?.email ?? '—'}</p>
+                      <p className="text-xs text-muted-foreground">{member.account?.phone ?? '—'}</p>
+                    </td>
+                    <td className="px-4 py-3 text-center"><RoleBadge role={member.role} /></td>
+                    <td className="px-4 py-3 text-sm text-muted-foreground">
+                      {member.createdAt ? new Date(member.createdAt).toLocaleDateString('fr-FR') : '—'}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            aria-label={`Actions pour ${name}`}
+                          >
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => setViewMember(member)}>
+                            <Eye className="mr-2 h-4 w-4" />
+                            Voir les détails
+                          </DropdownMenuItem>
+                          {canManageThisMember && (
+                            <>
+                              <DropdownMenuItem onSelect={() => openRoleDialog(member)}>
+                                <Pencil className="mr-2 h-4 w-4" />
+                                Modifier le rôle
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                className="text-destructive focus:text-destructive"
+                                onSelect={() => {
+                                  setSelectedMember(member);
+                                  setActionError('');
+                                  setDeactivateDialogOpen(true);
+                                }}
+                              >
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                Désactiver le membre
+                              </DropdownMenuItem>
+                            </>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
+        {pagination.totalPages > 1 && (
+          <ClientPagination
+            page={pagination.page}
+            total={pagination.total}
+            totalPages={pagination.totalPages}
+            firstItem={pagination.firstItem}
+            lastItem={pagination.lastItem}
+            itemLabel="membres"
+            onPageChange={pagination.setPage}
+          />
+        )}
+        </>
       )}
 
-      {/* Liste */}
-      {!query.isLoading && !query.isError && visibleMembers.length > 0 && view === 'list' && (
-        <Card>
-          <ul className="divide-y">
-            {visibleMembers.map((member) => {
-              const name = getMemberName(member);
-              const isCurrentUser = member.account?.id === admin?.id;
-              return (
-                <li key={member.id} className="flex items-center gap-3 px-4 py-3">
-                  <MemberAvatar member={member} name={name} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">
-                      {name}
-                      {isCurrentUser && <span className="ml-2 text-xs font-normal text-muted-foreground">(vous)</span>}
-                    </p>
-                    {member.account?.email && (
-                      <p className="truncate text-sm text-muted-foreground">{member.account.email}</p>
-                    )}
-                  </div>
-                  <RoleBadge role={member.role} />
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
-      )}
+      <Dialog open={Boolean(viewMember)} onOpenChange={(open) => !open && setViewMember(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Détails du membre</DialogTitle>
+            <DialogDescription>Informations du compte dans cette organisation.</DialogDescription>
+          </DialogHeader>
+          {viewMember && (
+            <div className="flex items-start gap-4 py-2">
+              <MemberAvatar member={viewMember} name={getMemberName(viewMember)} />
+              <div className="min-w-0 space-y-2 text-sm">
+                <p className="font-semibold">{getMemberName(viewMember)}</p>
+                <p className="break-all text-muted-foreground">{viewMember.account?.email ?? 'E-mail non renseigné'}</p>
+                <p className="text-muted-foreground">{viewMember.account?.phone ?? 'Téléphone non renseigné'}</p>
+                <RoleBadge role={viewMember.role} />
+                <p className="text-xs text-muted-foreground">
+                  Membre depuis {viewMember.createdAt ? new Date(viewMember.createdAt).toLocaleDateString('fr-FR') : 'date inconnue'}
+                </p>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setViewMember(null)}>Fermer</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={roleDialogOpen} onOpenChange={setRoleDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Modifier le rôle</DialogTitle>
+            <DialogDescription>
+              Choisissez le rôle de {selectedMember ? getMemberName(selectedMember) : 'ce membre'} dans l’organisation.
+            </DialogDescription>
+          </DialogHeader>
+          <form className="space-y-4" onSubmit={handleUpdateRole}>
+            <div className="space-y-2">
+              <Label htmlFor="organization-member-edit-role">Rôle</Label>
+              <Select value={nextRole} onValueChange={(value) => setNextRole(value as AddOrganizationMemberInput['role'])}>
+                <SelectTrigger id="organization-member-edit-role"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="STAFF">Membre</SelectItem>
+                  <SelectItem value="MANAGER">Gestionnaire</SelectItem>
+                  <SelectItem value="ADMIN">Administrateur</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {actionError && <p role="alert" className="text-sm text-destructive">{actionError}</p>}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setRoleDialogOpen(false)}>Annuler</Button>
+              <Button type="submit" disabled={updateMember.isPending}>
+                {updateMember.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Enregistrer
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={deactivateDialogOpen} onOpenChange={setDeactivateDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Désactiver ce membre ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {selectedMember
+                ? `${getMemberName(selectedMember)} perdra son accès à cette organisation.`
+                : 'Ce membre perdra son accès à cette organisation.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {actionError && <p role="alert" className="text-sm text-destructive">{actionError}</p>}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deactivateMember.isPending}>Annuler</AlertDialogCancel>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleDeactivate}
+              disabled={deactivateMember.isPending}
+            >
+              {deactivateMember.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Désactiver
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Dialogue d'ajout */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -372,12 +541,13 @@ const OrganizationMembers: React.FC = () => {
           </DialogHeader>
           <form className="space-y-4" onSubmit={handleAddMember}>
             <div className="space-y-2">
-              <Label htmlFor="organization-member-account">Identifiant du compte</Label>
+              <Label htmlFor="organization-member-email">E-mail du compte</Label>
               <Input
-                id="organization-member-account"
-                value={accountId}
-                onChange={(event) => setAccountId(event.target.value)}
-                placeholder="UUID du compte"
+                id="organization-member-email"
+                type="email"
+                value={accountEmail}
+                onChange={(event) => setAccountEmail(event.target.value)}
+                placeholder="nom@exemple.com"
                 required
                 autoFocus
               />
@@ -405,7 +575,7 @@ const OrganizationMembers: React.FC = () => {
               <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
                 Annuler
               </Button>
-              <Button type="submit" disabled={!accountId || addMember.isPending}>
+              <Button type="submit" disabled={!accountEmail || addMember.isPending}>
                 {addMember.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Ajouter
               </Button>

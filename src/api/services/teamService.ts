@@ -140,16 +140,6 @@ class TeamService {
     }
   }
 
-  async getTeamPlayers(teamId: string) {
-    try {
-      const response = await teamEndpoints.getPlayers(teamId);
-      return response.data.data || response.data;
-    } catch (error) {
-      console.error('Erreur chargement joueurs:', error);
-      throw error;
-    }
-  }
-
   calculateGlobalStats(teams: TeamDisplay[]) {
     const totalTeams = teams.length;
     const totalPoints = teams.reduce((sum, team) => sum + team.points, 0);

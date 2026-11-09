@@ -76,7 +76,7 @@ const DeleteTeamModal = ({ isOpen, onClose, onConfirm, team }: DeleteTeamModalPr
             </div>
             <div>
               <span className="text-gray-500">Points:</span>
-              <span className="ml-2 font-medium text-[#006B3F]">{team.points}</span>
+              <span className="ml-2 font-medium text-[hsl(var(--primary))]">{team.points}</span>
             </div>
             <div>
               <span className="text-gray-500">Matchs:</span>

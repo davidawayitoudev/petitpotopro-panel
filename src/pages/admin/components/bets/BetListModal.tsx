@@ -48,7 +48,7 @@ const BetListModal = ({
           {/* Stats rapides */}
           <div className="grid grid-cols-3 gap-4 mb-6">
             <div className="bg-gray-50 rounded-lg p-3 text-center">
-              <p className="text-2xl font-bold text-[#006B3F]">{bets.length}</p>
+              <p className="text-2xl font-bold text-[hsl(var(--primary))]">{bets.length}</p>
               <p className="text-xs text-gray-500">Total paris</p>
             </div>
             <div className="bg-gray-50 rounded-lg p-3 text-center">
@@ -73,7 +73,7 @@ const BetListModal = ({
           {/* Liste des paris */}
           {loading ? (
             <div className="text-center py-12">
-              <div className="w-12 h-12 border-4 border-[#006B3F] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+              <div className="w-12 h-12 border-4 border-[hsl(var(--primary))] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
               <p className="text-gray-500">Chargement des paris...</p>
             </div>
           ) : bets.length === 0 ? (
@@ -181,7 +181,7 @@ const BetCard = ({
             className="flex-1 min-w-[80px] p-2 bg-gray-50 rounded-lg text-center"
           >
             <p className="text-xs text-gray-500">{option.label}</p>
-            <p className="text-sm font-bold text-[#006B3F]">{option.value.toFixed(2)}</p>
+            <p className="text-sm font-bold text-[hsl(var(--primary))]">{option.value.toFixed(2)}</p>
           </div>
         ))}
       </div>

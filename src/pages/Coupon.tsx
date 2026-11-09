@@ -102,13 +102,13 @@ const Coupon = () => {
   const dynamicTransform = swipeOffset !== 0 ? `translateY(${swipeOffset}px)` : '';
 
   return (
-    <div className="min-h-screen bg-[#F4F7FE] pb-[400px] font-sans animate-in fade-in duration-500">
+    <div className="min-h-screen bg-background pb-[400px] font-sans animate-in fade-in duration-500">
       <Header showBack title="Coupon" subtitle="Validation du ticket" />
       
       <div className="container mx-auto px-4 py-4 max-w-md">
         
         {/* HEADER PREMIUM */}
-        <div className="bg-[#1a2c38] rounded-3xl p-5 text-white shadow-lg mb-6 flex items-center justify-between">
+        <div className="bg-primary rounded-3xl p-5 text-white shadow-lg mb-6 flex items-center justify-between">
           <div className="flex items-center gap-4">
             <div className="border border-white/20 p-2.5 rounded-xl">
               <Ticket className="w-8 h-8 text-white" />
@@ -211,7 +211,7 @@ const Coupon = () => {
                 </div>
               </div>
               {!isExpanded && (
-                <Button className="bg-[#24a852] hover:bg-[#1d8b43] text-white font-bold px-8 h-12 rounded-xl shadow-lg" onClick={(e) => { e.stopPropagation(); setIsExpanded(true); }}>
+                <Button className="bg-[hsl(var(--primary))] hover:bg-[hsl(var(--primary))] text-white font-bold px-8 h-12 rounded-xl shadow-lg" onClick={(e) => { e.stopPropagation(); setIsExpanded(true); }}>
                   Parier
                 </Button>
               )}
@@ -227,7 +227,7 @@ const Coupon = () => {
                 </div>
               )}
               <div className="flex gap-2 mt-2 mb-3">
-                <div className="flex-1 flex items-center bg-gray-100 rounded-xl px-1 h-[60px] border border-transparent focus-within:border-[#24a852] focus-within:bg-white transition-all">
+                <div className="flex-1 flex items-center bg-gray-100 rounded-xl px-1 h-[60px] border border-transparent focus-within:border-[hsl(var(--primary))] focus-within:bg-white transition-all">
                   <Input
                     type="text"
                     value={amount ? parseInt(amount).toLocaleString() : ''}
@@ -241,7 +241,7 @@ const Coupon = () => {
                   </div>
                 </div>
                 <Button 
-                  className="bg-[#24a852] hover:bg-[#1d8b43] text-white font-bold h-[60px] px-8 rounded-xl text-lg shadow-lg"
+                  className="bg-[hsl(var(--primary))] hover:bg-[hsl(var(--primary))] text-white font-bold h-[60px] px-8 rounded-xl text-lg shadow-lg"
                   disabled={numericAmount < 90 || isPlacing || selections.length < 2}
                   onClick={handlePlaceBet}
                 >
@@ -252,12 +252,12 @@ const Coupon = () => {
               <div className="text-[11px] text-gray-400 mb-4 px-2 font-medium">90 F - 11 900 000 F</div>
               <div className="flex items-center gap-1.5 mb-5 px-1">
                 <span className="text-gray-800 font-bold text-sm">Gains potentiels:</span>
-                <span className="text-[#24a852] font-black text-sm">{potentialWin.toLocaleString()} F</span>
+                <span className="text-[hsl(var(--primary))] font-black text-sm">{potentialWin.toLocaleString()} F</span>
               </div>
 
               <div className="flex justify-between items-center mb-5 px-1">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-green-50 text-[#24a852] rounded-full flex items-center justify-center font-bold text-xl">+</div>
+                  <div className="w-10 h-10 bg-green-50 text-[hsl(var(--primary))] rounded-full flex items-center justify-center font-bold text-xl">+</div>
                   <div>
                     <div className="text-xs text-gray-500 font-medium">Solde</div>
                     <div className="font-bold text-sm text-gray-900">{balance.toLocaleString()} F</div>

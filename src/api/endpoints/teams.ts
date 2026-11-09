@@ -1,6 +1,7 @@
 // api/endpoints/teams.ts — enrichi avec tournoiId
 import api from '../config/axios';
 import { PaginationQuery } from '@/data/models/Pagination';
+import { Team } from '@/data/models/Team';
 
 const TEAMS_ENDPOINT = '/teams';
 type TeamListQuery = Partial<PaginationQuery>;
@@ -38,12 +39,8 @@ export const teamEndpoints = {
   delete: (id: string, params?: { tournoiId?: string }) =>
     api.delete(`${TEAMS_ENDPOINT}/${id}`, { params }),
 
-  // Récupérer les joueurs d'une équipe
-  getPlayers: (teamId: string) =>
-    api.get(`${TEAMS_ENDPOINT}/${teamId}/joueurs`),
-
   // Mettre à jour les statistiques d'une équipe
-  updateStats: (id: string, stats: any) =>
+  updateStats: (id: string, stats: Partial<Pick<Team, 'points' | 'matchJoues' | 'butMarques' | 'butConcedes'>>) =>
     api.patch(`${TEAMS_ENDPOINT}/${id}/stats`, stats),
 
   // Rechercher des équipes

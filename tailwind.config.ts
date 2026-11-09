@@ -1,5 +1,33 @@
 import type { Config } from "tailwindcss";
 
+const sandPalette = {
+	50: 'hsl(var(--sand-50))',
+	100: 'hsl(var(--sand-100))',
+	200: 'hsl(var(--sand-200))',
+	300: 'hsl(var(--sand-300))',
+	400: 'hsl(var(--sand-400))',
+	500: 'hsl(var(--sand-500))',
+	600: 'hsl(var(--sand-600))',
+	700: 'hsl(var(--sand-700))',
+	800: 'hsl(var(--sand-800))',
+	900: 'hsl(var(--sand-900))',
+	950: 'hsl(var(--sand-950))',
+};
+
+const greenPalette = {
+	50: 'hsl(138 76% 97%)',
+	100: 'hsl(140 70% 93%)',
+	200: 'hsl(141 64% 86%)',
+	300: 'hsl(142 58% 74%)',
+	400: 'hsl(142 55% 57%)',
+	500: 'hsl(142 60% 42%)',
+	600: 'hsl(143 64% 32%)',
+	700: 'hsl(145 62% 23%)',
+	800: 'hsl(146 58% 18%)',
+	900: 'hsl(147 53% 13%)',
+	950: 'hsl(150 45% 8%)',
+};
+
 export default {
 	darkMode: ["class"],
 	content: [
@@ -19,6 +47,9 @@ export default {
 		},
 		extend: {
 			colors: {
+				sand: sandPalette,
+				green: greenPalette,
+				emerald: greenPalette,
 				border: 'hsl(var(--border))',
 				input: 'hsl(var(--input))',
 				ring: 'hsl(var(--ring))',

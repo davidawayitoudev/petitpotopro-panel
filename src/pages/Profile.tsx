@@ -176,8 +176,8 @@ const Profile = () => {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-[#F4F7FE] flex flex-col items-center justify-center">
-        <Loader2 className="w-10 h-10 animate-spin text-[#1a2c38] mb-4" />
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center">
+        <Loader2 className="w-10 h-10 animate-spin text-primary mb-4" />
         <p className="text-gray-500 font-medium">Chargement de votre profil...</p>
       </div>
     );
@@ -189,21 +189,21 @@ const Profile = () => {
 
   return (
     <WalletProvider>
-      <div className="min-h-screen bg-[#F4F7FE] pb-24 font-sans animate-in fade-in duration-500">
+      <div className="min-h-screen bg-background pb-24 font-sans animate-in fade-in duration-500">
         <Header showBack title="Mon Compte" subtitle="Paramètres du profil" />
         
         <main className="container mx-auto px-4 py-6">
           <div className="max-w-xl mx-auto space-y-6">
             
             {/* HERO HEADER PROFIL */}
-            <div className="bg-gradient-to-br from-[#1a2c38] to-[#2c4a5c] rounded-[2rem] p-8 text-white shadow-xl relative overflow-hidden flex flex-col items-center text-center">
+            <div className="bg-gradient-to-br from-primary to-primary-hover rounded-[2rem] p-8 text-white shadow-xl relative overflow-hidden flex flex-col items-center text-center">
               <div className="absolute -right-4 -top-4 w-32 h-32 bg-white opacity-5 rounded-full blur-2xl"></div>
               <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-blue-500 opacity-10 rounded-full blur-3xl"></div>
               
               <div className="relative z-10">
                 <Avatar className="h-24 w-24 border-4 border-white/20 shadow-xl mb-4 mx-auto">
                   <AvatarImage src={(user as any)?.user_metadata?.avatar_url || (user as any)?.avatar_url} />
-                  <AvatarFallback className="bg-white text-[#1a2c38] text-3xl font-black">
+                  <AvatarFallback className="bg-white text-primary text-3xl font-black">
                     {user?.firstname?.[0]?.toUpperCase() || 'U'}
                     {user?.lastname?.[0]?.toUpperCase()}
                   </AvatarFallback>
@@ -286,7 +286,7 @@ const Profile = () => {
                   <Button 
                     onClick={updateProfile} 
                     disabled={!hasProfileChanges || updatingProfile} 
-                    className={`w-full h-12 rounded-xl font-bold transition-all ${hasProfileChanges ? 'bg-[#1a2c38] hover:bg-[#2c4a5c] text-white shadow-md' : 'bg-gray-100 text-gray-400'}`}
+                    className={`w-full h-12 rounded-xl font-bold transition-all ${hasProfileChanges ? 'bg-primary hover:bg-primary-hover text-white shadow-md' : 'bg-gray-100 text-gray-400'}`}
                   >
                     {updatingProfile ? <Loader2 className="w-5 h-5 animate-spin" /> : "Mettre à jour mes informations"}
                   </Button>
@@ -357,7 +357,7 @@ const Profile = () => {
                   <Button 
                     onClick={updatePassword} 
                     disabled={!hasPasswordChanges || updating} 
-                    className={`w-full mt-2 h-12 rounded-xl font-bold transition-all ${hasPasswordChanges ? 'bg-[#1a2c38] hover:bg-[#2c4a5c] text-white shadow-md' : 'bg-gray-100 text-gray-400'}`}
+                    className={`w-full mt-2 h-12 rounded-xl font-bold transition-all ${hasPasswordChanges ? 'bg-primary hover:bg-primary-hover text-white shadow-md' : 'bg-gray-100 text-gray-400'}`}
                   >
                     {updating ? <Loader2 className="w-5 h-5 animate-spin" /> : "Modifier le mot de passe"}
                   </Button>

@@ -158,10 +158,10 @@
 //           *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 //           :root {
-//             --brand:        #00623A;
-//             --brand-mid:    #007B48;
-//             --brand-light:  #E6F4EE;
-//             --brand-faint:  #F2FAF6;
+//             --brand:        hsl(var(--primary));
+//             --brand-mid:    hsl(var(--primary-hover));
+//             --brand-light:  hsl(var(--sand-100));
+//             --brand-faint:  hsl(var(--sand-50));
 //             --accent:       #F5C800;
 //             --surface:      #FFFFFF;
 //             --surface-2:    #F7F8FA;
@@ -543,6 +543,8 @@ import {
   X,
   Building2,
   UserRound,
+  Check,
+  BadgeCheck,
   LucideIcon,
 } from "lucide-react";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
@@ -725,6 +727,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
         { label: "Équipes", path: `/admin/tournois/${activeTournoi.id}/equipes`, icon: Trophy },
         { label: "Poules", path: `/admin/tournois/${activeTournoi.id}/poules`, icon: LayoutGrid },
         { label: "Joueurs", path: `/admin/tournois/${activeTournoi.id}/joueurs`, icon: UserCircle },
+        { label: "Transferts", path: `/admin/tournois/${activeTournoi.id}/operations`, icon: Check },
         { label: "Arbitres", path: `/admin/tournois/${activeTournoi.id}/arbitres`, icon: Gavel },
         { label: "Informations", path: `/admin/tournois/${activeTournoi.id}/informations`, icon: Newspaper },
       ];
@@ -740,7 +743,9 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
         items: [
           { label: "Toutes les équipes", path: "/admin/platform/teams", icon: Trophy },
           { label: "Tous les joueurs", path: "/admin/platform/players", icon: UserRound },
-          { label: "Classement", path: "/admin/platform/organization-ranking", icon: Award },
+          { label: "Revue plateforme", path: "/admin/platform/review", icon: BadgeCheck },
+          { label: "Demandes d’inscription", path: "/admin/registration-requests", icon: Ticket },
+          { label: "Vérifier une licence", path: "/admin/licences", icon: BadgeCheck },
         ],
       });
       groups.push({
@@ -759,6 +764,8 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
         items: [
           { label: "Coupons", path: "/admin/coupons", icon: Tag },
           { label: "Coupons de tournoi", path: "/admin/tournoi-coupons", icon: ScrollText },
+          { label: "Demandes d’inscription", path: "/admin/registration-requests", icon: Ticket },
+          { label: "Vérifier une licence", path: "/admin/licences", icon: BadgeCheck },
         ],
       });
     }
@@ -774,6 +781,10 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
       if (path.includes("/poules")) return "groups:read";
       if (path.includes("/joueurs")) return "players:read";
       if (path.includes("/arbitres")) return "referees:read";
+      if (path === "/admin/registration-requests") return "tournaments:read";
+      if (path === "/admin/licences") return "players:read";
+      if (path.endsWith("/operations")) return "tournaments:manage";
+      if (path === "/admin/platform/review") return "platform:manage";
       if (path === "/admin/users") return "users:read";
       if (path === "/admin/platform/teams") return "teams:read";
       if (path === "/admin/platform/players") return "players:read";
@@ -814,10 +825,10 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
           *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
           :root {
-            --brand:        #00623A;
-            --brand-mid:    #007B48;
-            --brand-light:  #E6F4EE;
-            --brand-faint:  #F2FAF6;
+            --brand:        hsl(var(--primary));
+            --brand-mid:    hsl(var(--primary-hover));
+            --brand-light:  hsl(var(--sand-100));
+            --brand-faint:  hsl(var(--sand-50));
             --accent:       #F5C800;
             --surface:      #FFFFFF;
             --surface-2:    #F7F8FA;
@@ -895,6 +906,10 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
             display: flex; align-items: center; justify-content: center;
           }
           .al-brand__mark svg { color: #fff; width: 15px; height: 15px; }
+          .al-brand__logo {
+            display: block; width: 132px; height: 40px; flex-shrink: 0;
+            object-fit: contain; object-position: left center;
+          }
           .al-brand__name {
             font-size: 14px; font-weight: 600; color: var(--text-1);
             letter-spacing: -0.02em; white-space: nowrap;
@@ -1124,12 +1139,9 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
           >
             {/* Brand */}
             <div className="al-brand">
-              <div className="al-brand__mark">
-                <Trophy />
-              </div>
+              <img className="al-brand__logo" src="/logo.png" alt="Petitpoto Pro" />
               {(!collapsed || isMobile) && (
                 <>
-                  <span className="al-brand__name">Petitpoto</span>
                   <span className="al-brand__badge">Admin</span>
                 </>
               )}
@@ -1252,7 +1264,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
                     <p className="text-[10px] uppercase tracking-wide text-slate-400">
                       {role === "ORGANISATION" ? "Solde organisation" : "Revenus plateforme"}
                     </p>
-                    <p className="mt-0.5 text-sm font-semibold tabular-nums text-[#22E58B]">
+                    <p className="mt-0.5 text-sm font-semibold tabular-nums text-[hsl(var(--primary-light))]">
                       {dashboardBalanceLoading
                         ? "Chargement…"
                         : dashboardBalance !== undefined

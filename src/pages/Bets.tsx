@@ -132,13 +132,13 @@ export default function Bets() {
   const roi = totalStaked > 0 ? ((realNetProfit / totalStaked) * 100).toFixed(1) : '0.0';
 
   return (
-      <div className="min-h-screen bg-[#F4F7FE] pb-24 font-sans animate-in fade-in duration-500">
+      <div className="min-h-screen bg-background pb-24 font-sans animate-in fade-in duration-500">
         <Header showBack title="Mes Paris" subtitle="Historique & Statistiques" />
         
         <main className="p-4 max-w-md mx-auto space-y-6">
           
           {/* CARTE DE STATISTIQUES PREMIUM */}
-          <div className="bg-gradient-to-br from-[#1a2c38] to-[#2c4a5c] rounded-[2rem] p-6 text-white shadow-xl relative overflow-hidden">
+          <div className="bg-gradient-to-br from-primary to-primary-hover rounded-[2rem] p-6 text-white shadow-xl relative overflow-hidden">
             <div className="absolute -right-4 -top-4 w-32 h-32 bg-white opacity-5 rounded-full blur-2xl"></div>
             <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-blue-500 opacity-10 rounded-full blur-3xl"></div>
 

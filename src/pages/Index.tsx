@@ -18,7 +18,23 @@ const Index = () => {
   const [currentTime, setCurrentTime] = useState(Date.now());
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { lastMatchUpdate } = useWebSocket();
+  const { matchesById, subscribeMatch, subscribeTournament } = useWebSocket();
+  const matchSubscriptionKey = initialMatches
+    .map((match) => (typeof match.id === 'string' ? match.id : ''))
+    .filter(Boolean)
+    .sort()
+    .join('|');
+  const tournamentSubscriptionKey = initialMatches
+    .map((match) => {
+      const tournoi = match.tournoi ?? match.tournament;
+      if (typeof match.tournoiId === 'string') return match.tournoiId;
+      if (typeof match.tournamentId === 'string') return match.tournamentId;
+      if (typeof tournoi === 'string') return tournoi;
+      return typeof tournoi?.id === 'string' ? tournoi.id : '';
+    })
+    .filter(Boolean)
+    .sort()
+    .join('|');
 
   // Parseur ultra-robuste pour gérer toutes les imbrications { odds: "{...}" } de l'API
   const parseOdds = (oddsData: any) => {
@@ -152,23 +168,22 @@ const Index = () => {
 
   // Mettre à jour les matchs en temps réel à l'aide des WebSockets
   useEffect(() => {
-    if (!lastMatchUpdate) return;
-    const updateData = lastMatchUpdate as any;
-    const updateId = updateData.id || updateData.matchId;
-
-    setInitialMatches(prev => prev.map(m => {
-      if (String(m.id) === String(updateId)) {
-        return {
-          ...m,
-          etat: updateData.etat ?? m.etat,
-          scores: updateData.scores ?? m.scores,
-          events: updateData.events ?? m.events,
-          minute: updateData.minute ?? m.minute
-        };
-      }
-      return m;
+    setInitialMatches((current) => current.map((match) => {
+      const update = matchesById[String(match.id)];
+      return update ? { ...match, ...update } : match;
     }));
-  }, [lastMatchUpdate]);
+  }, [matchesById]);
+
+  useEffect(() => {
+    const matchIds = matchSubscriptionKey ? matchSubscriptionKey.split('|') : [];
+    const tournoiIds = tournamentSubscriptionKey ? tournamentSubscriptionKey.split('|') : [];
+    const unsubscribeMatches = subscribeMatch(matchIds);
+    const unsubscribeTournaments = subscribeTournament(tournoiIds);
+    return () => {
+      unsubscribeMatches();
+      unsubscribeTournaments();
+    };
+  }, [matchSubscriptionKey, tournamentSubscriptionKey, subscribeMatch, subscribeTournament]);
 
   useEffect(() => {
     const fetchMatches = async () => {
@@ -236,13 +251,13 @@ const Index = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#f0f2f5] pb-32 font-sans animate-in fade-in duration-500">
+    <div className="min-h-screen bg-background pb-32 font-sans animate-in fade-in duration-500">
       <Header onSearch={user ? setSearchQuery : undefined} />
 
       <div className="container mx-auto max-w-md px-3 mt-4">
         {!user && (
           <div className="mb-4">
-            <Button onClick={() => navigate('/auth')} className="w-full bg-[#1e9647] hover:bg-[#18803a] text-white font-bold shadow-sm h-12 rounded-xl">
+            <Button onClick={() => navigate('/auth')} className="w-full bg-[hsl(var(--primary))] hover:bg-[hsl(var(--primary))] text-white font-bold shadow-sm h-12 rounded-xl">
               Se connecter pour parier
             </Button>
           </div>
@@ -306,7 +321,7 @@ const Index = () => {
 
             <div className="pt-4">
               <div className="flex items-center gap-2 px-1 mb-3">
-                <Calendar className="w-4 h-4 text-[#1a2c38]" />
+                <Calendar className="w-4 h-4 text-primary" />
                 <h2 className="font-black text-gray-900 uppercase text-sm tracking-widest">À Venir</h2>
               </div>
               {Object.keys(groupedUpcomingMatches).length > 0 ? (
@@ -330,7 +345,7 @@ const Index = () => {
             {/* NOUVEAU : Section des matchs terminés */}
             <div className="pt-4">
               <div className="flex items-center gap-2 px-1 mb-3">
-                <History className="w-4 h-4 text-[#1a2c38]" />
+                <History className="w-4 h-4 text-primary" />
                 <h2 className="font-black text-gray-900 uppercase text-sm tracking-widest">Terminés Récemment</h2>
               </div>
               <div className="space-y-3">

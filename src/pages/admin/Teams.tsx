@@ -1,12 +1,11 @@
 // AdminTeams.tsx - Version avec useAdminToast()
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
-  Search, Plus, Edit, Trash2, Trophy,
-  ChevronLeft, ChevronRight, TrendingUp, Target,
-  Shield, Award, X, ArrowUpDown, ArrowUp, ArrowDown, Archive, RotateCcw
+  Search, Plus, Edit, Trash2, Trophy, Users,
+  ChevronLeft, ChevronRight, Shield, X, ArrowUp, ArrowDown, Archive, RotateCcw
 } from "lucide-react";
 import { LoadingData } from "@/components/ui/LoadingData";
-import { useTeams } from "@/hooks/useAdminQueries";
+import { usePlayers, useTeams } from "@/hooks/useAdminQueries";
 import teamService from "@/api/services/teamService";
 import { TeamDisplay } from "@/data/models/Team";
 import CreateTeamModal from "./components/teams/CreateTeamModal";
@@ -31,7 +30,7 @@ const css = `
   }
 
   /* ── table ── */
-  .at-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .at-table { width: 100%; min-width: 900px; border-collapse: collapse; table-layout: fixed; }
 
   .at-thead { background: #F7F8FA; }
   .at-th {
@@ -39,8 +38,10 @@ const css = `
     font-size: 10.5px; font-weight: 600;
     color: #8C919E; text-transform: uppercase; letter-spacing: 0.08em;
     border-bottom: 1px solid #E8EAED;
-    white-space: nowrap; user-select: none;
+    white-space: nowrap; user-select: none; text-align: left;
   }
+  .at-th.center { text-align: center; }
+  .at-th.right { text-align: right; }
   .at-th.sortable { cursor: pointer; }
   .at-th.sortable:hover { color: #4B5260; }
   .at-th-inner { display: flex; align-items: center; gap: 4px; }
@@ -72,43 +73,6 @@ const css = `
   .at-logo img { width: 100%; height: 100%; object-fit: contain; }
   .at-team-name { font-size: 12.5px; font-weight: 600; color: #111318; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .at-team-name.deleted { color: #9CA3AF; text-decoration: line-through; }
-
-  /* ── stat badges ── */
-  .at-pts {
-    display: inline-flex; align-items: center; justify-content: center;
-    min-width: 28px; height: 22px; padding: 0 6px;
-    border-radius: 6px; background: #E6F4EE;
-    font-size: 12px; font-weight: 700; color: #00623A;
-    font-family: 'DM Mono', monospace;
-  }
-  .at-stat { font-size: 12px; font-weight: 500; font-family: 'DM Mono', monospace; }
-  .at-stat.green { color: #16a34a; }
-  .at-stat.red   { color: #dc2626; }
-  .at-stat.gray  { color: #6b7280; }
-  .at-stat.deleted { color: #9CA3AF; }
-
-  .at-diff {
-    display: inline-flex; align-items: center; justify-content: center;
-    min-width: 36px; height: 20px; padding: 0 6px;
-    border-radius: 5px; font-size: 11px; font-weight: 600;
-    font-family: 'DM Mono', monospace;
-  }
-  .at-diff.pos { background: #dcfce7; color: #15803d; }
-  .at-diff.neg { background: #fee2e2; color: #b91c1c; }
-  .at-diff.neu { background: #f1f5f9; color: #64748b; }
-  .at-diff.deleted { background: #F3F4F6; color: #9CA3AF; }
-
-  /* ── rank badge ── */
-  .at-rank {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 22px; height: 22px; border-radius: 6px;
-    font-size: 11px; font-weight: 700; font-family: 'DM Mono', monospace;
-    color: #8C919E; background: #F0F1F3;
-  }
-  .at-rank.gold   { background: #FEF9C3; color: #A16207; }
-  .at-rank.silver { background: #F1F5F9; color: #475569; }
-  .at-rank.bronze { background: #FEF3C7; color: #92400E; }
-  .at-rank.deleted { background: #F3F4F6; color: #9CA3AF; }
 
   /* ── deleted badge ── */
   .at-deleted-badge {
@@ -158,16 +122,8 @@ const css = `
     outline: none; width: 220px; transition: border-color 0.15s, box-shadow 0.15s;
     font-family: 'DM Sans', sans-serif;
   }
-  .at-search:focus { border-color: #00623A; box-shadow: 0 0 0 3px rgba(0,98,58,.08); }
+  .at-search:focus { border-color: hsl(var(--primary)); box-shadow: 0 0 0 3px rgba(0,98,58,.08); }
   .at-search::placeholder { color: #B0B4BC; }
-
-  .at-select {
-    padding: 7px 10px; border-radius: 8px;
-    border: 1px solid #E8EAED; font-size: 12.5px; color: #4B5260;
-    outline: none; cursor: pointer; font-family: 'DM Sans', sans-serif;
-    background: #fff; transition: border-color 0.15s;
-  }
-  .at-select:focus { border-color: #00623A; }
 
   /* ── filter tabs ── */
   .at-filter-tabs {
@@ -182,9 +138,9 @@ const css = `
     cursor: pointer; transition: all 0.12s;
     color: #6B7280;
   }
-  .at-filter-tab:hover { color: #00623A; }
+  .at-filter-tab:hover { color: hsl(var(--primary)); }
   .at-filter-tab.active {
-    background: #fff; color: #00623A;
+    background: #fff; color: hsl(var(--primary));
     box-shadow: 0 1px 3px rgba(0,0,0,.05);
   }
 
@@ -204,8 +160,8 @@ const css = `
     display: flex; align-items: center; justify-content: center;
     transition: all 0.12s; font-family: 'DM Mono', monospace;
   }
-  .at-page-btn:hover:not(:disabled) { border-color: #00623A; color: #00623A; }
-  .at-page-btn.active { background: #00623A; border-color: #00623A; color: #fff; font-weight: 700; }
+  .at-page-btn:hover:not(:disabled) { border-color: hsl(var(--primary)); color: hsl(var(--primary)); }
+  .at-page-btn.active { background: hsl(var(--primary)); border-color: hsl(var(--primary)); color: #fff; font-weight: 700; }
   .at-page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
   /* ── header ── */
@@ -216,13 +172,13 @@ const css = `
   .at-btn-primary {
     display: inline-flex; align-items: center; gap: 6px;
     padding: 8px 14px; border-radius: 9px; border: none;
-    background: #00623A; color: #fff;
+    background: hsl(var(--primary)); color: #fff;
     font-size: 12.5px; font-weight: 600; cursor: pointer;
     transition: background 0.15s, box-shadow 0.15s;
     font-family: 'DM Sans', sans-serif;
     box-shadow: 0 2px 8px rgba(0,98,58,.2);
   }
-  .at-btn-primary:hover { background: #007B48; box-shadow: 0 4px 12px rgba(0,98,58,.3); }
+  .at-btn-primary:hover { background: hsl(var(--primary-hover)); box-shadow: 0 4px 12px rgba(0,98,58,.3); }
   .at-btn-primary svg { width: 13px; height: 13px; }
 
   /* ── modal ── */
@@ -245,10 +201,10 @@ const css = `
   .at-modal__btn-sec:hover { background: #F7F8FA; }
   .at-modal__btn-pri {
     padding: 7px 12px; border-radius: 8px; border: none;
-    font-size: 12px; font-weight: 600; color: #fff; background: #00623A; cursor: pointer;
+    font-size: 12px; font-weight: 600; color: #fff; background: hsl(var(--primary)); cursor: pointer;
     font-family: 'DM Sans', sans-serif; transition: background 0.12s;
   }
-  .at-modal__btn-pri:hover { background: #007B48; }
+  .at-modal__btn-pri:hover { background: hsl(var(--primary-hover)); }
   .at-modal__btn-danger {
     background: #DC2626;
   }
@@ -260,15 +216,12 @@ const css = `
   .at-empty__title { font-size: 13.5px; font-weight: 600; color: #111318; margin-bottom: 4px; }
   .at-empty__sub   { font-size: 12px; color: #8C919E; margin-bottom: 16px; }
 `;
-const rankClass = (i: number) =>
-  i === 0 ? "gold" : i === 1 ? "silver" : i === 2 ? "bronze" : "";
 type FilterType = "all" | "active" | "deleted";
 
 /* ───────────────────────── component ─────────────────────────── */
 const AdminTeams = () => {
   const [search, setSearch] = useState("");
-  const [sortBy, setSortBy] = useState<"points" | "goals" | "name">("points");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [currentPage, setCurrentPage] = useState(1);
   const [filterType, setFilterType] = useState<FilterType>("active");
   const [selectedTeam, setSelectedTeam] = useState<TeamDisplay | null>(null);
@@ -284,33 +237,22 @@ const AdminTeams = () => {
   const effectiveTournoiId = paramTournoiId || activeTournoi?.id;
 
   const { data: teams = [] as TeamDisplay[], isLoading, isError, error, refetch } = useTeams(effectiveTournoiId);
-  const [stats, setStats] = useState({
-    totalTeams: 0, totalPoints: 0, totalGoals: 0,
-    averageGoalsPerMatch: "0",
-    bestAttack: null as TeamDisplay | null,
-    bestDefense: null as TeamDisplay | null,
-    deletedTeams: 0,
-  });
+  const playersQuery = usePlayers(effectiveTournoiId);
+  const deletedTeams = teams.filter((team) => team.deletedAt).length;
+  const playerCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const player of playersQuery.data ?? []) {
+      if (player.team?.id) counts.set(player.team.id, (counts.get(player.team.id) ?? 0) + 1);
+    }
+    return counts;
+  }, [playersQuery.data]);
 
   const itemsPerPage = 8;
 
-  useEffect(() => { 
-    const globalStats = teamService.calculateGlobalStats(teams);
-    const deletedCount = teams.filter(t => t.deletedAt).length;
-    setStats({ ...globalStats, deletedTeams: deletedCount });
-  }, [teams]);
-
-  const handleSort = (col: "points" | "goals" | "name") => {
-    if (sortBy === col) setSortDir(d => d === "asc" ? "desc" : "asc");
-    else { setSortBy(col); setSortDir("desc"); }
-  };
-
-  const SortIcon = ({ col }: { col: string }) => {
-    if (sortBy !== col) return <ArrowUpDown style={{ width: 11, height: 11, opacity: .4 }} />;
-    return sortDir === "asc"
-      ? <ArrowUp style={{ width: 11, height: 11, color: "#00623A" }} />
-      : <ArrowDown style={{ width: 11, height: 11, color: "#00623A" }} />;
-  };
+  const handleSort = () => setSortDir((direction) => direction === "asc" ? "desc" : "asc");
+  const SortIcon = () => sortDir === "asc"
+    ? <ArrowUp style={{ width: 11, height: 11, color: "hsl(var(--primary))" }} />
+    : <ArrowDown style={{ width: 11, height: 11, color: "hsl(var(--primary))" }} />;
 
   const filteredTeams = teams
     .filter(t => {
@@ -320,17 +262,14 @@ const AdminTeams = () => {
     })
     .filter(t => !search.trim() || t.name.toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => {
-      let cmp = 0;
-      if (sortBy === "points") cmp = (b.points ?? 0) - (a.points ?? 0);
-      else if (sortBy === "goals") cmp = (b.butMarques ?? 0) - (a.butMarques ?? 0);
-      else cmp = a.name.localeCompare(b.name);
-      return sortDir === "asc" ? -cmp : cmp;
+      const comparison = a.name.localeCompare(b.name, "fr");
+      return sortDir === "asc" ? comparison : -comparison;
     });
 
   const totalPages = Math.ceil(filteredTeams.length / itemsPerPage);
   const paginatedTeams = filteredTeams.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
-  useEffect(() => { setCurrentPage(1); }, [search, sortBy, filterType]);
+  useEffect(() => { setCurrentPage(1); }, [search, sortDir, filterType]);
 
   // ✅ Handlers avec useAdminToast
   const handleCreateTeam = async (formData: FormData) => {
@@ -398,10 +337,9 @@ const AdminTeams = () => {
   );
 
   const statCards = [
-    { label: "Équipes", value: stats.totalTeams, sub: "inscrites", icon: <Trophy style={{ width: 16, height: 16, color: "#00623A" }} />, iconBg: "#E6F4EE" },
-    { label: "Total pts", value: stats.totalPoints, sub: "cumulés", icon: <TrendingUp style={{ width: 16, height: 16, color: "#d97706" }} />, iconBg: "#FEF3C7" },
-    { label: "Total buts", value: stats.totalGoals, sub: "marqués", icon: <Target style={{ width: 16, height: 16, color: "#16a34a" }} />, iconBg: "#DCFCE7" },
-    { label: "Supprimées", value: stats.deletedTeams, sub: "équipes archivées", icon: <Archive style={{ width: 16, height: 16, color: "#DC2626" }} />, iconBg: "#FEE2E2" },
+    { label: "Équipes", value: teams.length, sub: "inscrites au tournoi", icon: <Trophy style={{ width: 16, height: 16, color: "hsl(var(--primary))" }} />, iconBg: "hsl(var(--sand-100))" },
+    { label: "Joueurs", value: playersQuery.data?.length ?? "—", sub: "inscrits au tournoi", icon: <Users style={{ width: 16, height: 16, color: "#2563eb" }} />, iconBg: "#DBEAFE" },
+    { label: "Supprimées", value: deletedTeams, sub: "équipes archivées", icon: <Archive style={{ width: 16, height: 16, color: "#DC2626" }} />, iconBg: "#FEE2E2" },
   ];
 
   return (
@@ -411,12 +349,12 @@ const AdminTeams = () => {
       {/* ── Header ── */}
       <div className="at-page-header">
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div style={{ width: 38, height: 38, borderRadius: 10, background: "#00623A", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 12px rgba(0,98,58,.25)", flexShrink: 0 }}>
+          <div style={{ width: 38, height: 38, borderRadius: 10, background: "hsl(var(--primary))", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 12px rgba(0,98,58,.25)", flexShrink: 0 }}>
             <Trophy style={{ width: 18, height: 18, color: "#fff" }} />
           </div>
           <div>
             <h1 className="at-page-title">Équipes</h1>
-            <p className="at-page-sub">{filteredTeams.length} / {filterType === "deleted" ? stats.deletedTeams : stats.totalTeams} équipe{stats.totalTeams > 1 ? "s" : ""}</p>
+            <p className="at-page-sub">{filteredTeams.length} / {filterType === "deleted" ? deletedTeams : teams.length} équipe{teams.length > 1 ? "s" : ""}</p>
           </div>
         </div>
         <button className="at-btn-primary" onClick={() => setShowCreateModal(true)}>
@@ -461,16 +399,16 @@ const AdminTeams = () => {
               Supprimées
             </button>
           </div>
-          <select className="at-select" value={sortBy} onChange={e => { setSortBy(e.target.value as any); setSortDir("desc"); }}>
-            <option value="points">Par points</option>
-            <option value="goals">Par buts</option>
-            <option value="name">Par nom</option>
-          </select>
         </div>
         <div className="at-search-wrap">
           <Search />
           <input className="at-search" placeholder="Rechercher une équipe…" value={search} onChange={e => setSearch(e.target.value)} />
         </div>
+        {playersQuery.isError && (
+          <p role="alert" style={{ color: "#dc2626", fontSize: 12 }}>
+            Impossible de charger le nombre de joueurs : {playersQuery.error.message}
+          </p>
+        )}
       </div>
 
       {/* ── Table or empty ── */}
@@ -495,49 +433,33 @@ const AdminTeams = () => {
         </div>
       ) : (
         <>
-          <div className="at-card">
+          <div className="at-card" style={{ overflowX: "auto" }}>
             <table className="at-table">
               <colgroup>
-                <col style={{ width: 36 }} />
-                <col style={{ width: "32%" }} />
-                <col style={{ width: 52 }} />
-                <col style={{ width: 64 }} />
-                <col style={{ width: 52 }} />
-                <col style={{ width: 52 }} />
-                <col style={{ width: 64 }} />
-                <col style={{ width: 88 }} />
+                <col style={{ width: "34%" }} />
+                <col style={{ width: "20%" }} />
+                <col style={{ width: "20%" }} />
+                <col style={{ width: "12%" }} />
+                <col style={{ width: "14%" }} />
               </colgroup>
               <thead className="at-thead">
                 <tr>
-                  <th className="at-th" style={{ paddingLeft: 16, width: 36 }}>#</th>
-                  <th className="at-th sortable" onClick={() => handleSort("name")}>
-                    <div className="at-th-inner">Équipe <SortIcon col="name" /></div>
+                  <th className="at-th sortable" onClick={handleSort}>
+                    <div className="at-th-inner">Équipe <SortIcon /></div>
                   </th>
-                  <th className="at-th"><div className="at-th-inner center">MJ</div></th>
-                  <th className="at-th sortable" onClick={() => handleSort("points")}>
-                    <div className="at-th-inner center">Pts <SortIcon col="points" /></div>
-                  </th>
-                  <th className="at-th sortable" onClick={() => handleSort("goals")}>
-                    <div className="at-th-inner center">BP <SortIcon col="goals" /></div>
-                  </th>
-                  <th className="at-th"><div className="at-th-inner center">BC</div></th>
-                  <th className="at-th"><div className="at-th-inner center">Diff</div></th>
-                  <th className="at-th"><div className="at-th-inner right" style={{ paddingRight: 4 }}>Actions</div></th>
+                  <th className="at-th">Entraîneur</th>
+                  <th className="at-th">Commune</th>
+                  <th className="at-th center"><div className="at-th-inner center">Joueurs</div></th>
+                  <th className="at-th right"><div className="at-th-inner right">Actions</div></th>
                 </tr>
               </thead>
               <tbody>
-                {paginatedTeams.map((team, idx) => {
-                  const globalIdx = (currentPage - 1) * itemsPerPage + idx;
-                  const diff = team.difference ?? 0;
+                {paginatedTeams.map((team) => {
                   const isDeleted = !!team.deletedAt;
+                  const playerCount = playerCounts.get(team.id) ?? team.players?.length;
                   
                   return (
                     <tr key={team.id} className={`at-tr ${isDeleted ? "deleted" : ""}`}>
-                      <td className="at-td" style={{ paddingLeft: 16 }}>
-                        <span className={`at-rank ${rankClass(globalIdx)} ${isDeleted ? "deleted" : ""}`}>
-                          {globalIdx + 1}
-                        </span>
-                       </td>
                       <td className="at-td">
                         <div className="at-team-cell">
                           <div className="at-logo">
@@ -555,22 +477,10 @@ const AdminTeams = () => {
                           </div>
                         </div>
                        </td>
+                      <td className="at-td">{team.coach || "—"}</td>
+                      <td className="at-td">{team.commune || "—"}</td>
                       <td className="at-td center">
-                        <span className={`at-stat gray ${isDeleted ? "deleted" : ""}`}>{team.matchJoues ?? 0}</span>
-                       </td>
-                      <td className="at-td center">
-                        <span className={`at-pts ${isDeleted ? "deleted" : ""}`}>{team.points ?? 0}</span>
-                       </td>
-                      <td className="at-td center">
-                        <span className={`at-stat green ${isDeleted ? "deleted" : ""}`}>{team.butMarques ?? 0}</span>
-                       </td>
-                      <td className="at-td center">
-                        <span className={`at-stat red ${isDeleted ? "deleted" : ""}`}>{team.butConcedes ?? 0}</span>
-                       </td>
-                      <td className="at-td center">
-                        <span className={`at-diff ${diff > 0 ? "pos" : diff < 0 ? "neg" : "neu"} ${isDeleted ? "deleted" : ""}`}>
-                          {diff > 0 ? `+${diff}` : diff}
-                        </span>
+                        <span className="at-stat">{playersQuery.isLoading ? "…" : playersQuery.isError ? "—" : playerCount ?? 0}</span>
                        </td>
                       <td className="at-td right">
                         <div className="at-actions">
@@ -637,7 +547,7 @@ const AdminTeams = () => {
                 <div style={{ width: 40, height: 40, borderRadius: 10, background: "#F0F1F3", border: "1px solid #E8EAED", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
                   {selectedTeam.logo
                     ? <img src={selectedTeam.logo} alt={selectedTeam.name} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
-                    : <Trophy style={{ width: 18, height: 18, color: "#00623A" }} />}
+                    : <Trophy style={{ width: 18, height: 18, color: "hsl(var(--primary))" }} />}
                 </div>
                 <div>
                   <p className="at-modal__title">{selectedTeam.name}</p>
@@ -651,12 +561,24 @@ const AdminTeams = () => {
 
             <div className="at-modal__grid">
               {[
-                { label: "Matchs joués", value: selectedTeam.matchJoues ?? 0, color: "#111318" },
-                { label: "Points", value: selectedTeam.points ?? 0, color: "#00623A" },
-                { label: "Buts marqués", value: selectedTeam.butMarques ?? 0, color: "#16a34a" },
-                { label: "Buts concédés", value: selectedTeam.butConcedes ?? 0, color: "#dc2626" },
-                { label: "Différence", value: (selectedTeam.difference ?? 0) > 0 ? `+${selectedTeam.difference}` : (selectedTeam.difference ?? 0), color: (selectedTeam.difference ?? 0) >= 0 ? "#16a34a" : "#dc2626" },
-                { label: "Victoires", value: selectedTeam.victoires ?? 0, color: "#111318" },
+                {
+                  label: "Joueurs",
+                  value: playersQuery.isLoading
+                    ? "Chargement…"
+                    : playersQuery.isError
+                      ? "Indisponible"
+                      : playerCounts.get(selectedTeam.id) ?? selectedTeam.players?.length ?? 0,
+                  color: "#111318",
+                },
+                { label: "Entraîneur", value: selectedTeam.coach || "Non renseigné", color: "#111318" },
+                { label: "Commune", value: selectedTeam.commune || "Non renseignée", color: "#111318" },
+                {
+                  label: "Créée le",
+                  value: selectedTeam.createdAt
+                    ? new Date(selectedTeam.createdAt).toLocaleDateString("fr-FR")
+                    : "Non renseignée",
+                  color: "#111318",
+                },
               ].map(({ label, value, color }) => (
                 <div className="at-modal__stat" key={label}>
                   <p className="at-modal__stat-label">{label}</p>

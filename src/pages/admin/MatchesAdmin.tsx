@@ -42,17 +42,19 @@ const statusConfig = {
   },
 };
 
+const EMPTY_MATCHES: MatchDisplay[] = [];
+
 const AdminMatches = () => {
   const { tournoiId: paramTournoiId } = useParams<{ tournoiId: string }>();
   const { activeTournoi } = useTournament();
   const effectiveTournoiId = paramTournoiId || activeTournoi?.id;
 
-  const { data: matchesData = [], isLoading, isError, error, refetch } = useMatches(effectiveTournoiId);
+  const { data: matchesData = EMPTY_MATCHES, isLoading, isError, error, refetch } = useMatches(effectiveTournoiId);
   const [matches, setMatches] = useState<MatchDisplay[]>(matchesData);
   const [filteredMatches, setFilteredMatches] = useState<MatchDisplay[]>([]);
   
   const toast = useAdminToast(); // ✅ Utilisation de useAdminToast
-  const { isConnected, lastMatchUpdate, startMatch } = useWebSocket();
+  const { isConnected, matchesById, subscribeMatch, subscribeTournament, startMatch } = useWebSocket();
   const [liveMatchId, setLiveMatchId] = useState<string | null>(null);
   const [showLiveControl, setShowLiveControl] = useState(false);
 
@@ -77,22 +79,30 @@ const AdminMatches = () => {
   useEffect(() => { filterMatches(); }, [matches, filterStatus, searchQuery]);
 
   useEffect(() => {
-    if (lastMatchUpdate) {
-      setMatches(prev =>
-        prev.map(m =>
-          m.id === lastMatchUpdate.id
-            ? {
-                ...m,
-                ...lastMatchUpdate,
-                scoreText: lastMatchUpdate.scores
-                  ? `${lastMatchUpdate.scores.home} - ${lastMatchUpdate.scores.away}`
-                  : m.scoreText,
-              }
-            : m
-        )
-      );
-    }
-  }, [lastMatchUpdate]);
+    setMatches((current) => current.map((match) => {
+      const update = matchesById[match.id];
+      if (!update) return match;
+      return {
+        ...match,
+        ...update,
+        scoreText: update.scores
+          ? `${update.scores.home} - ${update.scores.away}`
+          : match.scoreText,
+      };
+    }));
+  }, [matchesById]);
+
+  useEffect(() => {
+    const matchIds = matchesData.map((match) => match.id);
+    const unsubscribeMatches = subscribeMatch(matchIds);
+    const unsubscribeTournament = effectiveTournoiId
+      ? subscribeTournament([effectiveTournoiId])
+      : () => undefined;
+    return () => {
+      unsubscribeMatches();
+      unsubscribeTournament();
+    };
+  }, [matchesData, effectiveTournoiId, subscribeMatch, subscribeTournament]);
 
   const handleMatchUpdate = (updatedMatch: Match) => {
     setMatches(prev =>
@@ -310,10 +320,10 @@ const AdminMatches = () => {
                     <div className="flex items-center gap-3">
                       <div className="flex -space-x-2">
                         {[{ logo: match.homeLogo, name: match.homeName }, { logo: match.awayLogo, name: match.awayName }].map((t, i) => (
-                          <div key={i} className="w-8 h-8 rounded-full bg-[#006B3F]/10 flex items-center justify-center border-2 border-white">
+                          <div key={i} className="w-8 h-8 rounded-full bg-[hsl(var(--primary))]/10 flex items-center justify-center border-2 border-white">
                             {t.logo
                               ? <img src={t.logo} alt={t.name} className="w-6 h-6 object-contain" />
-                              : <span className="text-xs font-bold text-[#006B3F]">{t.name.charAt(0)}</span>
+                              : <span className="text-xs font-bold text-[hsl(var(--primary))]">{t.name.charAt(0)}</span>
                             }
                           </div>
                         ))}
@@ -370,10 +380,10 @@ const AdminMatches = () => {
                           <Radio className="w-4 h-4" />
                         </button>
                       )}
-                      <button onClick={() => toggleExpand(match.id)} className="p-2 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-[#006B3F] transition-colors" title="Détails">
+                      <button onClick={() => toggleExpand(match.id)} className="p-2 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-[hsl(var(--primary))] transition-colors" title="Détails">
                         <Eye className="w-4 h-4" />
                       </button>
-                      <button onClick={() => handleEdit(match)} className="p-2 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-[#006B3F] transition-colors" title="Modifier">
+                      <button onClick={() => handleEdit(match)} className="p-2 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-[hsl(var(--primary))] transition-colors" title="Modifier">
                         <Edit className="w-4 h-4" />
                       </button>
                       <button onClick={() => handleDelete(match)} className="p-2 rounded-lg hover:bg-red-50 text-gray-500 hover:text-red-600 transition-colors" title="Supprimer">
@@ -393,7 +403,7 @@ const AdminMatches = () => {
           {matches.find(m => m.id === expandedMatch)?.events?.length ? (
             <div>
               <h4 className="text-sm font-semibold text-[#1E293B] mb-3 flex items-center gap-2">
-                <Activity className="w-4 h-4 text-[#006B3F]" /> Événements du match
+                <Activity className="w-4 h-4 text-[hsl(var(--primary))]" /> Événements du match
               </h4>
               <div className="space-y-2">
                 {matches.find(m => m.id === expandedMatch)?.events?.map((event, idx) => (
@@ -430,7 +440,7 @@ const AdminMatches = () => {
                     <span className="text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">Poule {match.pouleName}</span>
                   )}
                 </div>
-                <button onClick={() => toggleExpand(match.id)} className="p-1.5 hover:bg-gray-100 rounded-lg text-gray-400 hover:text-[#006B3F]">
+                <button onClick={() => toggleExpand(match.id)} className="p-1.5 hover:bg-gray-100 rounded-lg text-gray-400 hover:text-[hsl(var(--primary))]">
                   {isExpanded ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
                 </button>
               </div>
@@ -440,17 +450,17 @@ const AdminMatches = () => {
                   if (t === null) return (
                     <div key="vs" className="px-4">
                       {match.etat !== MatchState.A_VENIR
-                        ? <span className="text-2xl font-black text-[#006B3F]">{match.scoreText}</span>
-                        : <span className="text-lg font-bold text-[#006B3F]">VS</span>
+                        ? <span className="text-2xl font-black text-[hsl(var(--primary))]">{match.scoreText}</span>
+                        : <span className="text-lg font-bold text-[hsl(var(--primary))]">VS</span>
                       }
                     </div>
                   );
                   return (
                     <div key={i} className="flex-1 text-center">
-                      <div className="w-16 h-16 mx-auto mb-2 rounded-full bg-[#006B3F]/10 flex items-center justify-center">
+                      <div className="w-16 h-16 mx-auto mb-2 rounded-full bg-[hsl(var(--primary))]/10 flex items-center justify-center">
                         {t.logo
                           ? <img src={t.logo} alt={t.name} className="w-12 h-12 object-contain" />
-                          : <span className="text-xl font-bold text-[#006B3F]">{t.name.charAt(0)}</span>
+                          : <span className="text-xl font-bold text-[hsl(var(--primary))]">{t.name.charAt(0)}</span>
                         }
                       </div>
                       <p className="font-semibold text-[#1E293B] text-sm">{t.name}</p>
@@ -512,7 +522,7 @@ const AdminMatches = () => {
                       <Radio className="w-3 h-3" /> Live
                     </button>
                   )}
-                  <button onClick={() => handleEdit(match)} className="px-3 py-1.5 text-xs text-gray-600 hover:text-[#006B3F] hover:bg-gray-100 rounded-lg">Modifier</button>
+                  <button onClick={() => handleEdit(match)} className="px-3 py-1.5 text-xs text-gray-600 hover:text-[hsl(var(--primary))] hover:bg-gray-100 rounded-lg">Modifier</button>
                   <button onClick={() => handleDelete(match)} className="px-3 py-1.5 text-xs text-red-600 hover:bg-red-50 rounded-lg">Supprimer</button>
                 </div>
               </div>
@@ -530,7 +540,7 @@ const AdminMatches = () => {
       <div className="text-center">
         <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
         <p className="text-red-600 mb-2">{error?.message ?? 'Erreur lors du chargement des matchs'}</p>
-        <button onClick={loadMatches} className="px-4 py-2 bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47]">Réessayer</button>
+        <button onClick={loadMatches} className="px-4 py-2 bg-[hsl(var(--primary))] text-white rounded-lg hover:bg-[hsl(var(--primary-hover))]">Réessayer</button>
       </div>
     </div>
   );
@@ -540,7 +550,7 @@ const AdminMatches = () => {
       {/* En-tête */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-xl flex items-center justify-center shadow-sm bg-[#006B3F]">
+          <div className="w-12 h-12 rounded-xl flex items-center justify-center shadow-sm bg-[hsl(var(--primary))]">
             <Trophy className="w-6 h-6 text-white" />
           </div>
           <div>
@@ -555,7 +565,7 @@ const AdminMatches = () => {
         </div>
 
         <button onClick={handleCreate}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white font-medium text-sm bg-[#006B3F] shadow-sm hover:bg-[#00813a] hover:shadow-md transition-all">
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white font-medium text-sm bg-[hsl(var(--primary))] shadow-sm hover:bg-[hsl(var(--primary-hover))] hover:shadow-md transition-all">
           <Plus className="w-4 h-4" /> Nouveau match
         </button>
       </div>
@@ -567,7 +577,7 @@ const AdminMatches = () => {
           { label: "À venir", val: stats.matchesAVenir, color: "text-blue-600" },
           { label: "En cours", val: stats.matchesEnCours, color: "text-green-600" },
           { label: "Terminés", val: stats.matchesTermines, color: "text-gray-600" },
-          { label: "Total buts", val: stats.totalButs, color: "text-[#006B3F]" },
+          { label: "Total buts", val: stats.totalButs, color: "text-[hsl(var(--primary))]" },
         ].map(s => (
           <div key={s.label} className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
             <p className="text-sm text-gray-500 mb-1">{s.label}</p>
@@ -581,7 +591,7 @@ const AdminMatches = () => {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center gap-2 flex-wrap">
             {[
-              { label: `Tous (${matches.length})`, val: "all", cls: "bg-[#006B3F] text-white", inactive: "text-gray-600 hover:bg-gray-100" },
+              { label: `Tous (${matches.length})`, val: "all", cls: "bg-[hsl(var(--primary))] text-white", inactive: "text-gray-600 hover:bg-gray-100" },
               { label: `En cours (${stats.matchesEnCours})`, val: MatchState.EN_COURS, cls: "bg-green-600 text-white", inactive: "text-gray-600 hover:bg-gray-100" },
               { label: `Terminés (${stats.matchesTermines})`, val: MatchState.TERMINER, cls: "bg-gray-600 text-white", inactive: "text-gray-600 hover:bg-gray-100" },
               { label: `À venir (${stats.matchesAVenir})`, val: MatchState.A_VENIR, cls: "bg-blue-600 text-white", inactive: "text-gray-600 hover:bg-gray-100" },
@@ -598,13 +608,13 @@ const AdminMatches = () => {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
               <input type="text" placeholder="Rechercher un match..." value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                className="w-64 pl-9 pr-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-[#006B3F] focus:ring-2 focus:ring-[#006B3F]/10"
+                className="w-64 pl-9 pr-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-[hsl(var(--primary))] focus:ring-2 focus:ring-[hsl(var(--primary))]/10"
               />
             </div>
             <div className="flex items-center border border-gray-200 rounded-lg p-1">
               {(["list", "grid"] as const).map(mode => (
                 <button key={mode} onClick={() => setViewMode(mode)}
-                  className={`p-2 rounded-md transition-colors ${viewMode === mode ? "bg-[#006B3F] text-white" : "text-gray-400 hover:text-[#006B3F]"}`}>
+                  className={`p-2 rounded-md transition-colors ${viewMode === mode ? "bg-[hsl(var(--primary))] text-white" : "text-gray-400 hover:text-[hsl(var(--primary))]"}`}>
                   {mode === "list" ? <List className="w-4 h-4" /> : <Grid3x3 className="w-4 h-4" />}
                 </button>
               ))}
@@ -620,7 +630,7 @@ const AdminMatches = () => {
           <h3 className="text-lg font-semibold text-[#1E293B] mb-2">Aucun match trouvé</h3>
           <p className="text-sm text-gray-500 mb-6">Aucun match ne correspond aux critères.</p>
           <button onClick={() => { setFilterStatus("all"); setSearchQuery(""); }}
-            className="px-4 py-2 bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47]">
+            className="px-4 py-2 bg-[hsl(var(--primary))] text-white rounded-lg hover:bg-[hsl(var(--primary-hover))]">
             Réinitialiser les filtres
           </button>
         </div>
@@ -639,17 +649,17 @@ const AdminMatches = () => {
               </p>
               <div className="flex items-center gap-2">
                 <button onClick={() => setCurrentPage(p => Math.max(p - 1, 1))} disabled={currentPage === 1}
-                  className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:border-[#006B3F] hover:text-[#006B3F] disabled:opacity-50">
+                  className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:border-[hsl(var(--primary))] hover:text-[hsl(var(--primary))] disabled:opacity-50">
                   <ChevronLeft className="w-4 h-4" />
                 </button>
                 {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
                   <button key={page} onClick={() => setCurrentPage(page)}
-                    className={`w-8 h-8 rounded-lg text-sm font-medium ${currentPage === page ? 'bg-[#006B3F] text-white' : 'text-gray-600 hover:bg-gray-100'}`}>
+                    className={`w-8 h-8 rounded-lg text-sm font-medium ${currentPage === page ? 'bg-[hsl(var(--primary))] text-white' : 'text-gray-600 hover:bg-gray-100'}`}>
                     {page}
                   </button>
                 ))}
                 <button onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))} disabled={currentPage === totalPages}
-                  className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:border-[#006B3F] hover:text-[#006B3F] disabled:opacity-50">
+                  className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:border-[hsl(var(--primary))] hover:text-[hsl(var(--primary))] disabled:opacity-50">
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>

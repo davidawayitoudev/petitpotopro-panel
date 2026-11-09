@@ -268,7 +268,7 @@ const Scan = () => {
   // Si le gars n'a pas le bon lien (ou que c'est le lien d'hier), on le recale !
   if (!isAuthorized) {
     return (
-      <div className="min-h-screen bg-[#F4F7FE] flex flex-col items-center justify-center p-6 text-center font-sans">
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 text-center font-sans">
         <AlertTriangle className="w-16 h-16 text-red-500 mb-4 animate-bounce" />
         <h1 className="text-2xl font-black text-gray-900 mb-2 uppercase tracking-tight">Accès Refusé</h1>
         <p className="text-gray-500 font-medium max-w-sm">Le lien de scan est invalide ou a expiré. Ce lien change tous les jours pour des raisons de sécurité. Veuillez demander le nouveau lien à l'administrateur.</p>
@@ -277,13 +277,13 @@ const Scan = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F7FE] pb-24 font-sans animate-in fade-in duration-500">
+    <div className="min-h-screen bg-background pb-24 font-sans animate-in fade-in duration-500">
       <Header title="Contrôle d'Accès" subtitle="Scan & Hors-ligne" />
 
       <main className="container mx-auto px-4 py-6 max-w-md space-y-6">
         
         {/* STATS & ACTIONS HORS-LIGNE */}
-        <div className="bg-gradient-to-br from-[#1a2c38] to-[#2c4a5c] rounded-[2rem] p-6 text-white shadow-xl relative overflow-hidden">
+        <div className="bg-gradient-to-br from-primary to-primary-hover rounded-[2rem] p-6 text-white shadow-xl relative overflow-hidden">
           <div className="absolute -right-4 -top-4 w-32 h-32 bg-white opacity-5 rounded-full blur-2xl"></div>
           
           <div className="flex justify-between items-start mb-6 relative z-10">
@@ -314,7 +314,7 @@ const Scan = () => {
                 {(stats?.pendingSync || 0) > 0 && (
                   <span className="absolute -top-1 -right-1 flex h-3 w-3">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500 border border-[#1a2c38]"></span>
+                    <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500 border border-primary"></span>
                   </span>
                 )}
               </Button>
@@ -446,7 +446,7 @@ const Scan = () => {
               </Button>
             </div>
           )}
-          <Button onClick={resetScan} variant={scanResult?.status === 'warning' ? "outline" : "default"} className={`h-14 rounded-xl font-bold w-full ${scanResult?.status === 'warning' ? 'border-gray-200 text-gray-700 bg-white' : 'bg-[#1a2c38] hover:bg-[#2c4a5c] text-white shadow-md'}`}>
+          <Button onClick={resetScan} variant={scanResult?.status === 'warning' ? "outline" : "default"} className={`h-14 rounded-xl font-bold w-full ${scanResult?.status === 'warning' ? 'border-gray-200 text-gray-700 bg-white' : 'bg-primary hover:bg-primary-hover text-white shadow-md'}`}>
             <ScanLine className="w-5 h-5 mr-2" /> Scanner un autre
           </Button>
         </div>

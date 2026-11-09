@@ -108,7 +108,7 @@ const TicketDetailsModal = ({ isOpen, onClose, ticket }: TicketDetailsModalProps
             <div className="bg-gray-50 rounded-lg p-4">
               <p className="text-xs text-gray-500 mb-1">Code ticket</p>
               <div className="flex items-center gap-2">
-                <Tag className="w-4 h-4 text-[#006B3F]" />
+                <Tag className="w-4 h-4 text-[hsl(var(--primary))]" />
                 <span className="font-mono font-bold text-[#1E293B]">
                   {ticket.code || '—'}
                 </span>
@@ -127,7 +127,7 @@ const TicketDetailsModal = ({ isOpen, onClose, ticket }: TicketDetailsModalProps
           {/* Informations utilisateur */}
           <div className="border-t border-gray-100 pt-4">
             <h3 className="text-sm font-semibold text-[#1E293B] mb-3 flex items-center gap-2">
-              <User className="w-4 h-4 text-[#006B3F]" />
+              <User className="w-4 h-4 text-[hsl(var(--primary))]" />
               Informations utilisateur
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -148,7 +148,7 @@ const TicketDetailsModal = ({ isOpen, onClose, ticket }: TicketDetailsModalProps
           {/* Informations ticket */}
           <div className="border-t border-gray-100 pt-4">
             <h3 className="text-sm font-semibold text-[#1E293B] mb-3 flex items-center gap-2">
-              <CreditCard className="w-4 h-4 text-[#006B3F]" />
+              <CreditCard className="w-4 h-4 text-[hsl(var(--primary))]" />
               Détails du ticket
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -166,7 +166,7 @@ const TicketDetailsModal = ({ isOpen, onClose, ticket }: TicketDetailsModalProps
               </div>
               <div className="bg-gray-50 rounded-lg p-3">
                 <p className="text-xs text-gray-500 mb-1">Prix</p>
-                <p className="text-sm font-bold text-[#006B3F]">
+                <p className="text-sm font-bold text-[hsl(var(--primary))]">
                   {typeof ticket.amount === 'number' ? ticket.amount.toLocaleString('fr-FR') : ticket.amount} FCFA
                 </p>
               </div>
@@ -176,7 +176,7 @@ const TicketDetailsModal = ({ isOpen, onClose, ticket }: TicketDetailsModalProps
           {/* Dates */}
           <div className="border-t border-gray-100 pt-4">
             <h3 className="text-sm font-semibold text-[#1E293B] mb-3 flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-[#006B3F]" />
+              <Calendar className="w-4 h-4 text-[hsl(var(--primary))]" />
               Dates
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -196,7 +196,7 @@ const TicketDetailsModal = ({ isOpen, onClose, ticket }: TicketDetailsModalProps
           {/* QR Code */}
           <div className="border-t border-gray-100 pt-4">
             <h3 className="text-sm font-semibold text-[#1E293B] mb-3 flex items-center gap-2">
-              <QrCode className="w-4 h-4 text-[#006B3F]" />
+              <QrCode className="w-4 h-4 text-[hsl(var(--primary))]" />
               QR Code du ticket
             </h3>
             <div className="flex flex-col items-center bg-gray-50 rounded-lg p-6">
@@ -207,7 +207,7 @@ const TicketDetailsModal = ({ isOpen, onClose, ticket }: TicketDetailsModalProps
                   level="H"
                   includeMargin={true}
                   bgColor="#FFFFFF"
-                  fgColor="#006B3F"
+                  fgColor="hsl(var(--primary))"
                 />
               </div>
               <p className="text-xs text-gray-500 mb-3 text-center">
@@ -215,7 +215,7 @@ const TicketDetailsModal = ({ isOpen, onClose, ticket }: TicketDetailsModalProps
               </p>
               <button
                 onClick={handleDownloadQR}
-                className="flex items-center gap-2 px-4 py-2 bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors text-sm"
+                className="flex items-center gap-2 px-4 py-2 bg-[hsl(var(--primary))] text-white rounded-lg hover:bg-[hsl(var(--primary-hover))] transition-colors text-sm"
               >
                 <Download className="w-4 h-4" />
                 Télécharger le QR code

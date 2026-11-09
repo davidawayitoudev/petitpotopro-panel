@@ -51,7 +51,7 @@ const TrophyConfetti = () => {
 const MatchBox = ({ match, onClick }: { match: any, onClick?: () => void }) => {
   return (
     <div 
-      className={`bg-white rounded-xl shadow-sm border border-gray-200 w-48 h-[104px] flex flex-col overflow-hidden shrink-0 relative z-10 ${match.isReal ? 'cursor-pointer hover:border-[#1e9647] hover:shadow-md transition-all' : ''}`}
+      className={`bg-white rounded-xl shadow-sm border border-gray-200 w-48 h-[104px] flex flex-col overflow-hidden shrink-0 relative z-10 ${match.isReal ? 'cursor-pointer hover:border-[hsl(var(--primary))] hover:shadow-md transition-all' : ''}`}
       onClick={match.isReal ? onClick : undefined}
     >
       <div className="bg-gray-50 px-3 py-1 border-b border-gray-100 flex justify-between items-center shrink-0">
@@ -62,13 +62,13 @@ const MatchBox = ({ match, onClick }: { match: any, onClick?: () => void }) => {
         <div className={`flex items-center justify-between px-2 py-1.5 flex-1 border-b border-gray-50 ${match.winner === 1 ? 'bg-green-50/50' : ''}`}>
           <div className="flex items-center gap-2">
             {match.team1 === "À définir" ? (
-              <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[8px] ${match.winner === 1 ? 'bg-[#1e9647] text-white' : 'bg-gray-100'}`}>⚽</div>
+              <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[8px] ${match.winner === 1 ? 'bg-[hsl(var(--primary))] text-white' : 'bg-gray-100'}`}>⚽</div>
             ) : (
               <TeamAvatar logoUrl={match.logo1} name={match.team1} size="w-5 h-5" textSize="text-[8px]" />
             )}
             <span className={`text-xs truncate max-w-[100px] ${match.winner === 1 ? 'font-black text-gray-900' : 'font-medium text-gray-600'}`}>{match.team1}</span>
           </div>
-          <span className={`text-sm font-bold ${match.winner === 1 ? 'text-[#1e9647]' : 'text-gray-400'}`}>
+          <span className={`text-sm font-bold ${match.winner === 1 ? 'text-[hsl(var(--primary))]' : 'text-gray-400'}`}>
             {match.score1 !== null ? match.score1 : '-'}
           </span>
         </div>
@@ -76,13 +76,13 @@ const MatchBox = ({ match, onClick }: { match: any, onClick?: () => void }) => {
         <div className={`flex items-center justify-between px-2 py-1.5 flex-1 ${match.winner === 2 ? 'bg-green-50/50' : ''}`}>
           <div className="flex items-center gap-2">
             {match.team2 === "À définir" ? (
-              <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[8px] ${match.winner === 2 ? 'bg-[#1e9647] text-white' : 'bg-gray-100'}`}>⚽</div>
+              <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[8px] ${match.winner === 2 ? 'bg-[hsl(var(--primary))] text-white' : 'bg-gray-100'}`}>⚽</div>
             ) : (
               <TeamAvatar logoUrl={match.logo2} name={match.team2} size="w-5 h-5" textSize="text-[8px]" />
             )}
             <span className={`text-xs truncate max-w-[100px] ${match.winner === 2 ? 'font-black text-gray-900' : 'font-medium text-gray-600'}`}>{match.team2}</span>
           </div>
-          <span className={`text-sm font-bold ${match.winner === 2 ? 'text-[#1e9647]' : 'text-gray-400'}`}>
+          <span className={`text-sm font-bold ${match.winner === 2 ? 'text-[hsl(var(--primary))]' : 'text-gray-400'}`}>
             {match.score2 !== null ? match.score2 : '-'}
           </span>
         </div>
@@ -233,11 +233,11 @@ const Bracket = () => {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#F4F7FE] font-sans">
+    <div className="min-h-screen bg-background font-sans">
       <Header showBack title="Le Tournoi" subtitle="Suivi de la compétition" />
 
       {/* Hero Section */}
-      <div className="bg-[#1a2c38] px-4 pt-8 pb-6 text-center relative overflow-hidden">
+      <div className="bg-primary px-4 pt-8 pb-6 text-center relative overflow-hidden">
         <div className="absolute top-0 left-0 w-full h-full opacity-10 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')]"></div>
         <div className="relative z-10 flex flex-col items-center">
           <div className="w-16 h-16 bg-white/10 backdrop-blur-sm rounded-full flex items-center justify-center mb-3 border border-white/20">
@@ -252,13 +252,13 @@ const Bracket = () => {
         <div className="bg-white p-1 rounded-2xl shadow-lg flex items-center">
           <button 
             onClick={() => setActiveTab('poules')}
-            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold uppercase tracking-wide transition-all ${activeTab === 'poules' ? 'bg-[#1e9647] text-white shadow-md' : 'text-gray-500 hover:bg-gray-50'}`}
+            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold uppercase tracking-wide transition-all ${activeTab === 'poules' ? 'bg-[hsl(var(--primary))] text-white shadow-md' : 'text-gray-500 hover:bg-gray-50'}`}
           >
             <ListOrdered className="w-4 h-4" /> Phase de Poules
           </button>
           <button 
             onClick={() => setActiveTab('tableau')}
-            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold uppercase tracking-wide transition-all ${activeTab === 'tableau' ? 'bg-[#1a2c38] text-white shadow-md' : 'text-gray-500 hover:bg-gray-50'}`}
+            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold uppercase tracking-wide transition-all ${activeTab === 'tableau' ? 'bg-primary text-white shadow-md' : 'text-gray-500 hover:bg-gray-50'}`}
           >
             <Network className="w-4 h-4" /> Tableau Final
           </button>
@@ -272,7 +272,7 @@ const Bracket = () => {
           
           {loadingPoules ? (
             <div className="flex flex-col items-center justify-center py-12">
-              <Loader2 className="w-8 h-8 text-[#1e9647] animate-spin mb-4" />
+              <Loader2 className="w-8 h-8 text-[hsl(var(--primary))] animate-spin mb-4" />
               <p className="text-gray-500 font-bold text-sm">Chargement des poules...</p>
             </div>
           ) : errorPoules ? (
@@ -287,7 +287,7 @@ const Bracket = () => {
             poulesData.map((group, index) => (
               <div key={index} className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
                 <div className="bg-gray-50 px-4 py-3 border-b border-gray-100 flex items-center gap-2">
-                  <div className="w-2 h-6 bg-[#1e9647] rounded-full"></div>
+                  <div className="w-2 h-6 bg-[hsl(var(--primary))] rounded-full"></div>
                   <h3 className="font-black text-gray-900 uppercase tracking-widest">{group.name}</h3>
                 </div>
                 
@@ -307,7 +307,7 @@ const Bracket = () => {
                       {group.teams.sort((a: any, b: any) => b.pts - a.pts).map((team: any, idx: number) => (
                         <tr key={idx} className={`border-b border-gray-50 last:border-none ${idx < 2 ? 'bg-green-50/30' : ''}`}>
                           <td className="px-4 py-3 font-bold text-gray-400">
-                            <span className={`flex items-center justify-center w-5 h-5 rounded-full text-[10px] ${idx < 2 ? 'bg-[#1e9647] text-white' : 'bg-gray-100 text-gray-500'}`}>
+                            <span className={`flex items-center justify-center w-5 h-5 rounded-full text-[10px] ${idx < 2 ? 'bg-[hsl(var(--primary))] text-white' : 'bg-gray-100 text-gray-500'}`}>
                               {idx + 1}
                             </span>
                           </td>

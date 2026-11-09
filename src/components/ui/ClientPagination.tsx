@@ -38,7 +38,7 @@ const ClientPagination = ({
           aria-label="Page précédente"
           onClick={() => onPageChange(Math.max(page - 1, 1))}
           disabled={page === 1}
-          className="rounded-lg border border-gray-200 p-2 text-gray-500 transition-colors hover:border-[#006B3F] hover:text-[#006B3F] disabled:opacity-50"
+          className="rounded-lg border border-gray-200 p-2 text-gray-500 transition-colors hover:border-[hsl(var(--primary))] hover:text-[hsl(var(--primary))] disabled:opacity-50"
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
@@ -50,7 +50,7 @@ const ClientPagination = ({
             onClick={() => onPageChange(pageNumber)}
             className={`h-8 w-8 rounded-lg text-sm font-medium transition-colors ${
               page === pageNumber
-                ? 'bg-[#006B3F] text-white'
+                ? 'bg-[hsl(var(--primary))] text-white'
                 : 'text-gray-600 hover:bg-gray-100'
             }`}
           >
@@ -62,7 +62,7 @@ const ClientPagination = ({
           aria-label="Page suivante"
           onClick={() => onPageChange(Math.min(page + 1, totalPages))}
           disabled={page === totalPages}
-          className="rounded-lg border border-gray-200 p-2 text-gray-500 transition-colors hover:border-[#006B3F] hover:text-[#006B3F] disabled:opacity-50"
+          className="rounded-lg border border-gray-200 p-2 text-gray-500 transition-colors hover:border-[hsl(var(--primary))] hover:text-[hsl(var(--primary))] disabled:opacity-50"
         >
           <ChevronRight className="h-4 w-4" />
         </button>

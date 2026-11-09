@@ -135,7 +135,7 @@ const AdminCoupons = () => {
   const [endDate, setEndDate] = useState("");
   const organizationsQuery = useOrganizations(isSuperAdmin);
   const tournamentsQuery = useTournois(isSuperAdmin);
-  const usersQuery = useUsers();
+  const usersQuery = useUsers(isSuperAdmin);
   const {
     data: couponsData,
     isLoading,

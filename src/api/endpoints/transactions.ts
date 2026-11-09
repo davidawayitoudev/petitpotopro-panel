@@ -29,12 +29,6 @@ export const transactionEndpoints = {
     // Valider un mot de passe pour une transaction
     validatePass: (id: string, passData: { pass: string }) => api.post(`${TRANSACTIONS_ENDPOINT}/${id}/validate-pass`, passData),
     
-    // Récupérer les transactions d'un utilisateur
-    getUserTransactions: (userId: string) => api.get(`${TRANSACTIONS_ENDPOINT}/user/${userId}`),
-    
-    // Récupérer les transactions d'un admin
-    getAdminTransactions: (adminId: string) => api.get(`${TRANSACTIONS_ENDPOINT}/admin/${adminId}`),
-    
     // Rechercher des transactions
     search: (query: string) => api.get(`${TRANSACTIONS_ENDPOINT}/search?q=${query}`),
 };

@@ -135,34 +135,6 @@ class TransactionService {
         }
     }
 
-    // Récupérer les transactions d'un utilisateur
-    async getUserTransactions(userId: string): Promise<TransactionDisplay[]> {
-        try {
-            const response = await transactionEndpoints.getUserTransactions(userId);
-            const transactions = response.data.data || response.data;
-            return transactions.map((transaction: Transaction) => 
-                transformTransactionForDisplay(transaction)
-            );
-        } catch (error) {
-            console.error('Erreur chargement transactions utilisateur:', error);
-            throw error;
-        }
-    }
-
-    // Récupérer les transactions d'un admin
-    async getAdminTransactions(adminId: string): Promise<TransactionDisplay[]> {
-        try {
-            const response = await transactionEndpoints.getAdminTransactions(adminId);
-            const transactions = response.data.data || response.data;
-            return transactions.map((transaction: Transaction) => 
-                transformTransactionForDisplay(transaction)
-            );
-        } catch (error) {
-            console.error('Erreur chargement transactions admin:', error);
-            throw error;
-        }
-    }
-
     // Rechercher des transactions
     async searchTransactions(query: string): Promise<TransactionDisplay[]> {
         try {

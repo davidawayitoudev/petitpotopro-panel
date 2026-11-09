@@ -22,16 +22,6 @@ export interface PaginationQuery {
   sortOrder?: 'asc' | 'desc';
 }
 
-export interface OrganizationRanking {
-  organizationId: string;
-  organizationName: string;
-  tickets: number;
-  coupons: number;
-  tournoiCoupons: number;
-  total: number;
-  rank: number;
-}
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 

@@ -4,6 +4,7 @@ export interface Player {
   name: string;
   firstname?: string;
   lastname?: string;
+  licenceNo?: string;
   age: number;
   phone: string;
   buts: number;

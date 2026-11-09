@@ -237,7 +237,7 @@ const AdminTransactions = () => {
           <p className="text-red-600 mb-2">{errorMessage}</p>
           <button
             onClick={loadAllData}
-            className="px-4 py-2 bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors"
+            className="px-4 py-2 bg-[hsl(var(--primary))] text-white rounded-lg hover:bg-[hsl(var(--primary-hover))] transition-colors"
           >
             Réessayer
           </button>
@@ -259,7 +259,7 @@ const AdminTransactions = () => {
 
         <button
           onClick={handleCreate}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white font-medium text-sm transition-all duration-200 bg-gradient-to-r from-[#006B3F] to-[#00925a] shadow-lg hover:shadow-xl"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white font-medium text-sm transition-all duration-200 bg-gradient-to-r from-[hsl(var(--primary))] to-[hsl(var(--primary-hover))] shadow-lg hover:shadow-xl"
         >
           <Plus className="w-4 h-4" />
           Nouvelle transaction
@@ -274,8 +274,8 @@ const AdminTransactions = () => {
               <p className="text-sm text-gray-500 mb-1">Total transactions</p>
               <p className="text-2xl font-bold text-gray-900">{filteredTransactions.length}</p>
             </div>
-            <div className="w-10 h-10 rounded-lg bg-[#006B3F]/10 flex items-center justify-center">
-              <Wallet className="w-5 h-5 text-[#006B3F]" />
+            <div className="w-10 h-10 rounded-lg bg-[hsl(var(--primary))]/10 flex items-center justify-center">
+              <Wallet className="w-5 h-5 text-[hsl(var(--primary))]" />
             </div>
           </div>
         </div>
@@ -308,10 +308,10 @@ const AdminTransactions = () => {
           <div className="flex items-start justify-between">
             <div>
               <p className="text-sm text-gray-500 mb-1">Solde net de la page</p>
-              <p className="text-2xl font-bold text-[#006B3F]">{(stats.montantDepots - stats.montantRetraits).toLocaleString()} FCFA</p>
+              <p className="text-2xl font-bold text-[hsl(var(--primary))]">{(stats.montantDepots - stats.montantRetraits).toLocaleString()} FCFA</p>
             </div>
-            <div className="w-10 h-10 rounded-lg bg-[#006B3F]/10 flex items-center justify-center">
-              <Wallet className="w-5 h-5 text-[#006B3F]" />
+            <div className="w-10 h-10 rounded-lg bg-[hsl(var(--primary))]/10 flex items-center justify-center">
+              <Wallet className="w-5 h-5 text-[hsl(var(--primary))]" />
             </div>
           </div>
         </div>
@@ -324,7 +324,7 @@ const AdminTransactions = () => {
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value as FilterType)}
-              className="px-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#006B3F]/20 focus:border-[#006B3F]"
+              className="px-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]/20 focus:border-[hsl(var(--primary))]"
             >
               <option value="Tous">Tous les types</option>
               <option value={TransactionType.DEPOT}>Dépôts</option>
@@ -334,7 +334,7 @@ const AdminTransactions = () => {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#006B3F]/20 focus:border-[#006B3F]"
+              className="px-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]/20 focus:border-[hsl(var(--primary))]"
             >
               <option value="Tous">Tous les statuts</option>
               <option value="completed">Terminé</option>
@@ -349,7 +349,7 @@ const AdminTransactions = () => {
               <input
                 type="text"
                 placeholder="Rechercher par téléphone, utilisateur ou admin..."
-                className="w-64 pl-9 pr-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#006B3F]/20 focus:border-[#006B3F]"
+                className="w-64 pl-9 pr-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]/20 focus:border-[hsl(var(--primary))]"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -358,7 +358,7 @@ const AdminTransactions = () => {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortType)}
-              className="px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#006B3F]/20 focus:border-[#006B3F]"
+              className="px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]/20 focus:border-[hsl(var(--primary))]"
             >
               <option value="date">Trier par date</option>
               <option value="amount">Trier par montant</option>
@@ -400,7 +400,7 @@ const AdminTransactions = () => {
               setStartDate("");
               setEndDate("");
             }}
-            className="px-4 py-2 bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors"
+            className="px-4 py-2 bg-[hsl(var(--primary))] text-white rounded-lg hover:bg-[hsl(var(--primary-hover))] transition-colors"
           >
             Réinitialiser les filtres
           </button>
@@ -484,7 +484,7 @@ const AdminTransactions = () => {
                           <div className="flex items-center justify-end gap-1">
                             <button
                               onClick={() => handleEdit(transaction)}
-                              className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-[#006B3F] transition-colors"
+                              className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-[hsl(var(--primary))] transition-colors"
                               title="Modifier"
                             >
                               <Edit2 className="w-3.5 h-3.5" />

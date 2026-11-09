@@ -18,7 +18,7 @@ import { useTournament } from "@/contexts/TournamentContext";
 /* ══════════════════════════════════════════
    PALETTE
 ══════════════════════════════════════════ */
-const PALETTE = ["#7367F0", "#28C76F", "#FF9F43", "#EA5455", "#00CFE8", "#1E9FF2"];
+const PALETTE = ["hsl(var(--primary))", "#FF9F43", "#EA5455", "#00CFE8", "#1E9FF2"];
 
 /* ══════════════════════════════════════════
    CLASSEMENT DEPUIS LES STATS API
@@ -284,7 +284,7 @@ const StandingsTable = ({
               style={{
                 fontSize: 13,
                 fontWeight: 600,
-                color: "#28C76F",
+                color: "hsl(var(--primary))",
                 textAlign: "center" as const,
                 display: "block",
               }}
@@ -315,7 +315,7 @@ const StandingsTable = ({
               }}
             >
               {entry.difference > 0 ? (
-                <TrendingUp size={11} color="#28C76F" />
+                <TrendingUp size={11} color="hsl(var(--primary))" />
               ) : entry.difference < 0 ? (
                 <TrendingDown size={11} color="#EA5455" />
               ) : (
@@ -327,7 +327,7 @@ const StandingsTable = ({
                   fontWeight: 700,
                   color:
                     entry.difference > 0
-                      ? "#28C76F"
+                      ? "hsl(var(--primary))"
                       : entry.difference < 0
                       ? "#EA5455"
                       : "#BCBCCC",
@@ -392,10 +392,10 @@ const ProgressBar = ({ value, color }: { value: number; color: string }) => (
 const StatusBadge = ({ pct }: { pct: number }) => {
   const cfg =
     pct === 100
-      ? { label: "Terminé", bg: "#EAFAF1", color: "#28C76F" }
+      ? { label: "Terminé", bg: "hsl(var(--sand-50))", color: "hsl(var(--primary))" }
       : pct > 0
       ? { label: "En cours", bg: "#FFF4E5", color: "#FF9F43" }
-      : { label: "À jouer", bg: "#EEF2FF", color: "#7367F0" };
+      : { label: "À jouer", bg: "hsl(var(--primary) / 0.08)", color: "hsl(var(--primary))" };
   return (
     <span
       style={{
@@ -537,7 +537,7 @@ const AdminGroups = () => {
             style={{
               marginTop: 16,
               padding: "8px 16px",
-              background: "#7367F0",
+              background: "hsl(var(--primary))",
               color: "#fff",
               border: "none",
               borderRadius: 8,
@@ -566,9 +566,9 @@ const AdminGroups = () => {
         .group-card { animation: slideRow 0.35s ease both; }
         .team-row:hover { background: #FAFBFF !important; }
         .team-row { transition: background 0.15s; }
-        .search-input:focus { border-color: #7367F0 !important; box-shadow: 0 0 0 3px rgba(115,103,240,0.12); }
+        .search-input:focus { border-color: hsl(var(--primary)) !important; box-shadow: 0 0 0 3px hsl(var(--primary) / 0.12); }
         .btn-primary { transition: all 0.2s; }
-        .btn-primary:hover { opacity:0.88; transform:translateY(-1px); box-shadow: 0 6px 20px rgba(115,103,240,0.36) !important; }
+        .btn-primary:hover { opacity:0.88; transform:translateY(-1px); box-shadow: 0 6px 20px hsl(var(--primary) / 0.36) !important; }
         .animate-spin { animation: spin 1s linear infinite; }
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
       `}</style>
@@ -597,7 +597,7 @@ const AdminGroups = () => {
           >
             <span>Admin</span>
             <ChevronRight size={12} />
-            <span style={{ color: "#7367F0", fontWeight: 600 }}>Gestion des Poules</span>
+            <span style={{ color: "hsl(var(--primary))", fontWeight: 600 }}>Gestion des Poules</span>
           </div>
           <h1 style={{ fontSize: 22, fontWeight: 800, color: "#3E3E4A", margin: 0 }}>
             Gestion des Poules
@@ -615,13 +615,13 @@ const AdminGroups = () => {
             gap: 8,
             padding: "10px 20px",
             borderRadius: 10,
-            background: "linear-gradient(135deg,#7367F0,#9E95F5)",
+            background: "linear-gradient(135deg,hsl(var(--primary)),hsl(var(--primary-hover)))",
             color: "#fff",
             border: "none",
             cursor: "pointer",
             fontWeight: 700,
             fontSize: 14,
-            boxShadow: "0 4px 14px rgba(115,103,240,0.35)",
+            boxShadow: "0 4px 14px hsl(var(--primary) / 0.35)",
           }}
         >
           <Plus size={16} /> Nouvelle poule
@@ -638,8 +638,8 @@ const AdminGroups = () => {
         }}
       >
         {[
-          { label: "Total poules", value: poules.length, icon: <Shield size={18} />, color: "#7367F0", bg: "rgba(115,103,240,0.1)" },
-          { label: "Total équipes", value: totalTeams, icon: <Users size={18} />, color: "#28C76F", bg: "rgba(40,199,111,0.1)" },
+          { label: "Total poules", value: poules.length, icon: <Shield size={18} />, color: "hsl(var(--primary))", bg: "hsl(var(--primary) / 0.1)" },
+          { label: "Total équipes", value: totalTeams, icon: <Users size={18} />, color: "hsl(var(--primary))", bg: "rgba(40,199,111,0.1)" },
           { label: "Matchs joués", value: Math.round(totalMatchesPlayed), icon: <Trophy size={18} />, color: "#FF9F43", bg: "rgba(255,159,67,0.1)" },
           { label: "Matchs restants", value: totalRemaining, icon: <Trophy size={18} />, color: "#EA5455", bg: "rgba(234,84,85,0.1)" },
         ].map(s => (
@@ -813,8 +813,8 @@ const AdminGroups = () => {
                       height: 34,
                       borderRadius: 9,
                       border: "none",
-                      background: "#F5F3FF",
-                      color: "#7367F0",
+                      background: "hsl(var(--primary) / 0.08)",
+                      color: "hsl(var(--primary))",
                       cursor: "pointer",
                       display: "flex",
                       alignItems: "center",
@@ -858,7 +858,7 @@ const AdminGroups = () => {
               >
                 <span style={{ fontSize: 10, color: "#BCBCCC", fontWeight: 600 }}>
                   <span style={{ color, fontWeight: 800 }}>Q</span> = Qualifié ·{" "}
-                  <span style={{ color: "#28C76F", fontWeight: 700 }}>BP</span> = Buts pour ·{" "}
+                  <span style={{ color: "hsl(var(--primary))", fontWeight: 700 }}>BP</span> = Buts pour ·{" "}
                   <span style={{ color: "#EA5455", fontWeight: 700 }}>BC</span> = Buts contre ·{" "}
                   Tri : Pts → Diff → BP
                 </span>

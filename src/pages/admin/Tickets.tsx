@@ -230,7 +230,7 @@ const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null)
           <p className="text-red-600 mb-2">{errorMessage}</p>
           <button
             onClick={loadData}
-            className="px-4 py-2 bg-[#006B3F] text-white rounded-lg hover:bg-[#007a47] transition-colors"
+            className="px-4 py-2 bg-[hsl(var(--primary))] text-white rounded-lg hover:bg-[hsl(var(--primary-hover))] transition-colors"
           >
             Réessayer
           </button>
@@ -244,7 +244,7 @@ const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null)
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-xl flex items-center justify-center shadow-lg bg-gradient-to-br from-[#006B3F] to-[#00a85a]">
+          <div className="w-12 h-12 rounded-xl flex items-center justify-center shadow-lg bg-gradient-to-br from-[hsl(var(--primary))] to-[hsl(var(--primary-light))]">
             <Ticket className="w-6 h-6 text-white" />
           </div>
           <div>
@@ -256,11 +256,11 @@ const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null)
         </div>
         
         <div className="flex gap-2">
-          <button onClick={handleCopyScanLink} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[#006B3F] font-medium text-sm bg-green-50 border border-green-200 hover:bg-green-100 transition-all">
+          <button onClick={handleCopyScanLink} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[hsl(var(--primary))] font-medium text-sm bg-green-50 border border-green-200 hover:bg-green-100 transition-all">
             <ScanLine className="w-4 h-4" />
             Lien de Scan
           </button>
-          {/* <button className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white font-medium text-sm bg-gradient-to-r from-[#006B3F] to-[#00925a] shadow-lg hover:shadow-xl transition-all">
+          {/* <button className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white font-medium text-sm bg-gradient-to-r from-[hsl(var(--primary))] to-[hsl(var(--primary-hover))] shadow-lg hover:shadow-xl transition-all">
             <Plus className="w-4 h-4" />
             Nouveau ticket
           </button> */}
@@ -275,8 +275,8 @@ const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null)
               <p className="text-sm text-gray-500 mb-1">Total tickets</p>
               <p className="text-2xl font-bold text-[#1E293B]">{totalTickets}</p>
             </div>
-            <div className="w-10 h-10 rounded-lg bg-[#006B3F]/10 flex items-center justify-center">
-              <Ticket className="w-5 h-5 text-[#006B3F]" />
+            <div className="w-10 h-10 rounded-lg bg-[hsl(var(--primary))]/10 flex items-center justify-center">
+              <Ticket className="w-5 h-5 text-[hsl(var(--primary))]" />
             </div>
           </div>
         </div>
@@ -309,10 +309,10 @@ const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null)
           <div className="flex items-start justify-between">
             <div>
               <p className="text-sm text-gray-500 mb-1">Revenus totaux</p>
-              <p className="text-xl font-bold text-[#006B3F]">{formatAmount(totalAmount)}</p>
+              <p className="text-xl font-bold text-[hsl(var(--primary))]">{formatAmount(totalAmount)}</p>
             </div>
-            <div className="w-10 h-10 rounded-lg bg-[#006B3F]/10 flex items-center justify-center">
-              <CreditCard className="w-5 h-5 text-[#006B3F]" />
+            <div className="w-10 h-10 rounded-lg bg-[hsl(var(--primary))]/10 flex items-center justify-center">
+              <CreditCard className="w-5 h-5 text-[hsl(var(--primary))]" />
             </div>
           </div>
         </div>
@@ -326,7 +326,7 @@ const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null)
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value as FilterType)}
-              className="px-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#006B3F]/20 focus:border-[#006B3F]"
+              className="px-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]/20 focus:border-[hsl(var(--primary))]"
             >
               <option value="all">Tous les types</option>
               <option value={TicketType.STANDARD}>Standard</option>
@@ -337,7 +337,7 @@ const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null)
             <select
               value={durationFilter}
               onChange={(e) => setDurationFilter(e.target.value as DurationType)}
-              className="px-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#006B3F]/20 focus:border-[#006B3F]"
+              className="px-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]/20 focus:border-[hsl(var(--primary))]"
             >
               <option value="all">Toutes les durées</option>
               <option value={TicketDuration.SIMPLE}>Simple</option>
@@ -349,7 +349,7 @@ const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null)
             <select
               value={stateFilter}
               onChange={(e) => setStateFilter(e.target.value as StateType)}
-              className="px-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#006B3F]/20 focus:border-[#006B3F]"
+              className="px-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]/20 focus:border-[hsl(var(--primary))]"
             >
               <option value="all">Tous les états</option>
               <option value={TicketState.VALIDE}>Valide</option>
@@ -404,17 +404,17 @@ const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null)
               <input
                 type="text"
                 placeholder="Rechercher un ticket..."
-                className="w-64 pl-9 pr-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#006B3F]/20 focus:border-[#006B3F]"
+                className="w-64 pl-9 pr-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]/20 focus:border-[hsl(var(--primary))]"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
 
             {/* Boutons d'action */}
-            <button className="p-2 rounded-lg border border-gray-200 text-gray-600 hover:border-[#006B3F] hover:text-[#006B3F] transition-colors">
+            <button className="p-2 rounded-lg border border-gray-200 text-gray-600 hover:border-[hsl(var(--primary))] hover:text-[hsl(var(--primary))] transition-colors">
               <Filter className="w-4 h-4" />
             </button>
-            <button className="p-2 rounded-lg border border-gray-200 text-gray-600 hover:border-[#006B3F] hover:text-[#006B3F] transition-colors">
+            <button className="p-2 rounded-lg border border-gray-200 text-gray-600 hover:border-[hsl(var(--primary))] hover:text-[hsl(var(--primary))] transition-colors">
               <Download className="w-4 h-4" />
             </button>
           </div>
@@ -450,7 +450,7 @@ const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null)
                       {/* Ticket - avec QR code et code simple */}
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-2">
-                          <QrCode className="w-4 h-4 text-[#006B3F]" />
+                          <QrCode className="w-4 h-4 text-[hsl(var(--primary))]" />
                           <span className="font-mono text-xs font-medium text-gray-700">
                             {ticket.code || '—'}
                           </span>
@@ -487,7 +487,7 @@ const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null)
                       </td>
 
                       {/* Prix - taille réduite */}
-                      <td className="py-3 px-4 text-right text-sm font-medium text-[#006B3F]">
+                      <td className="py-3 px-4 text-right text-sm font-medium text-[hsl(var(--primary))]">
                         {formatAmount(ticket.amount)}
                       </td>
 
@@ -503,7 +503,7 @@ const [selectedTicket, setSelectedTicket] = useState<TicketDisplay | null>(null)
                         <div className="flex items-center justify-end gap-1">
                           <button 
                             onClick={() => handleView(ticket)}
-                            className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-[#006B3F] transition-colors"
+                            className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-[hsl(var(--primary))] transition-colors"
                             title="Voir détails"
                           >
                             <Eye className="w-4 h-4" />

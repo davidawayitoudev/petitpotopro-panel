@@ -1,5 +1,5 @@
 // api/endpoints/tickets.ts
-import { UpdateTicketDTO } from '@/data/models/Ticket';
+import { CreateTicketDTO, UpdateTicketDTO } from '@/data/models/Ticket';
 import api from '../config/axios';
 import { PaginationQuery } from '@/data/models/Pagination';
 
@@ -14,7 +14,7 @@ export const ticketEndpoints = {
     getById: (id: string) => api.get(`${TICKETS_ENDPOINT}/${id}`),
     
     // Créer un nouveau ticket
-    create: (ticketData: any) => api.post(TICKETS_ENDPOINT, ticketData, {
+    create: (ticketData: CreateTicketDTO) => api.post(TICKETS_ENDPOINT, ticketData, {
         headers: { 'Content-Type': 'application/json' }
     }),
     
@@ -26,14 +26,8 @@ export const ticketEndpoints = {
     // Supprimer un ticket (soft delete)
     delete: (id: string) => api.delete(`${TICKETS_ENDPOINT}/${id}`),
     
-    // Récupérer les tickets d'un utilisateur
-    getUserTickets: (userId: string) => api.get(`${TICKETS_ENDPOINT}/user/${userId}`),
-    
     // Scanner un ticket (QR code)
-    scanTicket: (code: string) => api.post(`${TICKETS_ENDPOINT}/scan/${code}`),
-    
-    // Valider un ticket
-    validateTicket: (id: string) => api.patch(`${TICKETS_ENDPOINT}/${id}/validate`),
+    scanTicket: (code: string) => api.post(`${TICKETS_ENDPOINT}/scan`, { code }),
     
     // Rechercher des tickets
     search: (query: string) => api.get(`${TICKETS_ENDPOINT}/search?q=${query}`),

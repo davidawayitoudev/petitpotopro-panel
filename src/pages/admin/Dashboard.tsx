@@ -47,19 +47,18 @@ import {
 
 /* ──────────────────────────────────────────────────────────────
    Design tokens
-   Concept : le tableau d'affichage d'un stade.
-   - Un seul élément fort : le bandeau « pelouse » (rayures de tonte + traits du terrain).
+   Concept : un tableau de bord aux tons verts, avec une couleur de marque terrain.
    - Tout le reste est calme : surfaces plates, filets fins, chiffres en police « signalétique ».
    Le mode sombre s'active avec la classe `dark` sur un ancêtre (darkMode: 'class').
    ────────────────────────────────────────────────────────────── */
 const styles = `
 .pp {
   --pp-surface: #ffffff;
-  --pp-sunken: #f4f7f3;
-  --pp-ink: #0c1a14;
-  --pp-ink-2: #5a6a61;
-  --pp-line: #dce4dd;
-  --pp-grass: #0e9f5c;
+  --pp-sunken: hsl(var(--sand-50));
+  --pp-ink: hsl(var(--sand-950));
+  --pp-ink-2: hsl(var(--primary));
+  --pp-line: hsl(var(--sand-200));
+  --pp-brand: hsl(var(--primary));
   --pp-red: #d93a41;
   --pp-blue: #3866e6;
   --pp-card: #e0a000;
@@ -70,22 +69,22 @@ const styles = `
 .dark .pp {
   --pp-surface: rgba(255, 255, 255, 0.04);
   --pp-sunken: rgba(255, 255, 255, 0.03);
-  --pp-ink: #eaf2ee;
-  --pp-ink-2: #93a59b;
+  --pp-ink: hsl(var(--sand-100));
+  --pp-ink-2: hsl(var(--sand-300));
   --pp-line: rgba(255, 255, 255, 0.1);
-  --pp-grass: #33e09a;
+  --pp-brand: hsl(var(--primary));
   --pp-red: #ff7c82;
   --pp-blue: #6c93ff;
   --pp-card: #ffc93c;
   --pp-on-ink: #07120d;
 }
-.pp *:focus-visible { outline: 2px solid var(--pp-grass); outline-offset: 2px; }
+.pp *:focus-visible { outline: 2px solid var(--pp-brand); outline-offset: 2px; }
 .pp-display { font-family: 'DM Sans', sans-serif; letter-spacing: 0.01em; }
 .pp-num { font-variant-numeric: tabular-nums; }
 .pp-muted { color: var(--pp-ink-2); }
 .pp-bc { border-color: var(--pp-line); }
 .pp-divide > * { border-color: var(--pp-line); }
-.pp-up { color: var(--pp-grass); }
+.pp-up { color: var(--pp-brand); }
 .pp-down { color: var(--pp-red); }
 .pp-track { background: var(--pp-line); }
 .pp-skel { background: var(--pp-line); border-radius: 10px; }
@@ -95,18 +94,19 @@ const styles = `
   background: var(--pp-surface); border: 1px solid var(--pp-line); border-radius: 10px;
   color: var(--pp-ink); font-size: 14px; font-weight: 600; transition: border-color .15s;
 }
-.pp-select:hover, .pp-btn:hover { border-color: var(--pp-grass); }
+.pp-select:hover, .pp-btn:hover { border-color: var(--pp-brand); }
 .pp-strip { background: var(--pp-surface); border: 1px solid var(--pp-line); border-radius: 14px; overflow: hidden; }
 .pp-strip > div { margin: -1px 0 0 -1px; width: calc(100% + 1px); }
 .pp-cell { border: solid var(--pp-line); border-width: 1px 0 0 1px; }
 .pp-hero {
-  --pp-grass: #4cf0a2;
+  --pp-brand: hsl(var(--primary-light));
   --pp-red: #ff8f94;
-  background-color: #0b3f2f;
+  background-color: hsl(var(--primary-hover));
   background-image: repeating-linear-gradient(90deg, rgba(255,255,255,0.035) 0 72px, rgba(255,255,255,0) 72px 144px);
-  color: #f2fbf6;
+  color: hsl(var(--primary-foreground));
   border-radius: 18px;
 }
+.dark .pp-hero { background-color: hsl(var(--background)); }
 `;
 
 /* ──────────────────────────────────────────────────────────────
@@ -395,7 +395,7 @@ const Stat = ({
       {sparkline && sparkline.length > 0 && (
         <Sparkline
           values={sparkline}
-          color={(trendPct ?? 0) >= 0 ? 'var(--pp-grass)' : 'var(--pp-red)'}
+          color={(trendPct ?? 0) >= 0 ? 'var(--pp-brand)' : 'var(--pp-red)'}
           className="h-9 w-20"
         />
       )}
@@ -463,7 +463,7 @@ const BarList = ({
               className="h-full rounded-full"
               style={{
                 width: `${(item.value / max) * 100}%`,
-                background: index === 0 ? 'var(--pp-grass)' : 'var(--pp-ink-2)',
+                background: index === 0 ? 'var(--pp-brand)' : 'var(--pp-ink-2)',
                 opacity: index === 0 ? 1 : 0.55,
               }}
             />
@@ -486,7 +486,7 @@ const DashboardTooltip = ({
 }) => {
   if (!active || !payload?.length) return null;
   return (
-    <div className="pp-bc rounded-xl border bg-white px-3 py-2 shadow-xl dark:bg-[#0B1511]">
+    <div className="pp-bc rounded-xl border bg-white px-3 py-2 shadow-xl dark:bg-[hsl(var(--sand-50))]">
       {label && <p className="mb-1 text-xs text-slate-500 dark:text-slate-400">{dateLabel(label)}</p>}
       {payload.map((item) => (
         <p key={item.name} className="text-xs font-semibold text-slate-800 dark:text-white">
@@ -533,7 +533,7 @@ const ErrorState = ({ message, retry }: { message: string; retry: () => void }) 
     <button
       type="button"
       onClick={retry}
-      className="mt-5 inline-flex items-center gap-2 rounded-[10px] bg-[#4CF0A2] px-4 py-2.5 text-sm font-semibold text-[#06261B] transition hover:brightness-95"
+      className="mt-5 inline-flex items-center gap-2 rounded-[10px] bg-[hsl(var(--secondary))] px-4 py-2.5 text-sm font-semibold text-secondary-foreground transition hover:brightness-95"
     >
       <RefreshCw className="h-4 w-4" /> Réessayer
     </button>
@@ -569,13 +569,13 @@ const PlatformHero = ({ kpis }: { kpis: SuperAdminDashboardStats['kpis'] }) => {
       label: 'Bénéfice net (dépôts − retraits)',
       value: money(netDeposits),
       icon: CircleDollarSign,
-      className: netDeposits < 0 ? 'text-[#ff8f94]' : 'text-[#4cf0a2]',
+      className: netDeposits < 0 ? 'text-[#ff8f94]' : 'text-[hsl(var(--primary-light))]',
     },
     {
       label: 'ROI (bénéfice net ÷ dépôts)',
       value: roi === null ? '—' : `${roi.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`,
       icon: Activity,
-      className: roi !== null && roi < 0 ? 'text-[#ff8f94]' : 'text-[#4cf0a2]',
+      className: roi !== null && roi < 0 ? 'text-[#ff8f94]' : 'text-[hsl(var(--primary-light))]',
     },
   ];
 
@@ -596,7 +596,7 @@ const PlatformHero = ({ kpis }: { kpis: SuperAdminDashboardStats['kpis'] }) => {
           </div>
           <Sparkline
             values={kpis.gainsPlateforme.sparkline ?? []}
-            color="var(--pp-grass)"
+            color="var(--pp-brand)"
             className="mt-5 h-16 w-full max-w-md"
           />
         </div>
@@ -675,7 +675,7 @@ const SuperAdminDashboard = () => {
           title="Dépôts et retraits"
           subtitle="Flux financiers agrégés sur la période"
           className="xl:col-span-8"
-          action={<ChartKey items={[{ label: 'Dépôts', color: 'var(--pp-grass)' }, { label: 'Retraits', color: 'var(--pp-blue)' }]} />}
+          action={<ChartKey items={[{ label: 'Dépôts', color: 'var(--pp-brand)' }, { label: 'Retraits', color: 'var(--pp-blue)' }]} />}
         >
           {stats.depotsVsRetraits.length ? (
             <div className="h-72 w-full">
@@ -683,8 +683,8 @@ const SuperAdminDashboard = () => {
                 <AreaChart data={stats.depotsVsRetraits} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
                   <defs>
                     <linearGradient id="ppDeposits" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" style={{ stopColor: 'var(--pp-grass)', stopOpacity: 0.28 }} />
-                      <stop offset="100%" style={{ stopColor: 'var(--pp-grass)', stopOpacity: 0 }} />
+                      <stop offset="0%" style={{ stopColor: 'var(--pp-brand)', stopOpacity: 0.28 }} />
+                      <stop offset="100%" style={{ stopColor: 'var(--pp-brand)', stopOpacity: 0 }} />
                     </linearGradient>
                     <linearGradient id="ppWithdrawals" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" style={{ stopColor: 'var(--pp-blue)', stopOpacity: 0.2 }} />
@@ -695,7 +695,7 @@ const SuperAdminDashboard = () => {
                   <XAxis dataKey="date" tickFormatter={dateLabel} tickLine={false} axisLine={false} tick={{ fill: 'var(--pp-ink-2)', fontSize: 11 }} />
                   <YAxis tickFormatter={axisTick} tickLine={false} axisLine={false} tick={{ fill: 'var(--pp-ink-2)', fontSize: 11 }} />
                   <Tooltip content={<DashboardTooltip />} cursor={{ stroke: 'var(--pp-ink-2)', strokeDasharray: '3 3' }} />
-                  <Area type="monotone" dataKey="depots" name="Dépôts" stroke="var(--pp-grass)" strokeWidth={2.5} fill="url(#ppDeposits)" />
+                  <Area type="monotone" dataKey="depots" name="Dépôts" stroke="var(--pp-brand)" strokeWidth={2.5} fill="url(#ppDeposits)" />
                   <Area type="monotone" dataKey="retraits" name="Retraits" stroke="var(--pp-blue)" strokeWidth={2.5} fill="url(#ppWithdrawals)" />
                 </AreaChart>
               </ResponsiveContainer>
@@ -720,7 +720,7 @@ const SuperAdminDashboard = () => {
               </p>
               <SplitBar
                 segments={[
-                  { label: 'Vendus', value: stats.tickets.vendus, color: 'var(--pp-grass)' },
+                  { label: 'Vendus', value: stats.tickets.vendus, color: 'var(--pp-brand)' },
                   { label: 'Utilisés', value: stats.tickets.utilises, color: 'var(--pp-blue)' },
                   { label: 'Expirés', value: stats.tickets.expires, color: 'var(--pp-red)' },
                 ]}
@@ -734,7 +734,7 @@ const SuperAdminDashboard = () => {
         <Panel title="Coupons paris" subtitle="Résultats et mises">
           <SplitBar
             segments={[
-              { label: 'Gagnés', value: stats.couponsParis.gagnes, color: 'var(--pp-grass)' },
+              { label: 'Gagnés', value: stats.couponsParis.gagnes, color: 'var(--pp-brand)' },
               { label: 'Perdus', value: stats.couponsParis.perdus, color: 'var(--pp-red)' },
               { label: 'En cours', value: stats.couponsParis.enCours, color: 'var(--pp-card)' },
             ]}
@@ -772,7 +772,7 @@ const SuperAdminDashboard = () => {
               const isDeposit = transaction.type === 'DEPOT';
               const isGain = transaction.type === 'GAIN';
               const Icon = isDeposit ? ArrowDownLeft : isGain ? Trophy : ArrowUpRight;
-              const color = isDeposit ? 'var(--pp-grass)' : isGain ? 'var(--pp-card)' : 'var(--pp-red)';
+              const color = isDeposit ? 'var(--pp-brand)' : isGain ? 'var(--pp-card)' : 'var(--pp-red)';
               return (
                 <li key={transaction.id} className="pp-bc flex items-center gap-4 border-b py-3.5 first:pt-0 last:border-0 last:pb-0">
                   <span className="pp-bc flex h-9 w-9 shrink-0 items-center justify-center rounded-full border" style={{ color }}>
@@ -891,7 +891,7 @@ const OrganizationHero = ({
             <button
               type="button"
               onClick={onOpen}
-              className="inline-flex items-center gap-2 rounded-[10px] bg-[#4CF0A2] px-4 py-2.5 text-sm font-semibold text-[#06261B] transition hover:brightness-95"
+              className="inline-flex items-center gap-2 rounded-[10px] bg-[hsl(var(--secondary))] px-4 py-2.5 text-sm font-semibold text-secondary-foreground transition hover:brightness-95"
             >
               Voir les transactions <ArrowUpRight className="h-4 w-4" />
             </button>
@@ -954,7 +954,7 @@ const PoolStandings = ({ pools }: { pools: OrganizationDashboardStats['classemen
                   aria-selected={active}
                   onClick={() => setActivePool(pool.poule)}
                   className={`-mb-px border-b-2 pb-2.5 text-sm font-semibold transition ${active ? '' : 'pp-muted border-transparent hover:opacity-80'}`}
-                  style={active ? { borderColor: 'var(--pp-grass)' } : undefined}
+                  style={active ? { borderColor: 'var(--pp-brand)' } : undefined}
                 >
                   {pool.poule}
                 </button>
@@ -974,7 +974,7 @@ const PoolStandings = ({ pools }: { pools: OrganizationDashboardStats['classemen
               <tbody>
                 {(selectedPool?.equipes ?? []).map((team, index) => (
                   <tr key={team.equipeId} className="pp-bc border-t">
-                    <td className="py-3 pr-3" style={index === 0 ? { boxShadow: 'inset 3px 0 0 var(--pp-grass)', paddingLeft: 12 } : { paddingLeft: 12 }}>
+                    <td className="py-3 pr-3" style={index === 0 ? { boxShadow: 'inset 3px 0 0 var(--pp-brand)', paddingLeft: 12 } : { paddingLeft: 12 }}>
                       <div className="flex items-center gap-3">
                         <span className="pp-muted pp-num w-4 text-xs">{index + 1}</span>
                         <TeamLogo logo={team.logo} name={team.nom} />
@@ -1126,15 +1126,15 @@ const OrganizationDashboard = () => {
                     <AreaChart data={revenueData} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
                       <defs>
                         <linearGradient id="ppRevenue" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" style={{ stopColor: 'var(--pp-grass)', stopOpacity: 0.3 }} />
-                          <stop offset="100%" style={{ stopColor: 'var(--pp-grass)', stopOpacity: 0 }} />
+                          <stop offset="0%" style={{ stopColor: 'var(--pp-brand)', stopOpacity: 0.3 }} />
+                          <stop offset="100%" style={{ stopColor: 'var(--pp-brand)', stopOpacity: 0 }} />
                         </linearGradient>
                       </defs>
                       <CartesianGrid stroke="var(--pp-line)" strokeDasharray="3 5" vertical={false} />
                       <XAxis dataKey="date" tickFormatter={dateLabel} tickLine={false} axisLine={false} tick={{ fill: 'var(--pp-ink-2)', fontSize: 11 }} />
                       <YAxis tickFormatter={axisTick} tickLine={false} axisLine={false} tick={{ fill: 'var(--pp-ink-2)', fontSize: 11 }} />
                       <Tooltip content={<DashboardTooltip />} cursor={{ stroke: 'var(--pp-ink-2)', strokeDasharray: '3 3' }} />
-                      <Area type="monotone" dataKey="montant" name="Revenus" stroke="var(--pp-grass)" strokeWidth={2.5} fill="url(#ppRevenue)" />
+                      <Area type="monotone" dataKey="montant" name="Revenus" stroke="var(--pp-brand)" strokeWidth={2.5} fill="url(#ppRevenue)" />
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>
@@ -1165,7 +1165,7 @@ const OrganizationDashboard = () => {
             <Panel title="Coupons paris du tournoi" subtitle="État des paris sur ce tournoi" className="xl:col-span-4">
               <SplitBar
                 segments={[
-                  { label: 'Gagnés', value: stats.couponsParis.gagnes, color: 'var(--pp-grass)' },
+                  { label: 'Gagnés', value: stats.couponsParis.gagnes, color: 'var(--pp-brand)' },
                   { label: 'Perdus', value: stats.couponsParis.perdus, color: 'var(--pp-red)' },
                   { label: 'En cours', value: stats.couponsParis.enCours, color: 'var(--pp-card)' },
                 ]}
