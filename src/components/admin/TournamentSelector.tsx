@@ -4,6 +4,8 @@ import React, { useState } from 'react';
 import { ChevronsUpDown, Trophy, PlusCircle, CheckCheck, RefreshCw } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useTournament } from '@/contexts/TournamentContext';
+import { getOrganizationPath } from '@/lib/organizationRoutes';
+import { getTournamentPath } from '@/lib/tournamentRoutes';
 import { TournoiDisplay } from '@/data/models/Tournoi';
 import {
   DropdownMenu,
@@ -41,6 +43,7 @@ export const TournamentSelector: React.FC<TournamentSelectorProps> = ({ collapse
   const {
     activeOrganization,
     activeTournoi,
+    organizations,
     tournois,
     loadingTournois,
     selectTournoi,
@@ -53,12 +56,12 @@ export const TournamentSelector: React.FC<TournamentSelectorProps> = ({ collapse
   const handleSelect = (tournoi: TournoiDisplay) => {
     selectTournoi(tournoi);
     setOpen(false);
-    navigate(`/admin/tournois/${tournoi.id}/dashboard`);
+    navigate(getTournamentPath(tournoi, organizations, 'dashboard', activeOrganization));
   };
 
   const handleCreate = () => {
     setOpen(false);
-    navigate(activeOrganization ? `/admin/organisations/${activeOrganization.id}` : '/admin/organisations');
+    navigate(activeOrganization ? getOrganizationPath(activeOrganization) : '/admin/organisations');
   };
 
   if (loadingTournois) {

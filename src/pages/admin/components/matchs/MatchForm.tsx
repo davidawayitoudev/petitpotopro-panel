@@ -4,11 +4,22 @@ import {
   X, Calendar, MapPin, Clock, Users, Trophy,
   ChevronDown, Plus, Trash2, Ticket, ChevronUp
 } from "lucide-react";
-import { MatchType, MatchState, HalfPauseState } from "@/data/models/Match";
+import {
+  CreateMatchDTO,
+  HalfPauseState,
+  Match,
+  MatchDisplay,
+  MatchState,
+  MatchType,
+  UpdateMatchDTO,
+} from "@/data/models/Match";
 import { CategoryName, getCategoryLabel, getCategoryColor } from "@/data/models/Bet";
+import { RefereeDisplay } from "@/data/models/referee";
+import { PouleDisplay } from "@/data/models/Poule";
 import teamService from "@/api/services/teamService";
 import arbitreService from "@/api/services/refereeService";
 import pouleService from "@/api/services/pouleService";
+import { AppDialog } from "@/components/ui/AppDialog";
 
 // Interface pour le joueur
 interface ApiPlayer {
@@ -34,9 +45,10 @@ interface TeamWithPlayers {
 interface MatchFormProps {
   isOpen: boolean;
   tournoiId?: string;
+  organizationId?: string;
   onClose: () => void;
-  onSubmit: (data: any) => Promise<void>;
-  initialData?: any;
+  onSubmit: (data: CreateMatchDTO | UpdateMatchDTO) => Promise<void>;
+  initialData?: Match | MatchDisplay | null;
   title: string;
 }
 
@@ -104,7 +116,37 @@ const createEmptyBet = (): BetFormEntry => ({
   odds: {},
 });
 
-const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }: MatchFormProps) => {
+const getSelectedRefereeIds = (value: unknown): string[] => {
+  if (value === null || typeof value !== "object") return [];
+  const match = value as Record<string, unknown>;
+  const rawReferees = match.arbitres ?? match.arbitreIds ?? match.refereeIds ?? match.referees;
+  const referees = Array.isArray(rawReferees)
+    ? rawReferees
+    : rawReferees === undefined || rawReferees === null ? [] : [rawReferees];
+
+  return [...new Set(referees.flatMap((referee) => {
+    if (typeof referee === "string") return [referee];
+    if (referee === null || typeof referee !== "object") return [];
+
+    const record = referee as Record<string, unknown>;
+    const nestedReferee = record.arbitre ?? record.referee;
+    const nestedId = nestedReferee && typeof nestedReferee === "object"
+      ? (nestedReferee as Record<string, unknown>).id
+      : nestedReferee;
+    const id = record.arbitreId ?? record.refereeId ?? nestedId ?? record.id;
+    return typeof id === "string" && id.length > 0 ? [id] : [];
+  }))];
+};
+
+const MatchForm = ({
+  isOpen,
+  tournoiId,
+  organizationId,
+  onClose,
+  onSubmit,
+  initialData,
+  title,
+}: MatchFormProps) => {
   const [formData, setFormData] = useState({
     lieu: "",
     type: MatchType.POULE,
@@ -125,8 +167,8 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
   });
 
   const [teams, setTeams] = useState<TeamWithPlayers[]>([]);
-  const [arbitres, setArbitres] = useState<any[]>([]);
-  const [poules, setPoules] = useState<any[]>([]);
+  const [arbitres, setArbitres] = useState<RefereeDisplay[]>([]);
+  const [poules, setPoules] = useState<PouleDisplay[]>([]);
 
   // ✅ Joueurs des deux équipes sélectionnées (directement depuis teams)
   const [homePlayers, setHomePlayers] = useState<ApiPlayer[]>([]);
@@ -154,9 +196,9 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
 
   // ==================== CHARGEMENT INITIAL ====================
   useEffect(() => {
-    if (isOpen && tournoiId) {
+    if (isOpen && tournoiId && organizationId) {
       let current = true;
-      void loadData(tournoiId, () => current);
+      void loadData(organizationId, tournoiId, () => current);
       return () => { current = false; };
     } else {
       setTeams([]);
@@ -164,7 +206,7 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
       setPoules([]);
     }
     return undefined;
-  }, [isOpen, tournoiId]);
+  }, [isOpen, organizationId, tournoiId]);
 
   // ==================== CLICK OUTSIDE ====================
   useEffect(() => {
@@ -181,7 +223,11 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
   }, []);
 
   // ==================== CHARGEMENT DES DONNÉES ====================
-  const loadData = async (selectedTournamentId: string, isCurrent: () => boolean) => {
+  const loadData = async (
+    selectedOrganizationId: string,
+    selectedTournamentId: string,
+    isCurrent: () => boolean,
+  ) => {
     try {
       const [teamsData, arbitresData, poulesData] = await Promise.all([
         teamService.getTeamsByTournoi(selectedTournamentId),
@@ -259,7 +305,7 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
         time: date.toTimeString().slice(0, 5),
         home: initialData.home?.id || initialData.home || "",
         away: initialData.away?.id || initialData.away || "",
-        arbitres: initialData.arbitres?.map((a: any) => a.id || a) || [],
+        arbitres: getSelectedRefereeIds(initialData),
         poule: initialData.poule?.id || initialData.poule || "",
         scores: initialData.scores || { home: 0, away: 0 },
         isProlongation: initialData.isProlongation || false,
@@ -354,8 +400,6 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
     if (!formData.away) newErrors.away = "L'équipe à l'extérieur est requise";
     if (formData.home === formData.away) newErrors.away = "Les équipes doivent être différentes";
     if (formData.arbitres.length === 0) newErrors.arbitres = "Au moins un arbitre est requis";
-    if (formData.type === MatchType.POULE && !formData.poule)
-      newErrors.poule = "La poule est requise pour les matchs de phase de poule";
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -399,7 +443,7 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
 
       // ✅ Construire le tableau bets pour le payload
       const betsPayload = bets
-        .filter(b => b.category)
+        .filter((bet): bet is BetFormEntry & { category: CategoryName } => Boolean(bet.category))
         .map(b => {
           const parsedOdds: Record<string, number> = {};
           Object.entries(b.odds).forEach(([k, v]) => {
@@ -411,7 +455,7 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
           };
         });
 
-      const submitData: any = {
+      const submitData: CreateMatchDTO = {
         lieu: formData.lieu,
         type: formData.type,
         etat: formData.etat,
@@ -428,10 +472,7 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
         halfPauseState: formData.halfPauseState,
       };
 
-      if (formData.type === MatchType.POULE && formData.poule)
-        submitData.poule = formData.poule;
-
-      // ✅ Ajouter les bets uniquement s'il y en a
+      if (formData.type === MatchType.POULE && formData.poule) submitData.poule = formData.poule;
       if (betsPayload.length > 0) submitData.bets = betsPayload;
 
       if (initialData?.id) await onSubmit({ ...submitData, id: initialData.id });
@@ -685,17 +726,13 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-        {/* Header */}
-        <div className="flex items-center justify-between p-5 border-b border-gray-100 sticky top-0 bg-white z-10">
-          <h2 className="text-lg font-bold text-[#1E293B]">{title}</h2>
-          <button onClick={handleClose} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-5 space-y-6">
+    <AppDialog
+      open={isOpen}
+      onOpenChange={(open) => { if (!open && !loading) handleClose(); }}
+      title={title}
+      className="max-h-[90vh] max-w-4xl overflow-y-auto"
+    >
+        <form onSubmit={handleSubmit} className="space-y-6">
           {/* ── Infos générales ── */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Lieu */}
@@ -981,8 +1018,7 @@ const MatchForm = ({ isOpen, tournoiId, onClose, onSubmit, initialData, title }:
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </AppDialog>
   );
 };
 

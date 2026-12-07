@@ -82,10 +82,8 @@ const LoginAdmin = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-start justify-center bg-gradient-to-br from-[#F0F2F5] to-[#E8EAED] font-['Sora',_sans-serif] p-4 py-8 overflow-y-auto">
+    <div className="min-h-screen flex items-start justify-center bg-gradient-to-br from-[#F0F2F5] to-[#E8EAED] p-4 py-8 overflow-y-auto">
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&display=swap');
-        
         * {
           margin: 0;
           padding: 0;

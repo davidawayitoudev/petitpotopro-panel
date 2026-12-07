@@ -5,6 +5,8 @@ import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Trophy, PlusCircle, RefreshCw, Building2 } from 'lucide-react';
 import { useTournament } from '@/contexts/TournamentContext';
+import { getOrganizationPath } from '@/lib/organizationRoutes';
+import { getTournamentPath } from '@/lib/tournamentRoutes';
 import { TournoiDisplay } from '@/data/models/Tournoi';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -32,6 +34,7 @@ const TournamentGate: React.FC = () => {
     activeOrganization,
     activeTournoi,
     tournois,
+    organizations,
     loadingTournois,
     selectTournoi,
     refreshTournois,
@@ -42,17 +45,17 @@ const TournamentGate: React.FC = () => {
   // Redirection automatique si un tournoi actif est déjà défini
   useEffect(() => {
     if (activeTournoi && !loadingTournois) {
-      navigate(`/admin/tournois/${activeTournoi.id}/dashboard`, { replace: true });
+      navigate(getTournamentPath(activeTournoi, organizations, 'dashboard', activeOrganization), { replace: true });
     }
-  }, [activeTournoi, loadingTournois, navigate]);
+  }, [activeOrganization, activeTournoi, loadingTournois, navigate, organizations]);
 
   const handleSelect = (tournoi: TournoiDisplay) => {
     selectTournoi(tournoi);
-    navigate(`/admin/tournois/${tournoi.id}/dashboard`);
+    navigate(getTournamentPath(tournoi, organizations, 'dashboard', activeOrganization));
   };
 
   const handleCreateOrg = () => {
-    navigate(activeOrganization ? `/admin/organisations/${activeOrganization.id}` : '/admin/organisations');
+    navigate(activeOrganization ? getOrganizationPath(activeOrganization) : '/admin/organisations');
   };
 
   if (loadingTournois) {

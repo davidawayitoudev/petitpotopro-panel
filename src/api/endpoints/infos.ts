@@ -11,13 +11,15 @@ export const infoEndpoints = {
   search: (query: string, params?: { tournoiId?: string }) =>
     axiosInstance.get(`/infos/search?q=${query}`, { params }),
 
-  create: (formData: FormData) =>
+  create: (formData: FormData, tournoiId: string) =>
     axiosInstance.post('/infos', formData, {
+      params: { tournoiId },
       headers: { 'Content-Type': 'multipart/form-data' },
     }),
 
-  update: (formData: FormData) =>
+  update: (formData: FormData, id: string) =>
     axiosInstance.patch('/infos', formData, {
+      params: { id },
       headers: { 'Content-Type': 'multipart/form-data' },
     }),
 

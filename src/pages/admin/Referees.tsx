@@ -12,7 +12,6 @@ import refereeService from "@/api/services/refereeService";
 import { RefereeDisplay } from "@/data/models/referee";
 import DeleteRefereeModal from "./components/referees/DeleteRefereeModal";
 import RefereeForm from "./components/referees/RefereeForm";
-import { useParams } from "react-router-dom";
 import { useTournament } from "@/contexts/TournamentContext";
 
 // Configuration des niveaux (à adapter selon votre logique métier)
@@ -32,11 +31,14 @@ const statusConfig = {
 const cities = ["Toutes villes", "Abidjan", "Bouaké", "Yamoussoukro", "San-Pédro", "Korhogo"];
 
 const AdminReferees = () => {
-  const { tournoiId: paramTournoiId } = useParams<{ tournoiId: string }>();
-  const { activeTournoi } = useTournament();
-  const effectiveTournoiId = paramTournoiId || activeTournoi?.id;
+  const { activeTournoi, activeOrganization } = useTournament();
+  const effectiveTournoiId = activeTournoi?.id;
+  const effectiveOrganizationId = activeTournoi?.id === effectiveTournoiId
+    ? activeTournoi.organizationId || activeTournoi.organization?.id || activeOrganization?.id
+    : activeOrganization?.id;
 
-  const { data: referees = [], isLoading, isError, error, refetch } = useReferees(effectiveTournoiId);
+  const { data: referees = [], isLoading, isError, error, refetch } =
+    useReferees(effectiveTournoiId, effectiveOrganizationId);
   const [filteredReferees, setFilteredReferees] = useState<RefereeDisplay[]>([]);
 
   // Filtres
@@ -121,16 +123,47 @@ const AdminReferees = () => {
 
   const handleFormSubmit = async (formData: FormData) => {
     if (selectedReferee) {
-      await refereeService.updateReferee(selectedReferee.id, formData);
+      if (!effectiveOrganizationId || !effectiveTournoiId) {
+        throw new Error('Impossible de déterminer l’organisation et le tournoi de cet arbitre.');
+      }
+      await refereeService.updateOrganizationTournamentReferee(
+        effectiveOrganizationId,
+        effectiveTournoiId,
+        selectedReferee.id,
+        formData,
+      );
     } else {
-      await refereeService.createReferee(formData);
+      const organizationId = effectiveOrganizationId;
+      if (!organizationId || !effectiveTournoiId) {
+        throw new Error('Impossible de déterminer l’organisation et le tournoi de cet arbitre.');
+      }
+      const name = formData.get('name');
+      const phone = formData.get('phone');
+      const role = formData.get('role');
+      const avatar = formData.get('avatar');
+      if (typeof name !== 'string' || typeof phone !== 'string') {
+        throw new Error('Le nom et le téléphone de l’arbitre sont requis.');
+      }
+      await refereeService.createOrganizationTournamentReferee(
+        organizationId,
+        effectiveTournoiId,
+        { name, phone, role: typeof role === 'string' ? role as RefereeDisplay['role'] : undefined },
+        avatar instanceof File ? avatar : undefined,
+      );
     }
     await loadReferees();
   };
 
   const handleDeleteConfirm = async () => {
     if (selectedReferee) {
-      await refereeService.deleteReferee(selectedReferee.id);
+      if (!effectiveOrganizationId || !effectiveTournoiId) {
+        throw new Error('Impossible de déterminer l’organisation et le tournoi de cet arbitre.');
+      }
+      await refereeService.deleteOrganizationTournamentReferee(
+        effectiveOrganizationId,
+        effectiveTournoiId,
+        selectedReferee.id,
+      );
       await loadReferees();
     }
   };

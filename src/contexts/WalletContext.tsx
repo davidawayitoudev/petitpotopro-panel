@@ -3,6 +3,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
 import { toTogoTime } from '@/lib/dateUtils';
+import { SESSION_CLEARED_EVENT } from '@/session/session';
 
 interface Bet {
   id: string;
@@ -222,6 +223,17 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
     }
   }, [user]);
+
+  useEffect(() => {
+    const resetWallet = () => {
+      setBalance(0);
+      setBets([]);
+      setComboBets([]);
+      setLoading(false);
+    };
+    window.addEventListener(SESSION_CLEARED_EVENT, resetWallet);
+    return () => window.removeEventListener(SESSION_CLEARED_EVENT, resetWallet);
+  }, []);
 
   return (
     <WalletContext.Provider value={{ balance, bets, combo_bets, loading, placeBet, addToWallet, settleBet, refreshWallet }}>

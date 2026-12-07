@@ -1,7 +1,7 @@
 // api/services/refereeService.ts
 import axios from 'axios';
 import { refereeEndpoints } from '../endpoints/referee';
-import { RefereeDisplay, Referee, transformRefereeForDisplay } from '@/data/models/referee';
+import { CreateRefereeDTO, RefereeDisplay, Referee, transformRefereeForDisplay } from '@/data/models/referee';
 
 class RefereeService {
   // Récupérer tous les arbitres (optionnellement filtrés par tournoi)
@@ -26,7 +26,7 @@ class RefereeService {
     try {
       // Afficher le contenu du FormData pour déboguer
       console.log('FormData contents:');
-      for (let pair of formData.entries()) {
+      for (const pair of formData.entries()) {
         console.log(pair[0], pair[1]);
       }
 
@@ -45,12 +45,87 @@ class RefereeService {
     }
   }
 
+  async createOrganizationTournamentReferee(
+    organizationId: string,
+    tournoiId: string,
+    referee: Pick<CreateRefereeDTO, 'name' | 'phone' | 'role'>,
+    avatar?: File,
+  ): Promise<Referee> {
+    try {
+      const payload = { name: referee.name, phone: referee.phone, role: referee.role ?? 'principal' };
+      let requestData: typeof payload | FormData = payload;
+      if (avatar) {
+        requestData = new FormData();
+        requestData.append('name', payload.name);
+        requestData.append('phone', payload.phone);
+        requestData.append('role', payload.role);
+        requestData.append('avatar', avatar);
+      }
+      const response = await refereeEndpoints.createForOrganizationTournament(
+        organizationId,
+        tournoiId,
+        requestData,
+      );
+      return response.data.data || response.data;
+    } catch (error) {
+      console.error('Erreur création arbitre:', error);
+      if (axios.isAxiosError(error)) {
+        throw new Error(error.response?.data?.message || 'Erreur lors de la création');
+      }
+      throw error;
+    }
+  }
+
+  async updateOrganizationTournamentReferee(
+    organizationId: string,
+    tournoiId: string,
+    id: string,
+    formData: FormData,
+  ): Promise<Referee> {
+    try {
+      const payload: Record<string, unknown> = { id };
+      for (const field of ['name', 'phone', 'role']) {
+        const value = formData.get(field);
+        if (typeof value === 'string') payload[field] = value;
+      }
+      const response = await refereeEndpoints.updateOrganizationTournamentReferee(
+        organizationId,
+        tournoiId,
+        id,
+        payload,
+      );
+      return response.data.data || response.data;
+    } catch (error) {
+      console.error('Erreur modification arbitre de l’organisation:', error);
+      if (axios.isAxiosError(error)) {
+        throw new Error(error.response?.data?.message || 'Erreur lors de la modification');
+      }
+      throw error;
+    }
+  }
+
+  async deleteOrganizationTournamentReferee(
+    organizationId: string,
+    tournoiId: string,
+    refereeId: string,
+  ): Promise<void> {
+    try {
+      await refereeEndpoints.deleteOrganizationTournamentReferee(organizationId, tournoiId, refereeId);
+    } catch (error) {
+      console.error('Erreur suppression arbitre de l’organisation:', error);
+      if (axios.isAxiosError(error)) {
+        throw new Error(error.response?.data?.message || 'Erreur lors de la suppression');
+      }
+      throw error;
+    }
+  }
+
   // Mettre à jour un arbitre
   async updateReferee(id: string, formData: FormData): Promise<Referee> {
     try {
       console.log('Updating referee with ID in FormData:', id);
       console.log('FormData contents for update:');
-      for (let pair of formData.entries()) {
+      for (const pair of formData.entries()) {
         console.log(pair[0], pair[1]);
       }
 

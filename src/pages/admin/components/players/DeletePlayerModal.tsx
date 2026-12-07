@@ -7,13 +7,15 @@ interface DeletePlayerModalProps {
   onClose: () => void;
   onConfirm: () => Promise<void>;
   playerName: string;
+  organizationScope?: boolean;
 }
 
 const DeletePlayerModal: React.FC<DeletePlayerModalProps> = ({
   isOpen,
   onClose,
   onConfirm,
-  playerName
+  playerName,
+  organizationScope = false,
 }) => {
   const [loading, setLoading] = useState(false);
 
@@ -42,7 +44,9 @@ const DeletePlayerModal: React.FC<DeletePlayerModalProps> = ({
           </div>
 
           <p className="text-gray-600 mb-6">
-            Êtes-vous sûr de vouloir supprimer le joueur <span className="font-semibold text-[#1E293B]">{playerName}</span> ? Cette action est irréversible.
+            {organizationScope
+              ? <>Êtes-vous sûr de vouloir retirer <span className="font-semibold text-[#1E293B]">{playerName}</span> de l’effectif du tournoi ? Son identité de plateforme sera conservée.</>
+              : <>Êtes-vous sûr de vouloir supprimer le joueur <span className="font-semibold text-[#1E293B]">{playerName}</span> ? Cette action est irréversible.</>}
           </p>
 
           <div className="flex gap-3">
@@ -64,7 +68,7 @@ const DeletePlayerModal: React.FC<DeletePlayerModalProps> = ({
                   Suppression...
                 </>
               ) : (
-                'Supprimer'
+                organizationScope ? 'Retirer de l’effectif' : 'Supprimer'
               )}
             </button>
           </div>

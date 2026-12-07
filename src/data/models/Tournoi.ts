@@ -2,13 +2,16 @@
 export interface Tournoi {
   id: string;
   name: string;
+  slug?: string;
   editionName?: string;
   edition?: number;
   annee?: Date | string;
+  logo?: string;
   organizationId?: string;
   organization?: {
     id: string;
     name: string;
+    slug?: string;
     logo?: string;
   };
   logoUrl?: string;
@@ -20,11 +23,20 @@ export interface Tournoi {
 
 export interface CreateTournoiDTO {
   name: string;
-  editionName?: string;
+  editionName: string;
   edition?: number;
   annee?: string;
-  organizationId?: string;
-  logoUrl?: string;
+  logo?: File;
+}
+
+export interface CreateOrganizationTournoiDTO {
+  name: string;
+  editionName?: string;
+  edition?: number;
+  ticketsEnabled?: boolean;
+  bettingEnabled?: boolean;
+  slug?: string;
+  logo?: File;
 }
 
 export interface UpdateTournoiDTO {

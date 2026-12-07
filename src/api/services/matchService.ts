@@ -34,6 +34,78 @@ class MatchService {
         }
     }
 
+    async createOrganizationTournamentMatch(
+        organizationId: string,
+        tournoiId: string,
+        data: CreateMatchDTO,
+    ): Promise<Match> {
+        try {
+            const payload = {
+                lieu: data.lieu,
+                type: data.type,
+                date: data.date,
+                home: data.home,
+                away: data.away,
+                arbitres: data.arbitres,
+                ...(data.poule ? { poule: data.poule } : {}),
+            };
+            const response = await matchEndpoints.createOrganizationTournamentMatch(
+                organizationId,
+                tournoiId,
+                payload,
+            );
+            return response.data.data || response.data;
+        } catch (error) {
+            console.error('Erreur création match de l’organisation:', error);
+            if (axios.isAxiosError(error)) {
+                throw new Error(error.response?.data?.message || 'Erreur lors de la création du match');
+            }
+            throw error;
+        }
+    }
+
+    async updateOrganizationTournamentMatch(
+        organizationId: string,
+        tournoiId: string,
+        data: UpdateMatchDTO,
+    ): Promise<Match> {
+        try {
+            const payload: Record<string, unknown> = { id: data.id };
+            for (const field of ['lieu', 'type', 'date', 'home', 'away', 'arbitres', 'poule'] as const) {
+                if (data[field] !== undefined) payload[field] = data[field];
+            }
+            const response = await matchEndpoints.updateOrganizationTournamentMatch(
+                organizationId,
+                tournoiId,
+                data.id,
+                payload,
+            );
+            return response.data.data || response.data;
+        } catch (error) {
+            console.error('Erreur modification match de l’organisation:', error);
+            if (axios.isAxiosError(error)) {
+                throw new Error(error.response?.data?.message || 'Erreur lors de la modification du match');
+            }
+            throw error;
+        }
+    }
+
+    async deleteOrganizationTournamentMatch(
+        organizationId: string,
+        tournoiId: string,
+        matchId: string,
+    ): Promise<void> {
+        try {
+            await matchEndpoints.deleteOrganizationTournamentMatch(organizationId, tournoiId, matchId);
+        } catch (error) {
+            console.error('Erreur suppression match de l’organisation:', error);
+            if (axios.isAxiosError(error)) {
+                throw new Error(error.response?.data?.message || 'Erreur lors de la suppression du match');
+            }
+            throw error;
+        }
+    }
+
     // Créer un match
     async createMatch(data: CreateMatchDTO): Promise<Match> {
         try {

@@ -79,6 +79,57 @@ export const getCategoryLabel = (category: CategoryName): string => {
     return labels[category] || category;
 };
 
+const BET_ODDS_DISPLAY_ORDER: Partial<Record<CategoryName, readonly string[]>> = {
+    [CategoryName.MATCH_RESULT]: ['V1', 'X', 'V2'],
+    [CategoryName.FIRST_HALF_RESULT]: ['V1', 'X', 'V2'],
+    [CategoryName.SECOND_HALF_RESULT]: ['V1', 'X', 'V2'],
+    [CategoryName.BOTH_TEAMS_SCORE]: ['OUI', 'NON'],
+};
+
+export const getOrderedBetOdds = (
+    category: CategoryName,
+    oddsValue: unknown,
+): Array<{ key: string; value: number }> => {
+    if (oddsValue === null || typeof oddsValue !== 'object' || Array.isArray(oddsValue)) return [];
+
+    const outerOdds = oddsValue as Record<string, unknown>;
+    const rawOdds = outerOdds.odds !== null
+        && typeof outerOdds.odds === 'object'
+        && !Array.isArray(outerOdds.odds)
+        ? outerOdds.odds as Record<string, unknown>
+        : outerOdds;
+    const optionOrder = BET_ODDS_DISPLAY_ORDER[category] ?? [];
+    const rank = new Map(optionOrder.map((key, index) => [key, index]));
+
+    return Object.entries(rawOdds)
+        .flatMap(([rawKey, rawValue], index) => {
+            const value = typeof rawValue === 'number'
+                ? rawValue
+                : typeof rawValue === 'string' && rawValue.trim() !== ''
+                    ? Number(rawValue)
+                    : Number.NaN;
+            if (!Number.isFinite(value)) return [];
+
+            let key = rawKey;
+            if (category === CategoryName.BOTH_TEAMS_SCORE) {
+                if (['OUI', 'YES'].includes(rawKey.toUpperCase())) key = 'OUI';
+                if (['NON', 'NO'].includes(rawKey.toUpperCase())) key = 'NON';
+            } else if (
+                category === CategoryName.MATCH_RESULT
+                || category === CategoryName.FIRST_HALF_RESULT
+                || category === CategoryName.SECOND_HALF_RESULT
+            ) {
+                if (rawKey === '1' || rawKey.toLowerCase() === 'home') key = 'V1';
+                if (rawKey === '2' || rawKey.toLowerCase() === 'away') key = 'V2';
+                if (rawKey.toUpperCase() === 'X') key = 'X';
+            }
+
+            return [{ key, value, index }];
+        })
+        .sort((a, b) => (rank.get(a.key) ?? optionOrder.length) - (rank.get(b.key) ?? optionOrder.length) || a.index - b.index)
+        .map(({ key, value }) => ({ key, value }));
+};
+
 // Fonction utilitaire pour obtenir la couleur de la catégorie (pour Tailwind)
 export const getCategoryColor = (category: CategoryName): string => {
     const colors: Record<CategoryName, string> = {
@@ -115,10 +166,7 @@ export const transformBetForDisplay = (bet: Bet, matches?: Match[]): BetDisplay 
     };
 
     // Convertir l'objet odds en liste pour l'affichage
-    const oddsList = Object.entries(bet.odds).map(([key, value]) => ({
-        key,
-        value
-    }));
+    const oddsList = getOrderedBetOdds(bet.category, bet.odds);
 
     // Obtenir le nom du match
     const getMatchName = (): string | undefined => {

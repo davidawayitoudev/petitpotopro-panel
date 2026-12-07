@@ -47,10 +47,10 @@ const DeleteTeamModal = ({ isOpen, onClose, onConfirm, team }: DeleteTeamModalPr
           </div>
           <div>
             <h3 className="font-medium text-[#1E293B] mb-1">
-              Supprimer {team.name}
+              Retirer {team.name} du tournoi
             </h3>
             <p className="text-sm text-gray-500">
-              Êtes-vous sûr de vouloir supprimer cette équipe ? Cette action est irréversible.
+              Cette action retire l’équipe du tournoi, sans supprimer son entité de la plateforme.
             </p>
           </div>
         </div>
@@ -105,7 +105,7 @@ const DeleteTeamModal = ({ isOpen, onClose, onConfirm, team }: DeleteTeamModalPr
             className="px-4 py-2 text-sm bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center gap-2"
           >
             {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-            {submitting ? 'Suppression...' : 'Supprimer'}
+            {submitting ? 'Retrait...' : 'Retirer du tournoi'}
           </button>
         </div>
       </div>

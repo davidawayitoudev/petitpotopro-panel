@@ -28,12 +28,25 @@ import {
   InviteRegistrationRequestInput,
   TournamentInviteData,
   TransferDestinationTeam,
+  TransferHistoryEntry,
 } from '@/data/models/CompetitionAdmin';
 
 type RecordValue = Record<string, unknown>;
 
 const isRecord = (value: unknown): value is RecordValue =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isTransferHistoryEntry = (value: unknown): value is TransferHistoryEntry =>
+  isRecord(value)
+  && typeof value.id === 'string'
+  && typeof value.player_id === 'string'
+  && ['transfer', 'loan'].includes(String(value.type))
+  && ['pending', 'approved', 'rejected', 'completed'].includes(String(value.status))
+  && typeof value.created_at === 'string'
+  && typeof value.first_name === 'string'
+  && typeof value.last_name === 'string'
+  && typeof value.from_team_name === 'string'
+  && typeof value.to_team_name === 'string';
 
 const unwrap = (value: unknown): unknown => {
   let result = value;
@@ -214,6 +227,7 @@ class CompetitionAdminService {
         || typeof value.name !== 'string') {
         return [];
       }
+
       return [{
         tournamentTeamId: value.tournament_team_id,
         teamId: value.team_id,
@@ -222,6 +236,11 @@ class CompetitionAdminService {
         city: typeof value.city === 'string' ? value.city : undefined,
       }];
     });
+  }
+
+  async getTransfers(tournamentId: string): Promise<TransferHistoryEntry[]> {
+    const response = await competitionAdminEndpoints.getTransfers(tournamentId);
+    return asList(response.data).filter(isTransferHistoryEntry);
   }
 
   async decideTransfer(

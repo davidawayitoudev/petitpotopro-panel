@@ -1,7 +1,6 @@
 import { FormEvent, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRightLeft, Search, Shield, UserRound } from 'lucide-react';
-import { useParams } from 'react-router-dom';
+import { ArrowRightLeft, Search, Shield, UserRound, CalendarClock, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -9,21 +8,32 @@ import { usePlayers } from '@/hooks/useAdminQueries';
 import competitionAdminService from '@/api/services/competitionAdminService';
 import { PlayerDisplay } from '@/data/models/Player';
 import { useTournament } from '@/contexts/TournamentContext';
+import { Badge } from '@/components/ui/badge';
+import { StatsGrid, StatCard } from '@/components/admin/StatCard';
 
 const playerLabel = (player: PlayerDisplay) =>
   [player.firstname, player.lastname].filter(Boolean).join(' ').trim() || player.fullName || player.name;
 
 const TournamentDecisions = () => {
-  const { tournoiId = '' } = useParams<{ tournoiId: string }>();
-  const { activeTournoi } = useTournament();
+  const { activeTournoi, activeOrganization } = useTournament();
+  const tournoiId = activeTournoi?.id ?? '';
   const queryClient = useQueryClient();
-  const playersQuery = usePlayers(tournoiId);
+  const organizationId = activeTournoi?.id === tournoiId
+    ? activeTournoi.organizationId || activeTournoi.organization?.id || activeOrganization?.id
+    : activeOrganization?.id;
+  const playersQuery = usePlayers(tournoiId, false, organizationId);
   const teamsQuery = useQuery({
-    queryKey: ['transfer-teams', tournoiId],
+    queryKey: ['transfer-teams', organizationId, tournoiId],
     queryFn: () => competitionAdminService.getTransferTeams(tournoiId),
     enabled: Boolean(tournoiId),
   });
+  const transfersQuery = useQuery({
+    queryKey: ['tournament-transfers', tournoiId],
+    queryFn: () => competitionAdminService.getTransfers(tournoiId),
+    enabled: Boolean(tournoiId),
+  });
   const [search, setSearch] = useState('');
+  const [transferSearch, setTransferSearch] = useState('');
   const [selectedPlayer, setSelectedPlayer] = useState<PlayerDisplay | null>(null);
   const [destinationTeamId, setDestinationTeamId] = useState('');
   const [transferType, setTransferType] = useState<'transfer' | 'loan'>('transfer');
@@ -46,6 +56,22 @@ const TournamentDecisions = () => {
   const destinationTeams = (teamsQuery.data ?? []).filter(
     (team) => team.teamId !== selectedPlayer?.team?.id,
   );
+  const transfers = transfersQuery.data ?? [];
+  const statusLabels: Record<string, string> = {
+    pending: 'En attente',
+    approved: 'Accepté',
+    completed: 'Terminé',
+    rejected: 'Refusé',
+  };
+  const visibleTransfers = transfers.filter((transfer) => {
+    const term = transferSearch.trim().toLocaleLowerCase();
+    return !term || [
+      transfer.first_name,
+      transfer.last_name,
+      transfer.from_team_name,
+      transfer.to_team_name,
+    ].some((value) => value?.toLocaleLowerCase().includes(term));
+  });
   const selectedDestination = destinationTeams.find(
     (team) => team.tournamentTeamId === destinationTeamId,
   );
@@ -80,7 +106,8 @@ const TournamentDecisions = () => {
       setSelectedPlayer(null);
       setDestinationTeamId('');
       setLoanUntil('');
-      await queryClient.invalidateQueries({ queryKey: ['players', tournoiId] });
+      await queryClient.invalidateQueries({ queryKey: ['players'] });
+      await queryClient.invalidateQueries({ queryKey: ['tournament-transfers', tournoiId] });
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'La demande de transfert a échoué.');
     } finally {
@@ -99,6 +126,72 @@ const TournamentDecisions = () => {
           Recherchez le joueur, vérifiez son équipe actuelle, puis choisissez l’équipe d’arrivée.
         </p>
       </header>
+
+      <StatsGrid className="sm:grid-cols-3">
+        <StatCard label="Total des demandes" value={transfers.length} icon={<ArrowRightLeft className="h-5 w-5" />} />
+        <StatCard label="En attente" value={transfers.filter((transfer) => transfer.status === 'pending').length} icon={<CalendarClock className="h-5 w-5" />} accentClassName="bg-amber-50 text-amber-600" />
+        <StatCard label="Traitées" value={transfers.filter((transfer) => transfer.status !== 'pending').length} icon={<CheckCircle2 className="h-5 w-5" />} accentClassName="bg-emerald-50 text-emerald-600" />
+      </StatsGrid>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <ArrowRightLeft className="h-5 w-5" />
+            Historique des transferts
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {transfersQuery.isLoading ? (
+            <p className="text-sm text-muted-foreground">Chargement des transferts…</p>
+          ) : transfersQuery.isError ? (
+            <div className="space-y-2">
+              <p role="alert" className="text-sm text-destructive">{transfersQuery.error.message}</p>
+              <Button variant="outline" size="sm" onClick={() => void transfersQuery.refetch()}>Réessayer</Button>
+            </div>
+          ) : transfers.length === 0 ? (
+            <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+              Aucune demande de transfert pour ce tournoi.
+            </p>
+          ) : (
+            <>
+              <Input
+                value={transferSearch}
+                onChange={(event) => setTransferSearch(event.target.value)}
+                placeholder="Rechercher un joueur ou une équipe"
+                aria-label="Filtrer l’historique des transferts"
+              />
+              {visibleTransfers.length === 0 ? (
+                <p className="p-4 text-center text-sm text-muted-foreground">Aucun transfert ne correspond à la recherche.</p>
+              ) : visibleTransfers.map((transfer) => (
+                <article key={transfer.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4">
+                  <div className="flex min-w-0 items-center gap-3">
+                    {transfer.photo_url
+                      ? <img src={transfer.photo_url} alt="" className="h-11 w-11 rounded-full object-cover" />
+                      : <span className="flex h-11 w-11 items-center justify-center rounded-full bg-muted"><UserRound className="h-5 w-5 text-muted-foreground" /></span>}
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold">{[transfer.first_name, transfer.last_name].filter(Boolean).join(' ') || 'Joueur'}</p>
+                      <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                        <span>{transfer.from_team_name}</span>
+                        <ArrowRightLeft className="h-3.5 w-3.5" />
+                        <span>{transfer.to_team_name}</span>
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="text-right text-xs text-muted-foreground">
+                      <p>{new Date(transfer.created_at).toLocaleDateString('fr-FR')}</p>
+                      <p>{transfer.type === 'loan' ? 'Prêt' : 'Transfert'}</p>
+                    </div>
+                    <Badge variant={transfer.status === 'pending' ? 'secondary' : transfer.status === 'rejected' ? 'destructive' : 'outline'}>
+                      {statusLabels[transfer.status] ?? transfer.status}
+                    </Badge>
+                  </div>
+                </article>
+              ))}
+            </>
+          )}
+        </CardContent>
+      </Card>
 
       {playersQuery.isError && <p role="alert" className="text-sm text-destructive">{playersQuery.error.message}</p>}
       {teamsQuery.isError && <p role="alert" className="text-sm text-destructive">{teamsQuery.error.message}</p>}

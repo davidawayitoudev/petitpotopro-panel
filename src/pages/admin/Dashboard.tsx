@@ -7,7 +7,6 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   Building2,
-  ChevronDown,
   CircleDollarSign,
   Clock3,
   Flag,
@@ -30,9 +29,11 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { StatCard, StatsGrid } from '@/components/admin/StatCard';
 import { useAdminAuth } from '@/contexts/AdminAuthContext';
 import { useTournament } from '@/contexts/TournamentContext';
 import { useTournamentStore } from '@/stores/tournamentStore';
+import { getOrganizationPath } from '@/lib/organizationRoutes';
 import {
   DashboardKpi,
   OrganizationDashboardStats,
@@ -63,7 +64,7 @@ const styles = `
   --pp-blue: #3866e6;
   --pp-card: #e0a000;
   --pp-on-ink: #ffffff;
-  font-family: 'DM Sans', sans-serif;
+  font-family: var(--app-font);
   color: var(--pp-ink);
 }
 .dark .pp {
@@ -79,7 +80,7 @@ const styles = `
   --pp-on-ink: #07120d;
 }
 .pp *:focus-visible { outline: 2px solid var(--pp-brand); outline-offset: 2px; }
-.pp-display { font-family: 'DM Sans', sans-serif; letter-spacing: 0.01em; }
+.pp-display { font-family: var(--app-font); letter-spacing: 0.01em; }
 .pp-num { font-variant-numeric: tabular-nums; }
 .pp-muted { color: var(--pp-ink-2); }
 .pp-bc { border-color: var(--pp-line); }
@@ -375,32 +376,24 @@ const Stat = ({
   sparkline?: number[];
   className?: string;
 }) => (
-  <div className={`pp-cell min-w-0 p-5 ${className}`}>
-    <div className="flex items-center justify-between gap-2">
-      <p className="pp-muted text-[13px] font-medium">{label}</p>
-      <Icon className="pp-muted h-4 w-4 shrink-0" />
-    </div>
-    <div className="mt-3 flex items-end justify-between gap-3">
-      <div className="min-w-0">
-        <p className="pp-display pp-num truncate text-[38px] font-bold leading-none">
-          {count(value)}
-          {unit && <span className="pp-muted ml-1.5 text-base font-semibold">{unit}</span>}
-        </p>
-        {trendPct !== undefined && (
-          <div className="mt-2">
-            <Trend pct={trendPct} />
-          </div>
+  <StatCard
+    label={label}
+    value={`${count(value)}${unit ? ` ${unit}` : ''}`}
+    icon={<Icon className="h-5 w-5" />}
+    className={className}
+    description={(
+      <div className="flex items-center justify-between gap-2">
+        {trendPct !== undefined ? <Trend pct={trendPct} /> : <span />}
+        {sparkline && sparkline.length > 0 && (
+          <Sparkline
+            values={sparkline}
+            color={(trendPct ?? 0) >= 0 ? 'var(--pp-brand)' : 'var(--pp-red)'}
+            className="h-8 w-16"
+          />
         )}
       </div>
-      {sparkline && sparkline.length > 0 && (
-        <Sparkline
-          values={sparkline}
-          color={(trendPct ?? 0) >= 0 ? 'var(--pp-brand)' : 'var(--pp-red)'}
-          className="h-9 w-20"
-        />
-      )}
-    </div>
-  </div>
+    )}
+  />
 );
 
 const SplitBar = ({
@@ -662,13 +655,11 @@ const SuperAdminDashboard = () => {
 
       <PlatformHero kpis={stats.kpis} />
 
-      <div className="pp-strip">
-        <div className="grid sm:grid-cols-3">
+      <StatsGrid className="sm:grid-cols-3 xl:grid-cols-3">
           <Stat label="Organisations" value={stats.kpis.organisations.value} trendPct={stats.kpis.organisations.trendPct} sparkline={stats.kpis.organisations.sparkline} icon={Building2} />
           <Stat label="Tournois actifs" value={stats.kpis.tournoisActifs.value} trendPct={stats.kpis.tournoisActifs.trendPct} sparkline={stats.kpis.tournoisActifs.sparkline} icon={Trophy} />
           <Stat label="Utilisateurs" value={stats.kpis.utilisateurs.value} trendPct={stats.kpis.utilisateurs.trendPct} sparkline={stats.kpis.utilisateurs.sparkline} icon={Users} />
-        </div>
-      </div>
+      </StatsGrid>
 
       <div className="grid gap-4 xl:grid-cols-12">
         <Panel
@@ -1003,7 +994,15 @@ const PoolStandings = ({ pools }: { pools: OrganizationDashboardStats['classemen
 const OrganizationDashboard = () => {
   const navigate = useNavigate();
   const [range, setRange] = useState<OrganizationDashboardRange>('30d');
-  const { activeOrganization, activeTournoi, tournois, loadingOrganizations, loadingTournois, error: contextError } = useTournament();
+  const {
+    activeOrganization,
+    activeTournoi,
+    tournois,
+    loadingOrganizations,
+    loadingTournois,
+    error: contextError,
+    refreshOrganizations,
+  } = useTournament();
   const selectedTournamentId = useTournamentStore((state) => state.activeTournamentId);
   const selectTournament = useTournamentStore((state) => state.selectTournament);
 
@@ -1035,7 +1034,7 @@ const OrganizationDashboard = () => {
 
   if (loadingOrganizations || loadingTournois) return <LoadingState />;
   if (contextError && !activeOrganization) {
-    return <ErrorState message={contextError} retry={() => window.location.reload()} />;
+    return <ErrorState message={contextError} retry={() => void refreshOrganizations()} />;
   }
   if (!activeOrganization) {
     return <EmptyState message="Aucune organisation n’est associée à ce compte." />;
@@ -1056,47 +1055,23 @@ const OrganizationDashboard = () => {
   return (
     <div className="space-y-6">
       <Header
-        title="Espace organisation"
+        title="Vue d’ensemble"
         description={`Vue opérationnelle de ${stats.organisation.nom}.`}
         updatedAt={stats.generatedAt}
         refreshing={query.isFetching}
         onRefresh={() => void query.refetch()}
-        controls={
-          <label className="relative">
-            <span className="sr-only">Choisir un tournoi</span>
-            <select
-              aria-label="Choisir un tournoi"
-              className="pp-select min-w-52 appearance-none py-2.5 pl-3 pr-9 outline-none"
-              value={selectedTournament?.id ?? ''}
-              onChange={(event) => {
-                const chosen = tournois.find((tournament) => tournament.id === event.target.value);
-                if (chosen) selectTournament(chosen.id);
-              }}
-            >
-              {!tournois.length && <option value="">Aucun tournoi disponible</option>}
-              {newestTournois.map((tournament) => (
-                <option key={tournament.id} value={tournament.id}>
-                  {tournament.editionDisplay || tournament.name}
-                  {tournament.id === recentTournament?.id ? ' (récent)' : ''}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="pp-muted pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2" />
-          </label>
-        }
       />
 
       <OrganizationHero
         organisation={stats.organisation}
         match={nextMatch}
         hasTournament={Boolean(selectedTournament)}
-        onOpen={() => navigate(`/admin/organisations/${stats.organisation.id}`)}
+        onOpen={() => navigate(activeOrganization ? getOrganizationPath(activeOrganization) : '/admin/organisations')}
       />
 
       {selectedTournament ? (
         <>
-          <div className="pp-strip">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+          <StatsGrid className="sm:grid-cols-3 lg:grid-cols-5">
               <Stat label="Équipes" value={stats.kpis.equipes} icon={Users} />
               <Stat label="Matchs joués" value={stats.kpis.matchsJoues} icon={Activity} />
               <Stat label="Buts marqués" value={stats.kpis.butsMarques} icon={Trophy} />
@@ -1110,8 +1085,7 @@ const OrganizationDashboard = () => {
                 icon={CircleDollarSign}
                 className="col-span-2 sm:col-span-1"
               />
-            </div>
-          </div>
+          </StatsGrid>
 
           <div className="grid gap-4 xl:grid-cols-12">
             <Panel

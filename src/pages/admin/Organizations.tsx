@@ -1,6 +1,6 @@
 // pages/admin/Organizations.tsx
 // Liste des organisations accessibles par le compte connecté
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowDown,
@@ -8,6 +8,8 @@ import {
   ArrowUpDown,
   Ban,
   Building2,
+  Check,
+  ChevronsUpDown,
   MoreVertical,
   PlusCircle,
   RefreshCw,
@@ -18,8 +20,20 @@ import {
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { useMyOrganizations, useOrganizations, useCreateOrganization } from '@/hooks/useAdminQueries';
-import { CreateOrganizationDTO } from '@/data/models/Organization';
+import {
+  useMyOrganizations,
+  useOrganizations,
+  useCreateOrganization,
+  useAssignOrganizationOwner,
+  useUsers,
+} from '@/hooks/useAdminQueries';
+import {
+  AssignOrganizationOwnerInput,
+  AssignOrganizationOwnerResponse,
+  CreateOrganizationDTO,
+  Organization,
+} from '@/data/models/Organization';
+import { UserDisplay } from '@/data/models/User';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -37,8 +51,10 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAdminAuth } from '@/contexts/AdminAuthContext';
 import { cn } from '@/lib/utils';
+import { getOrganizationPath } from '@/lib/organizationRoutes';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -48,6 +64,8 @@ import {
 import { useClientPagination } from '@/hooks/useClientPagination';
 import ClientPagination from '@/components/ui/ClientPagination';
 import { useTournament } from '@/contexts/TournamentContext';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 // ─── Lecture tolérante des champs d'une organisation ─────────────────────────
 // Les colonnes / infos n'apparaissent que si au moins une organisation a la donnée.
@@ -191,42 +209,300 @@ const StatusBadge: React.FC<{ suspended: boolean }> = ({ suspended }) =>
 
 interface CreateOrgFormProps {
   onClose: () => void;
+  initialOrganization?: Organization;
 }
 
-const CreateOrgForm: React.FC<CreateOrgFormProps> = ({ onClose }) => {
+const CreateOrgForm: React.FC<CreateOrgFormProps> = ({
+  onClose,
+  initialOrganization,
+}) => {
+  const [step, setStep] = useState<'organization' | 'owner' | 'complete'>(
+    initialOrganization ? 'owner' : 'organization',
+  );
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [slugCustomized, setSlugCustomized] = useState(false);
-  const [email, setEmail] = useState('');
   const [description, setDescription] = useState('');
-  const [logo, setLogo] = useState('');
+  const [logo, setLogo] = useState<File | null>(null);
+  const [createdOrganization, setCreatedOrganization] = useState<Organization | null>(
+    initialOrganization ?? null,
+  );
+  const [ownerMethod, setOwnerMethod] = useState<'email' | 'newAccount'>('email');
+  const [ownerEmail, setOwnerEmail] = useState('');
+  const [ownerSearch, setOwnerSearch] = useState('');
+  const [ownerPickerOpen, setOwnerPickerOpen] = useState(false);
+  const [ownerFirstname, setOwnerFirstname] = useState('');
+  const [ownerLastname, setOwnerLastname] = useState('');
+  const [ownerPhone, setOwnerPhone] = useState('');
+  const [ownerPassword, setOwnerPassword] = useState('');
+  const [ownerResponse, setOwnerResponse] = useState<AssignOrganizationOwnerResponse | null>(null);
   const createOrg = useCreateOrganization();
+  const assignOwner = useAssignOrganizationOwner();
+  const usersQuery = useUsers(step === 'owner');
+  const ownerCandidates = (usersQuery.data ?? []).filter(
+    (user): user is UserDisplay & { email: string } =>
+      Boolean(user.email) &&
+      user.isActivated &&
+      !user.isBlocked &&
+      user.role?.toUpperCase() === 'USER',
+  );
+  const matchingOwners = ownerCandidates.filter((user) =>
+    user.email.toLowerCase().includes(ownerSearch.trim().toLowerCase()),
+  );
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleCreateOrganization = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !slug.trim() || !email.trim()) return;
+    if (!name.trim() || !slug.trim()) return;
 
     const dto: CreateOrganizationDTO = {
       name: name.trim(),
       slug: slug.trim(),
-      email: email.trim(),
     };
     if (description.trim()) dto.description = description.trim();
-    if (logo.trim()) dto.logo = logo.trim();
+    if (logo) dto.logo = logo;
 
-    createOrg.mutate(dto, {
-      onSuccess: () => {
-        toast.success('Organisation créée avec succès');
-        onClose();
-      },
-      onError: (error: Error) => {
-        toast.error(error.message || 'Erreur lors de la création');
-      },
-    });
+    try {
+      const organization = await createOrg.mutateAsync(dto);
+      if (!organization.id) {
+        throw new Error('L’organisation a été créée, mais son identifiant est absent de la réponse.');
+      }
+      setCreatedOrganization(organization);
+      setStep('owner');
+      toast.success('Organisation créée. Vous pouvez maintenant désigner son propriétaire.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Erreur lors de la création');
+    }
   };
 
+  const handleAssignOwner = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!createdOrganization) return;
+
+    let data: AssignOrganizationOwnerInput;
+    if (ownerMethod === 'email') {
+      data = { email: ownerEmail.trim() };
+    } else {
+      data = {
+        newAccount: {
+          firstname: ownerFirstname.trim(),
+          lastname: ownerLastname.trim(),
+          email: ownerEmail.trim(),
+          ...(ownerPhone.trim() ? { phone: ownerPhone.trim() } : {}),
+          ...(ownerPassword ? { password: ownerPassword } : {}),
+        },
+      };
+    }
+
+    try {
+      const result = await assignOwner.mutateAsync({
+        organizationId: createdOrganization.id,
+        data,
+      });
+      setOwnerResponse(result);
+      setStep('complete');
+      toast.success('Propriétaire associé à l’organisation.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Erreur lors de l’association du propriétaire');
+    }
+  };
+
+  if (step === 'complete') {
+    return (
+      <div className="space-y-4">
+        <p className="text-sm text-muted-foreground">
+          Le compte propriétaire a bien été associé à « {createdOrganization?.name} ».
+        </p>
+        {ownerResponse?.credentials?.password && (
+          <div className="space-y-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-4">
+            <p className="text-sm font-medium text-amber-900">
+              Mot de passe initial — à transmettre au propriétaire, il ne sera affiché qu’une seule fois.
+            </p>
+            <Input value={ownerResponse.credentials.password} readOnly onFocus={(event) => event.target.select()} />
+          </div>
+        )}
+        <DialogFooter>
+          <Button type="button" onClick={onClose}>Terminer</Button>
+        </DialogFooter>
+      </div>
+    );
+  }
+
+  if (step === 'owner') {
+    const ownerIdentityRequired = ownerMethod === 'email'
+      ? !ownerEmail.trim()
+      : !ownerFirstname.trim() || !ownerLastname.trim() || !ownerEmail.trim();
+
+    return (
+      <form onSubmit={handleAssignOwner} className="space-y-4">
+        <p className="text-sm text-muted-foreground">
+          Organisation « {createdOrganization?.name} » créée. Vous pouvez associer le propriétaire maintenant ou plus tard depuis les actions.
+        </p>
+        <div className="space-y-1.5">
+          <Label htmlFor="owner-method">Type de compte</Label>
+          <Select
+            value={ownerMethod}
+            onValueChange={(value) => {
+              if (value === 'email' || value === 'newAccount') setOwnerMethod(value);
+            }}
+          >
+            <SelectTrigger id="owner-method">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="email">Compte existant — e-mail</SelectItem>
+              <SelectItem value="newAccount">Créer un compte</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        {ownerMethod === 'newAccount' && (
+          <>
+            <div className="space-y-1.5">
+              <Label htmlFor="owner-firstname">Prénom *</Label>
+              <Input
+                id="owner-firstname"
+                value={ownerFirstname}
+                onChange={(event) => setOwnerFirstname(event.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="owner-lastname">Nom *</Label>
+              <Input
+                id="owner-lastname"
+                value={ownerLastname}
+                onChange={(event) => setOwnerLastname(event.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="owner-phone">Téléphone</Label>
+              <Input
+                id="owner-phone"
+                type="tel"
+                value={ownerPhone}
+                onChange={(event) => setOwnerPhone(event.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="owner-password">Mot de passe initial (facultatif, 8 caractères minimum)</Label>
+              <Input
+                id="owner-password"
+                type="password"
+                minLength={8}
+                value={ownerPassword}
+                onChange={(event) => setOwnerPassword(event.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="owner-email">E-mail du compte propriétaire *</Label>
+              <Input
+                id="owner-email"
+                type="email"
+                placeholder="proprietaire@exemple.com"
+                value={ownerEmail}
+                onChange={(event) => setOwnerEmail(event.target.value)}
+                required
+              />
+            </div>
+          </>
+        )}
+        {ownerMethod === 'email' && (
+          <div className="space-y-1.5">
+            <Label htmlFor="owner-email">E-mail du compte propriétaire *</Label>
+            <Popover
+              open={ownerPickerOpen}
+              onOpenChange={(open) => {
+                setOwnerPickerOpen(open);
+                if (open) setOwnerSearch('');
+              }}
+            >
+              <PopoverTrigger asChild>
+                <Button
+                  id="owner-email"
+                  type="button"
+                  variant="outline"
+                  role="combobox"
+                  aria-expanded={ownerPickerOpen}
+                  className="w-full justify-between font-normal"
+                >
+                  <span className={cn(!ownerEmail && 'text-muted-foreground')}>
+                    {ownerEmail || 'Rechercher un compte par e-mail'}
+                  </span>
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                <Command shouldFilter={false}>
+                  <CommandInput
+                    value={ownerSearch}
+                    onValueChange={setOwnerSearch}
+                    placeholder="Saisir au moins une lettre..."
+                  />
+                  <CommandList>
+                    {!ownerSearch.trim() ? (
+                      <CommandEmpty>Saisissez au moins une lettre pour rechercher un compte.</CommandEmpty>
+                    ) : usersQuery.isLoading ? (
+                      <div className="py-6 text-center text-sm text-muted-foreground">Chargement des comptes...</div>
+                    ) : usersQuery.error ? (
+                      <div className="px-4 py-6 text-center text-sm text-destructive">
+                        Impossible de charger les comptes : {usersQuery.error.message}
+                      </div>
+                    ) : matchingOwners.length === 0 ? (
+                      <CommandEmpty>Aucun compte actif trouvé pour cet e-mail.</CommandEmpty>
+                    ) : (
+                      <CommandGroup>
+                        {matchingOwners.map((user) => (
+                          <CommandItem
+                            key={user.id}
+                            value={user.email}
+                            onSelect={() => {
+                              setOwnerEmail(user.email);
+                              setOwnerSearch('');
+                              setOwnerPickerOpen(false);
+                            }}
+                          >
+                            <Check
+                              className={cn(
+                                'mr-2 h-4 w-4',
+                                ownerEmail === user.email ? 'opacity-100' : 'opacity-0',
+                              )}
+                            />
+                            <span>{user.email}</span>
+                            <span className="ml-auto text-xs text-muted-foreground">
+                              {[user.firstname, user.lastname].filter(Boolean).join(' ')}
+                            </span>
+                          </CommandItem>
+                        ))}
+                      </CommandGroup>
+                    )}
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+            {usersQuery.isLoading && (
+              <p className="text-xs text-muted-foreground">Chargement des comptes disponibles...</p>
+            )}
+            {usersQuery.error && (
+              <p className="text-xs text-destructive">
+                Impossible de charger les comptes : {usersQuery.error.message}
+              </p>
+            )}
+          </div>
+        )}
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose}>
+            Plus tard
+          </Button>
+          <Button type="submit" disabled={assignOwner.isPending || ownerIdentityRequired}>
+            {assignOwner.isPending ? 'Association...' : 'Associer le propriétaire'}
+          </Button>
+        </DialogFooter>
+      </form>
+    );
+  }
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleCreateOrganization} className="space-y-4">
       <div className="space-y-1.5">
         <Label htmlFor="org-name">Nom de l'organisation *</Label>
         <Input
@@ -258,17 +534,6 @@ const CreateOrgForm: React.FC<CreateOrgFormProps> = ({ onClose }) => {
         <p className="text-xs text-muted-foreground">Doit être unique et sans espace.</p>
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="org-email">Email du propriétaire *</Label>
-        <Input
-          id="org-email"
-          type="email"
-          placeholder="proprietaire@exemple.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-      </div>
-      <div className="space-y-1.5">
         <Label htmlFor="org-desc">Description</Label>
         <Textarea
           id="org-desc"
@@ -279,23 +544,20 @@ const CreateOrgForm: React.FC<CreateOrgFormProps> = ({ onClose }) => {
         />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="org-logo">URL du logo</Label>
+        <Label htmlFor="org-logo">Logo</Label>
         <Input
           id="org-logo"
-          type="url"
-          placeholder="https://..."
-          value={logo}
-          onChange={(e) => setLogo(e.target.value)}
+          type="file"
+          accept="image/*"
+          onChange={(e) => setLogo(e.target.files?.[0] ?? null)}
         />
+        {logo && <p className="text-xs text-muted-foreground">{logo.name}</p>}
       </div>
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onClose}>
+        <Button type="button" variant="outline" onClick={onClose} disabled={createOrg.isPending}>
           Annuler
         </Button>
-        <Button
-          type="submit"
-          disabled={createOrg.isPending || !name.trim() || !slug.trim() || !email.trim()}
-        >
+        <Button type="submit" disabled={createOrg.isPending || !name.trim() || !slug.trim()}>
           {createOrg.isPending ? 'Création...' : 'Créer'}
         </Button>
       </DialogFooter>
@@ -347,13 +609,14 @@ const SortHeader: React.FC<{
 
 const Organizations: React.FC = () => {
   const navigate = useNavigate();
-  const { role } = useAdminAuth();
+  const { admin, role } = useAdminAuth();
   const { activeOrganization } = useTournament();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [ownerDialogOrganization, setOwnerDialogOrganization] = useState<Organization | null>(null);
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortState>({ key: 'name', dir: 'asc' });
 
-  const mine = useMyOrganizations(role === 'ORGANISATION');
+  const mine = useMyOrganizations(role === 'ORGANISATION', activeOrganization?.id);
   const all = useOrganizations(role === 'SUPER_ADMIN');
   const { data: organizations, isLoading, isFetching, error, refetch } =
     role === 'SUPER_ADMIN' ? all : mine;
@@ -399,7 +662,10 @@ const Organizations: React.FC = () => {
   const total = rows.length;
   const pagination = useClientPagination(visible, `${search}|${sort.key}|${sort.dir}`);
   const paginatedOrganizations = pagination.paginatedItems;
-  const profileOrganization = rows.find(({ org }) => org.id === activeOrganization?.id)?.org ?? rows[0]?.org;
+  const profileOrganization = role === 'ORGANISATION'
+    ? rows.find(({ org }) => org.id === (admin?.organizationId ?? activeOrganization?.id))?.org
+      ?? ((admin?.organizationId ?? activeOrganization?.id) ? undefined : rows.length === 1 ? rows[0]?.org : undefined)
+    : rows.find(({ org }) => org.id === activeOrganization?.id)?.org ?? rows[0]?.org;
   const profileDetails = profileOrganization ? readOrg(profileOrganization) : undefined;
 
   const handleSort = (key: SortKey) =>
@@ -419,10 +685,33 @@ const Organizations: React.FC = () => {
         <DialogHeader>
           <DialogTitle>Créer une organisation</DialogTitle>
           <DialogDescription>
-            Une organisation regroupe vos tournois et vos membres.
+            Une organisation regroupe vos tournois et vos membres. Vous pourrez associer un propriétaire maintenant ou plus tard depuis ses actions.
           </DialogDescription>
         </DialogHeader>
         <CreateOrgForm onClose={() => setDialogOpen(false)} />
+      </DialogContent>
+    </Dialog>
+  );
+
+  const ownerDialog = ownerDialogOrganization && (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) setOwnerDialogOrganization(null);
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Associer un propriétaire</DialogTitle>
+          <DialogDescription>
+            Choisissez un compte actif ou créez le compte propriétaire de « {ownerDialogOrganization.name} ».
+          </DialogDescription>
+        </DialogHeader>
+        <CreateOrgForm
+          key={ownerDialogOrganization.id}
+          initialOrganization={ownerDialogOrganization}
+          onClose={() => setOwnerDialogOrganization(null)}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -529,6 +818,7 @@ const Organizations: React.FC = () => {
             Actualiser
           </Button>
           {createDialog}
+          {ownerDialog}
         </div>
       </header>
 
@@ -696,15 +986,21 @@ const Organizations: React.FC = () => {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem onSelect={() => navigate(`/admin/organisations/${org.id}`)}>
+                          {canCreateOrganization && !org.hasActiveOwner && (
+                            <DropdownMenuItem onSelect={() => setOwnerDialogOrganization(org)}>
+                              <Users className="mr-2 h-4 w-4" />
+                              Associer un propriétaire
+                            </DropdownMenuItem>
+                          )}
+                          <DropdownMenuItem onSelect={() => navigate(getOrganizationPath(org))}>
                             <Building2 className="mr-2 h-4 w-4" />
                             Ouvrir l’espace
                           </DropdownMenuItem>
-                          <DropdownMenuItem onSelect={() => navigate(`/admin/organisations/${org.id}/tournois`)}>
+                          <DropdownMenuItem onSelect={() => navigate(getOrganizationPath(org, 'tournois'))}>
                             <Trophy className="mr-2 h-4 w-4" />
                             Voir les tournois
                           </DropdownMenuItem>
-                          <DropdownMenuItem onSelect={() => navigate(`/admin/organisations/${org.id}/membres`)}>
+                          <DropdownMenuItem onSelect={() => navigate(getOrganizationPath(org, 'membres'))}>
                             <Users className="mr-2 h-4 w-4" />
                             Voir les membres
                           </DropdownMenuItem>

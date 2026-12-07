@@ -1,11 +1,12 @@
-import React, { FormEvent, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import React, { FormEvent, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import {
   Award,
   CalendarDays,
   LayoutGrid,
+  Link2,
   List,
   Loader2,
   MoreHorizontal,
@@ -19,9 +20,11 @@ import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAdminAuth } from '@/contexts/AdminAuthContext';
 import { useTournament } from '@/contexts/TournamentContext';
+import { useOrganizationRoute } from '@/hooks/useOrganizationRoute';
+import { getTournamentPath } from '@/lib/tournamentRoutes';
 import { useOrganizationTournois } from '@/hooks/useAdminQueries';
 import organizationService from '@/api/services/organizationService';
-import { CreateTournoiDTO, Tournoi, UpdateTournoiDTO } from '@/data/models/Tournoi';
+import { CreateOrganizationTournoiDTO, Tournoi, UpdateTournoiDTO } from '@/data/models/Tournoi';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -78,6 +81,34 @@ const StatusBadge: React.FC<{ status?: string }> = ({ status }) => {
   );
 };
 
+const TournamentLogo: React.FC<{
+  name: string;
+  logo?: string | null;
+  className: string;
+  iconClassName: string;
+}> = ({ name, logo, className, iconClassName }) => {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [logo]);
+
+  return (
+    <div className={cn('flex shrink-0 items-center justify-center overflow-hidden bg-primary/10', className)}>
+      {logo && !failed ? (
+        <img
+          src={logo}
+          alt={`Logo de ${name}`}
+          className="h-full w-full object-cover"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <Award className={cn(iconClassName, 'text-primary')} />
+      )}
+    </div>
+  );
+};
+
 const formatDate = (value?: string | Date | null): string =>
   value ? format(new Date(value), 'd MMM yyyy', { locale: fr }) : '—';
 
@@ -86,20 +117,23 @@ type ViewMode = 'grid' | 'list';
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 const OrganizationTournaments: React.FC = () => {
-  const { orgId } = useParams<{ orgId: string }>();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { role } = useAdminAuth();
+  const { organization, organizationId: orgId, loadingOrganizations } = useOrganizationRoute();
   const {
     activeOrganization,
     organizations,
     activeTournoi,
+    selectOrganization,
     selectTournoi,
     refreshTournois,
   } = useTournament();
-  const organization = organizations.find((item) => item.id === orgId);
-  const canReadOrganization = role === 'SUPER_ADMIN'
+  const canReadOrganization = Boolean(orgId) && (
+    role === 'SUPER_ADMIN'
     || activeOrganization?.id === orgId
-    || organization?.id === orgId;
+    || organization?.id === orgId
+  );
   const canManage = role === 'SUPER_ADMIN'
     || organization?.membershipRole === 'OWNER'
     || organization?.membershipRole === 'ADMIN'
@@ -114,6 +148,10 @@ const OrganizationTournaments: React.FC = () => {
   const [name, setName] = useState('');
   const [editionName, setEditionName] = useState('');
   const [edition, setEdition] = useState('');
+  const [slug, setSlug] = useState('');
+  const [logo, setLogo] = useState<File | null>(null);
+  const [ticketsEnabled, setTicketsEnabled] = useState(false);
+  const [bettingEnabled, setBettingEnabled] = useState(false);
   const [saving, setSaving] = useState(false);
   const [workingTournamentId, setWorkingTournamentId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -150,6 +188,10 @@ const OrganizationTournaments: React.FC = () => {
     setName('');
     setEditionName('');
     setEdition('');
+    setSlug('');
+    setLogo(null);
+    setTicketsEnabled(false);
+    setBettingEnabled(false);
     setDialogOpen(true);
   };
 
@@ -158,6 +200,8 @@ const OrganizationTournaments: React.FC = () => {
     setName(tournament.name);
     setEditionName(tournament.editionName ?? '');
     setEdition(tournament.edition ? String(tournament.edition) : '');
+    setSlug('');
+    setLogo(null);
     setDialogOpen(true);
   };
 
@@ -176,10 +220,14 @@ const OrganizationTournaments: React.FC = () => {
         await organizationService.updateTournoi(orgId, editingTournament.id, update);
         toast.success('Tournoi modifié');
       } else {
-        const create: CreateTournoiDTO = {
+        const create: CreateOrganizationTournoiDTO = {
           name: name.trim(),
           editionName: editionName.trim() || undefined,
           edition: edition ? Number(edition) : undefined,
+          slug: slug.trim() || undefined,
+          logo: logo ?? undefined,
+          ticketsEnabled,
+          bettingEnabled,
         };
         await organizationService.createTournoi(orgId, create);
         toast.success('Tournoi créé');
@@ -223,6 +271,19 @@ const OrganizationTournaments: React.FC = () => {
     }
   };
 
+  const openParticipationLink = (tournament: Tournoi) => {
+    if (activeOrganization?.id !== orgId) {
+      const selectedOrganization = organizations.find((item) => item.id === orgId);
+      if (selectedOrganization) selectOrganization(selectedOrganization);
+    }
+    if (!organization) return;
+    navigate(getTournamentPath(tournament, [organization], 'dashboard', organization));
+  };
+
+  if (loadingOrganizations) {
+    return <div className="flex min-h-48 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>;
+  }
+
   if (!orgId || !canReadOrganization) {
     return (
       <Alert variant="destructive">
@@ -250,6 +311,11 @@ const OrganizationTournaments: React.FC = () => {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => openParticipationLink(tournament)}>
+            <Link2 className="mr-2 h-4 w-4" />
+            Lien de participation des équipes
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => openEditDialog(tournament)}>
             <Pencil className="mr-2 h-4 w-4" />
             Modifier
@@ -431,9 +497,12 @@ const OrganizationTournaments: React.FC = () => {
               <CardContent className="flex h-full flex-col gap-4 p-5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10">
-                      <Award className="h-5 w-5 text-primary" />
-                    </div>
+                    <TournamentLogo
+                      name={tournament.name}
+                      logo={tournament.logoUrl ?? tournament.logo}
+                      className="h-11 w-11 rounded-xl"
+                      iconClassName="h-5 w-5"
+                    />
                     <div className="min-w-0">
                       <p className="truncate font-semibold leading-tight">{tournament.name}</p>
                       <p className="mt-0.5 truncate text-sm text-muted-foreground">
@@ -463,9 +532,12 @@ const OrganizationTournaments: React.FC = () => {
           <ul className="divide-y">
             {visibleTournois.map((tournament) => (
               <li key={tournament.id} className="flex items-center gap-4 px-4 py-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-                  <Award className="h-4 w-4 text-primary" />
-                </div>
+                <TournamentLogo
+                  name={tournament.name}
+                  logo={tournament.logoUrl ?? tournament.logo}
+                  className="h-10 w-10 rounded-lg"
+                  iconClassName="h-4 w-4"
+                />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold">{tournament.name}</p>
                   <p className="truncate text-sm text-muted-foreground">
@@ -509,6 +581,48 @@ const OrganizationTournaments: React.FC = () => {
                 <Input id="organization-tournament-edition" type="number" min="0" value={edition} onChange={(event) => setEdition(event.target.value)} />
               </div>
             </div>
+            {!editingTournament && (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="organization-tournament-slug">Identifiant URL</Label>
+                  <Input
+                    id="organization-tournament-slug"
+                    value={slug}
+                    onChange={(event) => setSlug(event.target.value)}
+                    placeholder="tournoi-2026"
+                    pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+                  />
+                </div>
+                <div className="flex flex-wrap gap-6">
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={ticketsEnabled}
+                      onChange={(event) => setTicketsEnabled(event.target.checked)}
+                    />
+                    Activer la billetterie
+                  </label>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={bettingEnabled}
+                      onChange={(event) => setBettingEnabled(event.target.checked)}
+                    />
+                    Activer les paris
+                  </label>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="organization-tournament-logo">Logo du tournoi</Label>
+                  <Input
+                    id="organization-tournament-logo"
+                    type="file"
+                    accept="image/*"
+                    onChange={(event) => setLogo(event.target.files?.[0] ?? null)}
+                  />
+                  {logo && <p className="text-xs text-muted-foreground">{logo.name}</p>}
+                </div>
+              </>
+            )}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>Annuler</Button>
               <Button type="submit" disabled={!name.trim() || saving}>

@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import authService from '@/api/services/adminAuthService';
 import { Admin, LoginCredentials, RegisterData } from '@/data/models/admin.auth.type';
 import { AdminRole, useAuthStore } from '@/stores/authStore';
+import { clearSession, getSessionGeneration, isCurrentSession, SESSION_CLEARED_EVENT, startSession } from '@/session/session';
 
 interface AuthContextType {
   admin: Admin | null;
@@ -16,6 +17,10 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+const clearPersistedAdminSession = (): void => {
+  authService.clearLocalAdminSession();
+};
 
 export const useAdminAuth = (): AuthContextType => {
   const context = useContext(AuthContext);
@@ -32,13 +37,17 @@ export const AdminAuthProvider: React.FC<React.PropsWithChildren> = ({ children 
   const setStoredAccount = useAuthStore((state) => state.setAccount);
 
   const refreshAdmin = useCallback(async () => {
+    const requestGeneration = getSessionGeneration();
     if (!authService.isAuthenticated()) {
-      authService.logout();
-      setAdmin(null);
+      if (isCurrentSession(requestGeneration)) {
+        clearPersistedAdminSession();
+        setAdmin(null);
+      }
       return;
     }
 
     const account = await authService.getCurrentAdmin();
+    if (!isCurrentSession(requestGeneration)) return;
     if (!account || (account.role !== 'SUPER_ADMIN' && account.role !== 'ORGANISATION')) {
       authService.logout();
       setAdmin(null);
@@ -49,28 +58,40 @@ export const AdminAuthProvider: React.FC<React.PropsWithChildren> = ({ children 
   }, [setStoredAccount]);
 
   useEffect(() => {
+    const clearAdmin = () => {
+      setAdmin(null);
+      setIsLoading(false);
+    };
+    window.addEventListener(SESSION_CLEARED_EVENT, clearAdmin);
+    return () => window.removeEventListener(SESSION_CLEARED_EVENT, clearAdmin);
+  }, []);
+
+  useEffect(() => {
     let mounted = true;
+    const requestGeneration = getSessionGeneration();
     const initialize = async () => {
       try {
         if (authService.isAuthenticated()) {
           const account = await authService.getCurrentAdmin();
-          if (mounted && account && (account.role === 'SUPER_ADMIN' || account.role === 'ORGANISATION')) {
+          if (mounted && isCurrentSession(requestGeneration) && account && (account.role === 'SUPER_ADMIN' || account.role === 'ORGANISATION')) {
             setStoredAccount(account);
             setAdmin(account);
-          } else if (mounted) {
+          } else if (mounted && isCurrentSession(requestGeneration)) {
             authService.logout();
             setAdmin(null);
           }
-        } else {
-          authService.logout();
+        } else if (isCurrentSession(requestGeneration)) {
+          clearPersistedAdminSession();
           if (mounted) setAdmin(null);
         }
       } catch (error) {
-        console.error('Impossible de valider la session administrateur:', error);
-        authService.logout();
-        if (mounted) setAdmin(null);
+        if (isCurrentSession(requestGeneration)) {
+          console.error('Impossible de valider la session administrateur:', error);
+          authService.logout();
+          if (mounted) setAdmin(null);
+        }
       } finally {
-        if (mounted) setIsLoading(false);
+        if (mounted && isCurrentSession(requestGeneration)) setIsLoading(false);
       }
     };
     void initialize();
@@ -81,12 +102,15 @@ export const AdminAuthProvider: React.FC<React.PropsWithChildren> = ({ children 
 
   useEffect(() => {
     if (!admin) return undefined;
+    const requestGeneration = getSessionGeneration();
     const interval = window.setInterval(() => {
       if (authService.isTokenExpiringSoon(5)) {
         void authService.refreshToken().catch((error: unknown) => {
           console.error('Le renouvellement du jeton a échoué:', error);
-          authService.logout();
-          setAdmin(null);
+          if (isCurrentSession(requestGeneration)) {
+            authService.logout();
+            setAdmin(null);
+          }
         });
       }
     }, 60_000);
@@ -94,16 +118,22 @@ export const AdminAuthProvider: React.FC<React.PropsWithChildren> = ({ children 
   }, [admin]);
 
   const login = useCallback(async (credentials: LoginCredentials) => {
+    const cleanup = clearSession();
+    setAdmin(null);
     setIsLoading(true);
+    await cleanup;
+    const requestGeneration = getSessionGeneration();
     try {
       await authService.login(credentials);
+      if (!isCurrentSession(requestGeneration)) return;
       let verifiedAccount: Admin | null;
       try {
         verifiedAccount = await authService.getCurrentAdmin();
       } catch (error) {
-        authService.logout();
+        if (isCurrentSession(requestGeneration)) authService.logout();
         throw error;
       }
+      if (!isCurrentSession(requestGeneration)) return;
       if (!verifiedAccount) {
         authService.logout();
         throw new Error('La session n’a pas pu être vérifiée par le serveur.');
@@ -114,19 +144,26 @@ export const AdminAuthProvider: React.FC<React.PropsWithChildren> = ({ children 
       }
       setStoredAccount(verifiedAccount);
       setAdmin(verifiedAccount);
+      startSession();
     } finally {
-      setIsLoading(false);
+      if (isCurrentSession(requestGeneration)) setIsLoading(false);
     }
   }, [setStoredAccount]);
 
   const register = useCallback(async (data: RegisterData) => {
+    const cleanup = clearSession();
+    setAdmin(null);
     setIsLoading(true);
+    await cleanup;
+    const requestGeneration = getSessionGeneration();
     try {
       const response = await authService.register(data);
+      if (!isCurrentSession(requestGeneration)) return;
       setStoredAccount(response.admin);
       setAdmin(response.admin);
+      startSession();
     } finally {
-      setIsLoading(false);
+      if (isCurrentSession(requestGeneration)) setIsLoading(false);
     }
   }, [setStoredAccount]);
 
@@ -136,10 +173,11 @@ export const AdminAuthProvider: React.FC<React.PropsWithChildren> = ({ children 
   }, []);
 
   const refreshToken = useCallback(async () => {
+    const requestGeneration = getSessionGeneration();
     try {
       await authService.refreshToken();
     } catch (error) {
-      logout();
+      if (isCurrentSession(requestGeneration)) logout();
       throw error;
     }
   }, [logout]);

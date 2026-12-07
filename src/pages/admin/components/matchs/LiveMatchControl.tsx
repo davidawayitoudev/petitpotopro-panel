@@ -293,11 +293,9 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@600;700;800&family=DM+Sans:wght@400;500;600&display=swap');
-        .lmc-root { font-family: 'DM Sans', sans-serif; }
-        .lmc-heading { font-family: 'Syne', sans-serif; }
-        .lmc-mono { font-family: 'DM Mono', monospace; }
-        .lmc-score-num { font-family: 'DM Mono', monospace; font-weight: 700; font-size: 56px; line-height: 1; transition: color 0.3s, transform 0.3s; display: inline-block; }
+        .lmc-root { font-family: var(--app-font); }
+        .lmc-heading, .lmc-mono { font-family: var(--app-font); }
+        .lmc-score-num { font-family: var(--app-font); font-weight: 700; font-size: 56px; line-height: 1; transition: color 0.3s, transform 0.3s; display: inline-block; }
         .lmc-score-flash { color: hsl(var(--primary-light)) !important; transform: scale(1.18) !important; }
         .lmc-ctrl-btn { transition: background 0.15s, transform 0.1s; }
         .lmc-ctrl-btn:hover:not(:disabled) { transform: translateY(-1px); }
@@ -411,7 +409,7 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
                   onClick={handleStartMatch}
                   disabled={!isConnected}
                   className="lmc-ctrl-btn flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[hsl(var(--primary-light))] text-white text-sm font-600 disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
-                  style={{ fontFamily: "'DM Sans', sans-serif", fontWeight: 600 }}
+                  style={{ fontWeight: 600 }}
                 >
                   <Play className="w-4 h-4 fill-white" /> Démarrer
                 </button>
@@ -423,7 +421,7 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
                     onClick={() => handlePauseMatch(HalfPauseState.HALF_TIME)}
                     disabled={!isConnected}
                     className="lmc-ctrl-btn flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 text-sm font-600 disabled:opacity-40"
-                    style={{ fontFamily: "'DM Sans', sans-serif", fontWeight: 600 }}
+                    style={{ fontWeight: 600 }}
                   >
                     <Timer className="w-4 h-4" /> Mi-temps
                   </button>
@@ -431,7 +429,7 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
                     onClick={() => handlePauseMatch(HalfPauseState.FIRST_HALF)}
                     disabled={!isConnected}
                     className="lmc-ctrl-btn flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 text-sm font-600 disabled:opacity-40"
-                    style={{ fontFamily: "'DM Sans', sans-serif", fontWeight: 600 }}
+                    style={{ fontWeight: 600 }}
                   >
                     <Timer className="w-4 h-4" /> P1
                   </button>
@@ -439,7 +437,7 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
                     onClick={() => handlePauseMatch(HalfPauseState.SECOND_HALF)}
                     disabled={!isConnected}
                     className="lmc-ctrl-btn flex items-center gap-2 px-4 py-2.5 rounded-xl bg-violet-50 text-violet-700 border border-violet-200 text-sm font-600 disabled:opacity-40"
-                    style={{ fontFamily: "'DM Sans', sans-serif", fontWeight: 600 }}
+                    style={{ fontWeight: 600 }}
                   >
                     <Timer className="w-4 h-4" /> P2
                   </button>
@@ -447,7 +445,7 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
                     onClick={handleFinishMatch}
                     disabled={!isConnected}
                     className="lmc-ctrl-btn flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gray-100 text-gray-700 border border-gray-200 text-sm font-600 disabled:opacity-40"
-                    style={{ fontFamily: "'DM Sans', sans-serif", fontWeight: 600 }}
+                    style={{ fontWeight: 600 }}
                   >
                     <Square className="w-4 h-4" /> Terminer
                   </button>
@@ -501,7 +499,7 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
                             ? 'bg-white text-[#0F172A] shadow-sm'
                             : 'text-gray-500 hover:text-gray-700'
                         }`}
-                        style={{ fontFamily: "'DM Sans', sans-serif", fontWeight: 600 }}
+                        style={{ fontWeight: 600 }}
                       >
                         {(side === 'home' ? homeTeamName : awayTeamName).slice(0, 12)}
                         {(side === 'home' ? homeTeamName : awayTeamName).length > 12 ? '…' : ''}
@@ -549,7 +547,7 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
                       onClick={handleAddGoal}
                       disabled={!selectedPlayer || !minute}
                       className="lmc-ctrl-btn flex-1 py-2.5 rounded-xl bg-[hsl(var(--primary-light))] text-white text-sm font-600 flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
-                      style={{ fontFamily: "'DM Sans', sans-serif", fontWeight: 600 }}
+                      style={{ fontWeight: 600 }}
                     >
                       <Check className="w-4 h-4" /> Valider le but
                     </button>
@@ -608,7 +606,7 @@ const LiveMatchControl: React.FC<LiveMatchControlProps> = ({
                     <button
                       onClick={handleUpdatePenalty}
                       className="lmc-ctrl-btn flex-1 py-2.5 rounded-xl bg-violet-600 text-white text-sm font-600"
-                      style={{ fontFamily: "'DM Sans', sans-serif", fontWeight: 600 }}
+                      style={{ fontWeight: 600 }}
                     >
                       Valider
                     </button>

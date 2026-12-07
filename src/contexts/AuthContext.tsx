@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { api } from '@/lib/api'; 
+import { clearSession, getSessionGeneration, isCurrentSession, SESSION_CLEARED_EVENT, startSession } from '@/session/session';
 
 export interface AuthenticatedUser {
   id: string;
@@ -15,6 +16,7 @@ interface AuthContextType {
   user: AuthenticatedUser | null;
   loading: boolean;
   signOut: () => void;
+  updateUser: (updates: Partial<AuthenticatedUser>) => void;
   signInWithEmail: (email: string, password: string) => Promise<{ error: any }>;
 }
 
@@ -40,8 +42,6 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       const storedToken = localStorage.getItem('auth_token');
       
       if (storedUser && storedToken) {
-        // Si on a un token, on l'injecte direct dans l'API Axios
-        api.defaults.headers.common['Authorization'] = `Bearer ${storedToken}`;
         return JSON.parse(storedUser);
       }
     } catch (error) {
@@ -55,20 +55,27 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
   const [loading, setLoading] = useState(true);
 
-  // 2. FIN DU CHARGEMENT (La persistance est déjà gérée au dessus)
   useEffect(() => {
-    // On enlève l'appel API qui causait sûrement la déconnexion intempestive.
-    // On fait juste confiance au localStorage. Si le token est expiré plus tard, 
-    // c'est l'intercepteur API qui devra gérer ça (Erreur 401 -> Déconnexion).
+    const clearUser = () => setUser(null);
+    window.addEventListener(SESSION_CLEARED_EVENT, clearUser);
+    return () => window.removeEventListener(SESSION_CLEARED_EVENT, clearUser);
+  }, []);
+
+  useEffect(() => {
     setLoading(false);
   }, []);
 
   const signInWithEmail = async (email: string, password: string) => {
     try {
+      await clearSession();
+      const requestGeneration = getSessionGeneration();
       const { data } = await api.post('/auth/login', {
         email: email,
         password: password,
       });
+      if (!isCurrentSession(requestGeneration)) {
+        return { error: { message: 'La session a changé pendant la connexion.' } };
+      }
 
       // Attention : on s'adapte aux clés possibles de ton backend (accessToken vs token)
       const token = data.accessToken || data.token;
@@ -80,11 +87,8 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         localStorage.setItem('auth_token', token);
         localStorage.setItem('zemoz_user', JSON.stringify(userData));
 
-        // 2. Injection dans l'API Axios
-        api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-
-        // 3. Mise à jour de l'état React
         setUser(userData);
+        startSession();
         
         return { error: null };
       } else {
@@ -99,24 +103,24 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   };
 
   const signOut = () => {
-    // 1. Vider l'état React
     setUser(null);
-    
-    // 2. Vider le LocalStorage
-    localStorage.removeItem('auth_token');
-    localStorage.removeItem('zemoz_user');
-    
-    // 3. Retirer le Header Axios
-    delete api.defaults.headers.common['Authorization'];
-    
-    // 4. Redirection (utilise window.location pour forcer un rechargement propre)
-    window.location.href = '/auth';
+    void clearSession().catch((error: unknown) => {
+      console.error('Erreur lors du nettoyage de la session:', error);
+    });
+  };
+
+  const updateUser = (updates: Partial<AuthenticatedUser>) => {
+    if (!user) return;
+    const updatedUser = { ...user, ...updates };
+    localStorage.setItem('zemoz_user', JSON.stringify(updatedUser));
+    setUser(updatedUser);
   };
 
   const value = {
     user,
     loading,
     signOut,
+    updateUser,
     signInWithEmail,
   };
 

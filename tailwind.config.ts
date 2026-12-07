@@ -46,6 +46,9 @@ export default {
 			}
 		},
 		extend: {
+			fontFamily: {
+				sans: ['var(--app-font)'],
+			},
 			colors: {
 				sand: sandPalette,
 				green: greenPalette,

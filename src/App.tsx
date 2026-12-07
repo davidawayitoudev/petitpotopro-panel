@@ -4,7 +4,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
 import { Toaster as HotToaster } from "react-hot-toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, useLocation, Navigate, Link, useParams } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 
@@ -27,6 +27,9 @@ import { useAdminAuth } from "./contexts/AdminAuthContext";
 import { useTournament } from "./contexts/TournamentContext";
 import { Permission } from "./auth/permissions";
 import { useTournois } from "./hooks/useAdminQueries";
+import { queryClient } from "@/lib/queryClient";
+import { getOrganizationSlug } from "@/lib/organizationRoutes";
+import { getTournamentOrganization, getTournamentPath, getTournamentSlug } from "@/lib/tournamentRoutes";
 
 // Pages Client
 import Index from "./pages/Index";
@@ -57,6 +60,7 @@ import Organizations from "./pages/admin/Organizations";           // ← NOUVEA
 import OrganizationDetail from "./pages/admin/OrganizationDetail"; // ← NOUVEAU
 import OrganizationMembers from "./pages/admin/OrganizationMembers";
 import OrganizationTournaments from "./pages/admin/OrganizationTournaments";
+import Offers from "./pages/admin/Offers";
 
 // Pages Admin — sélection & dashboard tournoi
 import TournamentGate from "./pages/admin/TournamentGate";          // ← NOUVEAU
@@ -83,21 +87,6 @@ import AdminInformations from "./pages/admin/Informations";
 
 // 404
 import NotFound from "./pages/NotFound";
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 1000 * 60 * 5,
-      refetchOnWindowFocus: false,
-      refetchOnReconnect: false,
-      refetchOnMount: false,
-      retry: 1,
-    },
-    mutations: {
-      retry: false,
-    },
-  },
-});
 
 // ─── Route protégée client ───────────────────────────────────────────────────
 
@@ -144,34 +133,59 @@ const TournamentEntry = () => {
 };
 
 const ScopedTournamentPage = ({ children }: { children: React.ReactElement }) => {
-  const { tournoiId } = useParams<{ tournoiId: string }>();
+  const { organizationSlug, tournoiSlug, tournoiId } = useParams<{
+    organizationSlug?: string;
+    tournoiSlug?: string;
+    tournoiId?: string;
+  }>();
+  const routeTournamentRef = tournoiSlug ?? tournoiId;
   const { role } = useAdminAuth();
   const {
     activeOrganization,
+    activeTournoi,
     organizations,
     loadingOrganizations,
     tournois,
     loadingTournois,
     selectOrganization,
+    selectTournoi,
   } = useTournament();
+  const location = useLocation();
   const platformTournamentsQuery = useTournois(role === 'SUPER_ADMIN');
-  const platformTournament = role === 'SUPER_ADMIN'
-    ? platformTournamentsQuery.data?.find((tournament) => tournament.id === tournoiId)
+  const availableTournois = role === 'SUPER_ADMIN' ? platformTournamentsQuery.data ?? [] : tournois;
+  const routeOrganization = organizationSlug
+    ? organizations.find((organization) =>
+        getOrganizationSlug(organization) === organizationSlug || organization.id === organizationSlug,
+      )
     : undefined;
-  const platformOrganizationId = platformTournament?.organizationId ?? platformTournament?.organization?.id;
-  const platformOrganization = platformOrganizationId
-    ? organizations.find((organization) => organization.id === platformOrganizationId)
-    : undefined;
+  const tournament = availableTournois.find((candidate) => {
+    if (tournoiId) return candidate.id === tournoiId;
+    if (!routeOrganization || !tournoiSlug) return false;
+    const candidateOrganization = getTournamentOrganization(candidate, organizations);
+    const belongsToActiveRouteOrganization = !candidateOrganization
+      && activeOrganization?.id === routeOrganization.id
+      && tournois.some((item) => item.id === candidate.id);
+    return (candidateOrganization?.id === routeOrganization.id || belongsToActiveRouteOrganization)
+      && getTournamentSlug(candidate) === tournoiSlug;
+  });
+  const tournamentOrganization = routeOrganization
+    ?? (tournament
+      ? getTournamentOrganization(
+          tournament,
+          organizations,
+          tournois.some((item) => item.id === tournament.id) ? activeOrganization : undefined,
+        )
+      : undefined);
 
   useEffect(() => {
-    if (
-      role === 'SUPER_ADMIN' &&
-      platformOrganization &&
-      activeOrganization?.id !== platformOrganization.id
-    ) {
-      selectOrganization(platformOrganization);
+    if (tournamentOrganization && activeOrganization?.id !== tournamentOrganization.id) {
+      selectOrganization(tournamentOrganization);
+      return;
     }
-  }, [activeOrganization?.id, platformOrganization, role, selectOrganization]);
+    if (tournament && tournois.some((item) => item.id === tournament.id) && activeTournoi?.id !== tournament.id) {
+      selectTournoi(tournament);
+    }
+  }, [activeOrganization?.id, activeTournoi?.id, selectOrganization, selectTournoi, tournoiSlug, tournoiId, tournament, tournamentOrganization, tournois]);
 
   if (
     loadingOrganizations ||
@@ -185,31 +199,22 @@ const ScopedTournamentPage = ({ children }: { children: React.ReactElement }) =>
     return <div className="p-6 text-sm text-destructive">Impossible de vérifier l’accès à ce tournoi.</div>;
   }
 
-  if (role === 'SUPER_ADMIN' && platformTournament && !platformOrganization) {
+  if (!routeTournamentRef || !tournament || !tournamentOrganization) {
     return <Navigate to="/403" replace />;
   }
 
-  const tournamentIsInActiveOrganization = Boolean(
-    tournoiId &&
-    tournois.some((tournament) => tournament.id === tournoiId),
-  );
-  const platformTournamentNeedsOrganizationLoad = Boolean(
-    role === 'SUPER_ADMIN' &&
-    platformTournament &&
-    platformOrganization &&
-    activeOrganization?.id !== platformOrganization.id,
-  );
-
-  if (platformTournamentNeedsOrganizationLoad) {
+  if (
+    activeOrganization?.id !== tournamentOrganization.id ||
+    !tournois.some((item) => item.id === tournament.id) ||
+    activeTournoi?.id !== tournament.id
+  ) {
     return <div className="flex min-h-[50vh] items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
   }
 
-  if (!tournoiId || (!tournamentIsInActiveOrganization && !platformTournament)) {
-    return <Navigate to="/403" replace />;
-  }
-
-  if (role === 'SUPER_ADMIN' && platformTournament && !tournamentIsInActiveOrganization) {
-    return <div className="flex min-h-[50vh] items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
+  const section = location.pathname.split('/').pop() ?? 'dashboard';
+  const canonicalPath = getTournamentPath(tournament, organizations, section, tournamentOrganization);
+  if (location.pathname !== canonicalPath) {
+    return <Navigate to={canonicalPath} replace />;
   }
 
   return children;
@@ -263,6 +268,7 @@ const AppRoutes = () => (
     <Route path="/auth" element={<Auth />} />
     <Route path="/terms" element={<Terms />} />
     <Route path="/match/:matchId" element={<MatchDetails />} />
+    <Route path="/public/tournaments/:organizationSlug/:tournoiSlug/registration" element={<PublicTeamRegistration />} />
     <Route path="/public/tournaments/:tournoiId/registration" element={<PublicTeamRegistration />} />
     <Route path="/inscription/:token" element={<PublicTournamentInvite />} />
 
@@ -317,9 +323,10 @@ const AppRoutes = () => (
 
     {/* ── Admin — organisations ── */}
     <Route path="/admin/organisations" element={<AdminRoleRoute element={<Organizations />} permission="organizations:read" />} />
-    <Route path="/admin/organisations/:orgId/membres" element={<AdminRoleRoute element={<OrganizationMembers />} permission="organizations:read" />} />
-    <Route path="/admin/organisations/:orgId/tournois" element={<AdminRoleRoute element={<OrganizationTournaments />} permission="tournaments:read" />} />
-    <Route path="/admin/organisations/:orgId" element={<AdminRoleRoute element={<OrganizationDetail />} permission="organizations:read" />} />
+    <Route path="/admin/organisations/:organizationSlug/membres" element={<AdminRoleRoute element={<OrganizationMembers />} permission="organizations:read" />} />
+    <Route path="/admin/organisations/:organizationSlug/offre" element={<AdminRoleRoute element={<Offers />} roles={["ORGANISATION"]} permission="organizations:read" />} />
+    <Route path="/admin/organisations/:organizationSlug/tournois" element={<AdminRoleRoute element={<OrganizationTournaments />} permission="tournaments:read" />} />
+    <Route path="/admin/organisations/:organizationSlug" element={<AdminRoleRoute element={<OrganizationDetail />} permission="organizations:read" />} />
 
     {/* ── Admin — sélection du tournoi ── */}
     <Route path="/admin/tournois" element={<AdminRoleRoute element={<TournamentEntry />} permission="tournaments:read" />} />
@@ -328,6 +335,16 @@ const AppRoutes = () => (
     <Route path="/admin/tournaments" element={<AdminRoleRoute element={<AdminTournaments />} roles={["SUPER_ADMIN"]} permission="tournaments:read" />} />
 
     {/* ── Admin — espace tournoi (contextuelles par :tournoiId) ── */}
+    <Route path="/admin/tournois/:organizationSlug/:tournoiSlug/dashboard" element={<AdminTournamentRoute element={<TournamentDashboard />} permission="tournaments:read" />} />
+    <Route path="/admin/tournois/:organizationSlug/:tournoiSlug/matchs" element={<AdminTournamentRoute element={<AdminMatches />} permission="matches:read" />} />
+    <Route path="/admin/tournois/:organizationSlug/:tournoiSlug/equipes" element={<AdminTournamentRoute element={<AdminTeams />} permission="teams:read" />} />
+    <Route path="/admin/tournois/:organizationSlug/:tournoiSlug/poules" element={<AdminTournamentRoute element={<AdminGroups />} permission="groups:read" />} />
+    <Route path="/admin/tournois/:organizationSlug/:tournoiSlug/joueurs" element={<AdminTournamentRoute element={<AdminPlayers />} permission="players:read" />} />
+    <Route path="/admin/tournois/:organizationSlug/:tournoiSlug/arbitres" element={<AdminTournamentRoute element={<AdminReferees />} permission="referees:read" />} />
+    <Route path="/admin/tournois/:organizationSlug/:tournoiSlug/informations" element={<AdminTournamentRoute element={<AdminInformations />} permission="tournaments:read" />} />
+    <Route path="/admin/tournois/:organizationSlug/:tournoiSlug/operations" element={<AdminTournamentRoute element={<TournamentDecisions />} permission="tournaments:manage" />} />
+
+    {/* Legacy: old tournament-ID URLs resolve and redirect to the readable path. */}
     <Route path="/admin/tournois/:tournoiId/dashboard" element={<AdminTournamentRoute element={<TournamentDashboard />} permission="tournaments:read" />} />
     <Route path="/admin/tournois/:tournoiId/matchs" element={<AdminTournamentRoute element={<AdminMatches />} permission="matches:read" />} />
     <Route path="/admin/tournois/:tournoiId/equipes" element={<AdminTournamentRoute element={<AdminTeams />} permission="teams:read" />} />

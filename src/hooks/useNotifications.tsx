@@ -1,5 +1,7 @@
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import { registerSessionCleanup } from '@/session/storeResetRegistry';
+import { getSessionGeneration, isCurrentSession } from '@/session/session';
 
 // Types pour les notifications
 export interface Notification {
@@ -14,6 +16,7 @@ export interface Notification {
 
 // Stockage local des notifications (simulé)
 const mockNotifications: Map<string, Notification[]> = new Map();
+registerSessionCleanup(() => mockNotifications.clear());
 
 // Fonction pour générer un ID unique
 const generateId = (): string => {
@@ -31,10 +34,12 @@ export function useNotifications() {
     matchId?: string
   ): Promise<Notification | null> => {
     if (!user) return null;
+    const requestGeneration = getSessionGeneration();
 
     try {
       // Simuler un délai réseau
       await new Promise(resolve => setTimeout(resolve, 300));
+      if (!isCurrentSession(requestGeneration)) return null;
 
       // Créer la notification
       const newNotification: Notification = {
@@ -76,9 +81,11 @@ export function useNotifications() {
   // Récupérer toutes les notifications de l'utilisateur
   const getUserNotifications = async (): Promise<Notification[]> => {
     if (!user) return [];
+    const requestGeneration = getSessionGeneration();
 
     try {
       await new Promise(resolve => setTimeout(resolve, 300));
+      if (!isCurrentSession(requestGeneration)) return [];
       return mockNotifications.get(user.id) || [];
     } catch (error) {
       console.error('Error getting notifications:', error);
@@ -89,9 +96,11 @@ export function useNotifications() {
   // Marquer une notification comme lue
   const markAsRead = async (notificationId: string): Promise<boolean> => {
     if (!user) return false;
+    const requestGeneration = getSessionGeneration();
 
     try {
       await new Promise(resolve => setTimeout(resolve, 200));
+      if (!isCurrentSession(requestGeneration)) return false;
 
       const userNotifications = mockNotifications.get(user.id) || [];
       const updatedNotifications = userNotifications.map(notif => 
@@ -114,9 +123,11 @@ export function useNotifications() {
   // Marquer toutes les notifications comme lues
   const markAllAsRead = async (): Promise<boolean> => {
     if (!user) return false;
+    const requestGeneration = getSessionGeneration();
 
     try {
       await new Promise(resolve => setTimeout(resolve, 300));
+      if (!isCurrentSession(requestGeneration)) return false;
 
       const userNotifications = mockNotifications.get(user.id) || [];
       const updatedNotifications = userNotifications.map(notif => ({ ...notif, is_read: true }));
@@ -137,9 +148,11 @@ export function useNotifications() {
   // Supprimer une notification
   const deleteNotification = async (notificationId: string): Promise<boolean> => {
     if (!user) return false;
+    const requestGeneration = getSessionGeneration();
 
     try {
       await new Promise(resolve => setTimeout(resolve, 200));
+      if (!isCurrentSession(requestGeneration)) return false;
 
       const userNotifications = mockNotifications.get(user.id) || [];
       const updatedNotifications = userNotifications.filter(notif => notif.id !== notificationId);

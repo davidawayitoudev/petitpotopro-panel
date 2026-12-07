@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Building2, Loader2, Trophy } from 'lucide-react';
 import { useTournament } from '@/contexts/TournamentContext';
+import { getOrganizationPath } from '@/lib/organizationRoutes';
+import { getTournamentPath } from '@/lib/tournamentRoutes';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
@@ -21,10 +23,10 @@ const Welcome = () => {
   useEffect(() => {
     if (!activeTournoi || loadingTournois) return undefined;
     const timer = window.setTimeout(() => {
-      navigate(`/admin/tournois/${activeTournoi.id}/dashboard`, { replace: true });
+      navigate(getTournamentPath(activeTournoi, organizations, 'dashboard', activeOrganization), { replace: true });
     }, 650);
     return () => window.clearTimeout(timer);
-  }, [activeTournoi, loadingTournois, navigate]);
+  }, [activeOrganization, activeTournoi, loadingTournois, navigate, organizations]);
 
   if (error && !loadingOrganizations && !loadingTournois) {
     return (
@@ -101,7 +103,7 @@ const Welcome = () => {
             <CardDescription>Votre organisation n’a pas encore de tournoi.</CardDescription>
           </CardHeader>
           <CardContent>
-            <Button onClick={() => navigate(`/admin/organisations/${activeOrganization.id}`)}>
+            <Button onClick={() => navigate(getOrganizationPath(activeOrganization))}>
               Créer un tournoi
             </Button>
           </CardContent>

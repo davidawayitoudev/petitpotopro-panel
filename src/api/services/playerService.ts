@@ -1,20 +1,15 @@
 // api/services/playerService.ts — enrichi avec tournoiId
-import { PlayerDisplay, Player, transformPlayerForDisplay } from '@/data/models/Player';
+import {
+  CreateTournamentPlayerInput,
+  getPlayerCareerStats,
+  PlayerDisplay,
+  Player,
+  PlayerTeamRegistration,
+  transformPlayerForDisplay,
+} from '@/data/models/Player';
 import { playerEndpoints } from '../endpoints/players';
 import axios from 'axios';
 import { fetchAllPaginatedItems, PaginationQuery } from '@/data/models/Pagination';
-
-interface TournamentPlayerRegistration {
-  id?: string;
-  buts?: number;
-  passes?: number;
-  player?: Partial<Player>;
-  team?: {
-    id?: string;
-    name?: string;
-    logo?: string;
-  } | null;
-}
 
 const asObject = (value: unknown): Record<string, unknown> | null =>
   value !== null && typeof value === 'object' ? value as Record<string, unknown> : null;
@@ -47,7 +42,7 @@ class PlayerService {
       const response = await playerEndpoints.getByTournoi(tournoiId);
       const data = this.extractItems<unknown>(response.data);
       return data.map((item) => {
-        const registration = item as TournamentPlayerRegistration;
+        const registration = item as PlayerTeamRegistration;
         const nestedPlayer = asObject(registration.player);
         if (!nestedPlayer) {
           return transformPlayerForDisplay(item as Player);
@@ -62,6 +57,7 @@ class PlayerService {
           age: Number(nestedPlayer.age ?? 0),
           phone: String(nestedPlayer.phone ?? ''),
           avatar: typeof nestedPlayer.avatar === 'string' ? nestedPlayer.avatar : undefined,
+          photoUrl: typeof nestedPlayer.photoUrl === 'string' ? nestedPlayer.photoUrl : undefined,
           buts: Number(registration.buts ?? nestedPlayer.buts ?? 0),
           passes: Number(registration.passes ?? nestedPlayer.passes ?? 0),
           team: registration.team
@@ -94,10 +90,10 @@ class PlayerService {
     }
   }
 
-  async getPlayerHistory(id: string): Promise<TournamentPlayerRegistration[]> {
+  async getPlayerHistory(id: string): Promise<PlayerTeamRegistration[]> {
     try {
       const response = await playerEndpoints.getHistory(id);
-      return this.extractItems<TournamentPlayerRegistration>(response.data);
+      return this.extractItems<PlayerTeamRegistration>(response.data);
     } catch (error) {
       console.error(`Erreur historique joueur ${id}:`, error);
       throw error;
@@ -118,6 +114,95 @@ class PlayerService {
             ? error.response.data.message.join(', ')
             : error.response.data.message || 'Erreur lors de la création',
         );
+      }
+      throw error;
+    }
+  }
+
+  async createOrganizationTournamentTeamPlayer(
+    organizationId: string,
+    tournoiId: string,
+    teamId: string,
+    player: CreateTournamentPlayerInput,
+    image?: File,
+  ): Promise<PlayerDisplay> {
+    try {
+      let requestData: CreateTournamentPlayerInput | FormData = player;
+      if (image) {
+        const formData = new FormData();
+        formData.append('name', player.name);
+        if (player.age !== undefined) formData.append('age', String(player.age));
+        if (player.phone) formData.append('phone', player.phone);
+        if (player.numeroMaillot !== undefined) {
+          formData.append('numeroMaillot', String(player.numeroMaillot));
+        }
+        if (player.poste) formData.append('poste', player.poste);
+        if (player.statut) formData.append('statut', player.statut);
+        formData.append('image', image);
+        requestData = formData;
+      }
+      const response = await playerEndpoints.createForOrganizationTournamentTeam(
+        organizationId,
+        tournoiId,
+        teamId,
+        requestData,
+      );
+      return transformPlayerForDisplay(response.data.data || response.data);
+    } catch (error) {
+      console.error('Erreur lors de l’ajout du joueur à l’équipe:', error);
+      if (axios.isAxiosError(error) && error.response) {
+        throw new Error(
+          Array.isArray(error.response.data.message)
+            ? error.response.data.message.join(', ')
+            : error.response.data.message || 'Erreur lors de l’ajout du joueur',
+        );
+      }
+      throw error;
+    }
+  }
+
+  async updateOrganizationTournamentTeamPlayer(
+    organizationId: string,
+    tournoiId: string,
+    teamId: string,
+    playerId: string,
+    data: Record<string, unknown>,
+  ): Promise<PlayerDisplay> {
+    try {
+      const response = await playerEndpoints.updateOrganizationTournamentTeamPlayer(
+        organizationId,
+        tournoiId,
+        teamId,
+        playerId,
+        data,
+      );
+      return transformPlayerForDisplay(response.data.data || response.data);
+    } catch (error) {
+      console.error('Erreur modification du joueur dans l’effectif:', error);
+      if (axios.isAxiosError(error)) {
+        throw new Error(error.response?.data?.message || 'Erreur lors de la modification du joueur');
+      }
+      throw error;
+    }
+  }
+
+  async deleteOrganizationTournamentTeamPlayer(
+    organizationId: string,
+    tournoiId: string,
+    teamId: string,
+    playerId: string,
+  ): Promise<void> {
+    try {
+      await playerEndpoints.deleteOrganizationTournamentTeamPlayer(
+        organizationId,
+        tournoiId,
+        teamId,
+        playerId,
+      );
+    } catch (error) {
+      console.error('Erreur retrait du joueur de l’effectif:', error);
+      if (axios.isAxiosError(error)) {
+        throw new Error(error.response?.data?.message || 'Erreur lors du retrait du joueur');
       }
       throw error;
     }
@@ -181,18 +266,25 @@ class PlayerService {
   }
 
   calculateGlobalStats(players: PlayerDisplay[]) {
+    const careerStats = players.map((player) => ({
+      player,
+      ...getPlayerCareerStats(player),
+    }));
+    const topScorer = careerStats.reduce<(typeof careerStats)[number] | undefined>(
+      (max, stats) => (!max || stats.buts > max.buts ? stats : max),
+      undefined,
+    );
+    const topAssister = careerStats.reduce<(typeof careerStats)[number] | undefined>(
+      (max, stats) => (!max || stats.passes > max.passes ? stats : max),
+      undefined,
+    );
+
     return {
       totalPlayers: players.length,
-      totalGoals: players.reduce((sum, p) => sum + (p.buts || 0), 0),
-      totalAssists: players.reduce((sum, p) => sum + (p.passes || 0), 0),
-      topScorer: players.reduce(
-        (max, p) => ((p.buts || 0) > (max?.buts || 0) ? p : max),
-        players[0],
-      ),
-      topAssister: players.reduce(
-        (max, p) => ((p.passes || 0) > (max?.passes || 0) ? p : max),
-        players[0],
-      ),
+      totalGoals: careerStats.reduce((sum, stats) => sum + stats.buts, 0),
+      totalAssists: careerStats.reduce((sum, stats) => sum + stats.passes, 0),
+      topScorer: topScorer?.player ?? null,
+      topAssister: topAssister?.player ?? null,
     };
   }
 }

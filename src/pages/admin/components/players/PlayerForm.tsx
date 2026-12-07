@@ -8,6 +8,7 @@ import { Team } from '@/data/models/Team';
 interface PlayerFormProps {
   isOpen: boolean;
   tournoiId?: string;
+  organizationId?: string;
   globalScope?: boolean;
   onClose: () => void;
   onSubmit: (data: FormData | FormData[]) => Promise<void>;
@@ -30,6 +31,7 @@ const emptyRow = (): PlayerRow => ({
 const PlayerForm: React.FC<PlayerFormProps> = ({
   isOpen,
   tournoiId,
+  organizationId,
   globalScope = false,
   onClose,
   onSubmit,
@@ -58,19 +60,21 @@ const PlayerForm: React.FC<PlayerFormProps> = ({
 
   // Charger les équipes
   useEffect(() => {
-    if (!isOpen || (!tournoiId && !globalScope)) {
+    if (!isOpen || (!tournoiId && !globalScope) || (!organizationId && !globalScope)) {
       setTeams([]);
       setLoadingTeams(false);
       return;
     }
     let current = true;
     setLoadingTeams(true);
-    (tournoiId ? teamService.getTeamsByTournoi(tournoiId) : teamService.getAllTeams())
+    (globalScope
+      ? teamService.getAllTeams()
+      : teamService.getTeamsByTournoi(tournoiId!))
       .then((data) => { if (current) setTeams(data); })
       .catch((error: unknown) => console.error('Erreur chargement équipes du tournoi:', error))
       .finally(() => { if (current) setLoadingTeams(false); });
     return () => { current = false; };
-  }, [globalScope, isOpen, tournoiId]);
+  }, [globalScope, isOpen, organizationId, tournoiId]);
 
   // Initialiser en mode édition
   useEffect(() => {
@@ -170,10 +174,12 @@ const PlayerForm: React.FC<PlayerFormProps> = ({
     dropdownKey,
     value,
     onChange,
+    disabled = false,
   }: {
     dropdownKey: string;
     value: string;
     onChange: (teamId: string) => void;
+    disabled?: boolean;
   }) => {
     const selected = teams.find((t) => t.id === value);
     const isOpen = openDropdown === dropdownKey;
@@ -186,7 +192,7 @@ const PlayerForm: React.FC<PlayerFormProps> = ({
             setOpenDropdown(isOpen ? null : dropdownKey);
             setTeamSearch('');
           }}
-          disabled={loadingTeams}
+          disabled={loadingTeams || disabled}
           className={`w-full px-3 py-2 border border-gray-200 rounded-lg bg-white text-left flex items-center justify-between text-sm
             ${loadingTeams ? 'opacity-50 cursor-not-allowed' : 'hover:border-[hsl(var(--primary))]'}`}
         >
@@ -295,6 +301,7 @@ const PlayerForm: React.FC<PlayerFormProps> = ({
                   dropdownKey="edit"
                   value={editTeam}
                   onChange={setEditTeam}
+                  disabled={Boolean(initialData && !globalScope)}
                 />
               </div>
             </>

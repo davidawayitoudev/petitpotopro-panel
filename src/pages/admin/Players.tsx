@@ -1,31 +1,65 @@
 // AdminPlayers.tsx (version avec pagination améliorée)
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { 
   Search, Plus, Edit, Trash2, Users, 
   Shield, Goal, Award, ChevronLeft, ChevronRight,
-  TrendingUp, Phone, UserCircle, Loader2,
+  TrendingUp, Phone, UserCircle, Loader2, UserRound,
   Eye
 } from "lucide-react";
 import { usePlayers } from "@/hooks/useAdminQueries";
 import { LoadingData } from "@/components/ui/LoadingData";
 import playerService from "@/api/services/playerService";
-import { PlayerDisplay } from "@/data/models/Player";
+import { getPlayerCareerStats, PlayerDisplay, PlayerTeamRegistration } from "@/data/models/Player";
 import PlayerForm from "./components/players/PlayerForm";
 import DeletePlayerModal from "./components/players/DeletePlayerModal";
 import { useAdminToast } from "@/components/ui/AdminToast";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { useTournament } from "@/contexts/TournamentContext";
+import { slugifyRouteSegment } from "@/lib/organizationRoutes";
+import { StatCard, StatsGrid } from "@/components/admin/StatCard";
 
-const PlayerAvatar = ({ player }: { player: PlayerDisplay }) => {
+const avatarColors = [
+  { background: "#FCE7F3", foreground: "#9D174D" },
+  { background: "#DBEAFE", foreground: "#1E40AF" },
+  { background: "#DCFCE7", foreground: "#166534" },
+  { background: "#FEF3C7", foreground: "#92400E" },
+  { background: "#EDE9FE", foreground: "#5B21B6" },
+  { background: "#FFE4E6", foreground: "#9F1239" },
+  { background: "#CFFAFE", foreground: "#155E75" },
+  { background: "#E2E8F0", foreground: "#334155" },
+];
+
+const getInitials = (name?: string) =>
+  name?.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join("") || "";
+
+const getAvatarColor = (player: PlayerDisplay) => {
+  const seed = player.id || player.name;
+  const hash = Array.from(seed).reduce((value, character) => value + character.charCodeAt(0), 0);
+  return avatarColors[hash % avatarColors.length];
+};
+
+const resolveImageUrl = (value: string | undefined, uploadPath: string) => {
+  const image = value?.trim();
+  if (!image) return undefined;
+  if (/^(https?:|data:|blob:)/i.test(image) || image.startsWith("/")) return image;
+  return `/${uploadPath}/${image.replace(/^\/+/, "")}`;
+};
+
+const PlayerAvatar = ({ player, size = "small" }: { player: PlayerDisplay; size?: "small" | "large" }) => {
   const [imageFailed, setImageFailed] = useState(false);
-  const photo = player.avatarUrl || player.avatar;
+  const photo = resolveImageUrl(player.photoUrl || player.avatar || player.avatarUrl, "uploads");
+  const initials = getInitials(player.name);
+  const colors = getAvatarColor(player);
 
   useEffect(() => {
     setImageFailed(false);
   }, [photo]);
 
   return (
-    <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[hsl(var(--primary))]/10">
+    <div
+      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full ${size === "large" ? "h-14 w-14" : "h-8 w-8"}`}
+      style={{ backgroundColor: colors.background, color: colors.foreground }}
+    >
       {photo && !imageFailed ? (
         <img
           src={photo}
@@ -34,10 +68,37 @@ const PlayerAvatar = ({ player }: { player: PlayerDisplay }) => {
           loading="lazy"
           onError={() => setImageFailed(true)}
         />
-      ) : (
-        <span className="text-xs font-bold text-[hsl(var(--primary))]">
-          {player.name?.[0]?.toUpperCase() || '?'}
+      ) : initials ? (
+        <span className={`${size === "large" ? "text-base" : "text-xs"} font-bold`} aria-hidden="true">
+          {initials}
         </span>
+      ) : (
+        <UserRound className={size === "large" ? "h-7 w-7" : "h-4 w-4"} aria-hidden="true" />
+      )}
+    </div>
+  );
+};
+
+const TeamLogo = ({ team }: { team: NonNullable<PlayerTeamRegistration["team"]> }) => {
+  const [imageFailed, setImageFailed] = useState(false);
+  const logo = resolveImageUrl(team.logo, "uploads/files");
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [logo]);
+
+  return (
+    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gray-200 bg-gray-50">
+      {logo && !imageFailed ? (
+        <img
+          src={logo}
+          alt={`Logo de ${team.name || "l'équipe"}`}
+          className="h-full w-full object-cover"
+          loading="lazy"
+          onError={() => setImageFailed(true)}
+        />
+      ) : (
+        <Shield className="h-5 w-5 text-gray-400" aria-hidden="true" />
       )}
     </div>
   );
@@ -45,12 +106,17 @@ const PlayerAvatar = ({ player }: { player: PlayerDisplay }) => {
 
 const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
   const [search, setSearch] = useState("");
-  const [searchParams] = useSearchParams();
-  const [teamFilter, setTeamFilter] = useState(() => searchParams.get("teamId") || "all");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const routeTeamRef = searchParams.get("team") ?? searchParams.get("teamId");
+  const [teamFilter, setTeamFilter] = useState("all");
   const [sortBy, setSortBy] = useState<"goals" | "assists" | "name">("goals");
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedPlayer, setSelectedPlayer] = useState<PlayerDisplay | null>(null);
   const [showPlayerDetails, setShowPlayerDetails] = useState(false);
+  const [playerTeamHistory, setPlayerTeamHistory] = useState<PlayerTeamRegistration[]>([]);
+  const [teamHistoryLoading, setTeamHistoryLoading] = useState(false);
+  const [teamHistoryError, setTeamHistoryError] = useState<string | null>(null);
+  const historyRequestId = useRef(0);
   
   // États pour les modals
   const [showForm, setShowForm] = useState(false);
@@ -58,11 +124,16 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
   const [formTitle, setFormTitle] = useState("");
   
   const toast = useAdminToast();
-  const { tournoiId: paramTournoiId } = useParams<{ tournoiId: string }>();
-  const { activeTournoi } = useTournament();
-  const effectiveTournoiId = platformWide ? undefined : paramTournoiId || activeTournoi?.id;
+  const { activeTournoi, activeOrganization } = useTournament();
+  const effectiveTournoiId = platformWide ? undefined : activeTournoi?.id;
+  const effectiveOrganizationId = platformWide
+    ? undefined
+    : activeTournoi?.id === effectiveTournoiId
+      ? activeTournoi.organizationId || activeTournoi.organization?.id || activeOrganization?.id
+      : activeOrganization?.id;
 
-  const { data: players = [], isLoading, isError, error, refetch } = usePlayers(effectiveTournoiId, platformWide);
+  const { data: players = [], isLoading, isError, error, refetch } =
+    usePlayers(effectiveTournoiId, platformWide, effectiveOrganizationId);
   const [stats, setStats] = useState({
     totalPlayers: 0,
     totalGoals: 0,
@@ -73,8 +144,46 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
   const itemsPerPage = 50; // Changé de 10 à 50
 
   useEffect(() => {
-    setTeamFilter(searchParams.get("teamId") || "all");
-  }, [searchParams]);
+    if (!routeTeamRef) return;
+    if (routeTeamRef === "unassigned") {
+      setTeamFilter("unassigned");
+      if (searchParams.has("teamId")) {
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.delete("teamId");
+        nextParams.set("team", "unassigned");
+        setSearchParams(nextParams, { replace: true });
+      }
+      return;
+    }
+
+    const teamsById = new Map<string, NonNullable<PlayerDisplay['team']>>();
+    players.forEach((player) => {
+      if (player.team) teamsById.set(player.team.id, player.team);
+    });
+    const matchingTeams = Array.from(teamsById.values()).filter((team) =>
+      team.id === routeTeamRef || slugifyRouteSegment(team.name) === routeTeamRef,
+    );
+
+    if (matchingTeams.length === 1) {
+      const team = matchingTeams[0];
+      setTeamFilter(team.id);
+      const canonicalSlug = slugifyRouteSegment(team.name);
+      if (searchParams.has("teamId") || searchParams.get("team") !== canonicalSlug) {
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.delete("teamId");
+        nextParams.set("team", canonicalSlug);
+        setSearchParams(nextParams, { replace: true });
+      }
+    } else if (players.length > 0) {
+      setTeamFilter("all");
+      if (searchParams.has("teamId") || searchParams.has("team")) {
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.delete("teamId");
+        nextParams.delete("team");
+        setSearchParams(nextParams, { replace: true });
+      }
+    }
+  }, [players, routeTeamRef, searchParams, setSearchParams]);
 
   useEffect(() => {
     setStats(playerService.calculateGlobalStats(players));
@@ -96,8 +205,36 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
   };
 
   const handleView = (player: PlayerDisplay) => {
+    const requestId = ++historyRequestId.current;
     setSelectedPlayer(player);
     setShowPlayerDetails(true);
+    setPlayerTeamHistory([]);
+    setTeamHistoryError(null);
+    setTeamHistoryLoading(true);
+    const historyRequest = platformWide
+      ? playerService.getPlayerHistory(player.id)
+      : Promise.resolve(
+          players
+            .filter((entry) => entry.id === player.id && entry.team?.id)
+            .map((entry) => ({ id: entry.id, team: entry.team })),
+        );
+    void historyRequest
+      .then((history) => {
+        if (historyRequestId.current === requestId) setPlayerTeamHistory(history);
+      })
+      .catch(() => {
+        if (historyRequestId.current === requestId) {
+          setTeamHistoryError("Impossible de charger les équipes jouées. Fermez puis rouvrez la fiche pour réessayer.");
+        }
+      })
+      .finally(() => {
+        if (historyRequestId.current === requestId) setTeamHistoryLoading(false);
+      });
+  };
+
+  const handleClosePlayerDetails = () => {
+    historyRequestId.current += 1;
+    setShowPlayerDetails(false);
   };
 
   const handleDelete = (player: PlayerDisplay) => {
@@ -107,12 +244,38 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
 
   const handleFormSubmit = async (formData: FormData) => {
     try {
-      if (selectedPlayer) {
+      if (platformWide && selectedPlayer) {
         await playerService.updatePlayer(selectedPlayer.id, formData);
         toast.success('Joueur modifié avec succès');
-      } else {
+      } else if (selectedPlayer) {
+        if (!effectiveOrganizationId || !effectiveTournoiId || !selectedPlayer.team?.id) {
+          throw new Error('Impossible de déterminer l’organisation, le tournoi et l’équipe du joueur.');
+        }
+        await playerService.updateOrganizationTournamentTeamPlayer(
+          effectiveOrganizationId,
+          effectiveTournoiId,
+          selectedPlayer.team.id,
+          selectedPlayer.id,
+          { name: String(formData.get('name') ?? selectedPlayer.name) },
+        );
+        toast.success('Joueur modifié avec succès');
+      } else if (platformWide) {
         await playerService.createPlayer(formData);
         toast.success('Joueur créé avec succès');
+      } else {
+        const organizationId = effectiveOrganizationId;
+        const teamId = formData.get('team');
+        const name = formData.get('name');
+        if (!organizationId || !effectiveTournoiId || typeof teamId !== 'string' || typeof name !== 'string') {
+          throw new Error('Sélectionnez une équipe et renseignez le nom du joueur.');
+        }
+        await playerService.createOrganizationTournamentTeamPlayer(
+          organizationId,
+          effectiveTournoiId,
+          teamId,
+          { name },
+        );
+        toast.success('Joueur inscrit à l’équipe avec succès');
       }
       await loadPlayers();
       setShowForm(false);
@@ -125,7 +288,19 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
   const handleDeleteConfirm = async () => {
     if (selectedPlayer) {
       try {
-        await playerService.deletePlayer(selectedPlayer.id);
+        if (platformWide) {
+          await playerService.deletePlayer(selectedPlayer.id);
+        } else {
+          if (!effectiveOrganizationId || !effectiveTournoiId || !selectedPlayer.team?.id) {
+            throw new Error('Impossible de déterminer l’organisation, le tournoi et l’équipe du joueur.');
+          }
+          await playerService.deleteOrganizationTournamentTeamPlayer(
+            effectiveOrganizationId,
+            effectiveTournoiId,
+            selectedPlayer.team.id,
+            selectedPlayer.id,
+          );
+        }
         await loadPlayers();
         setShowDeleteModal(false);
         toast.success('Joueur supprimé avec succès');
@@ -143,6 +318,9 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
       { id: player.team?.id || "unassigned", name: player.team?.name || "Sans équipe" },
     ]),
   ).values());
+  const careerStatsByPlayer = new Map(
+    players.map((player) => [player.id, getPlayerCareerStats(player)] as const),
+  );
   
   // Filtrage et tri
   const filteredPlayers = players
@@ -159,8 +337,12 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
     return true;
   })
   .sort((a, b) => {
-    if (sortBy === "goals") return b.buts - a.buts;
-    if (sortBy === "assists") return b.passes - a.passes;
+    if (sortBy === "goals") {
+      return (careerStatsByPlayer.get(b.id)?.buts ?? 0) - (careerStatsByPlayer.get(a.id)?.buts ?? 0);
+    }
+    if (sortBy === "assists") {
+      return (careerStatsByPlayer.get(b.id)?.passes ?? 0) - (careerStatsByPlayer.get(a.id)?.passes ?? 0);
+    }
     return a.name.localeCompare(b.name);
   });
 
@@ -194,6 +376,14 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
     }
     return pages;
   };
+  const selectedPlayerStats = selectedPlayer
+    ? careerStatsByPlayer.get(selectedPlayer.id) ?? getPlayerCareerStats(selectedPlayer)
+    : undefined;
+  const playedTeamsById = new Map<string, NonNullable<PlayerTeamRegistration["team"]>>();
+  playerTeamHistory.forEach(({ team }) => {
+    if (team?.id) playedTeamsById.set(team.id, team);
+  });
+  const playedTeams = Array.from(playedTeamsById.values());
 
   if (isLoading) {
     return <LoadingData message="Chargement des joueurs..." />;
@@ -207,7 +397,7 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
             <Shield className="w-8 h-8 text-red-600" />
           </div>
           <p className="text-red-600 font-medium mb-2">{error?.message ?? 'Erreur lors du chargement des joueurs'}</p>
-          <button 
+          <button
             onClick={() => refetch()}
             className="px-4 py-2 bg-[hsl(var(--primary))] text-white rounded-lg hover:bg-[hsl(var(--primary-hover))] transition-colors"
           >
@@ -233,14 +423,14 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
             <UserCircle className="w-6 h-6 text-white" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-[#1E293B] tracking-tight">
+            <h1 className="text-xl font-bold text-[#1E293B] tracking-tight">
               {platformWide ? "Tous les joueurs" : "Gestion des Joueurs"}
             </h1>
             <p className="text-sm text-gray-500 mt-0.5">{filteredPlayers.length} joueurs sur {stats.totalPlayers}</p>
           </div>
         </div>
         
-        <button 
+        <button
           onClick={handleCreate}
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white font-medium text-sm transition-all duration-200"
           style={{
@@ -254,54 +444,12 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-sm text-gray-500 mb-1">Total joueurs</p>
-              <p className="text-2xl font-bold text-[#1E293B]">{stats.totalPlayers}</p>
-            </div>
-            <div className="w-10 h-10 rounded-lg bg-[hsl(var(--primary))]/10 flex items-center justify-center">
-              <Users className="w-5 h-5 text-[hsl(var(--primary))]" />
-            </div>
-          </div>
-        </div>
-        <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-sm text-gray-500 mb-1">Total buts</p>
-              <p className="text-2xl font-bold text-[#1E293B]">{stats.totalGoals}</p>
-            </div>
-            <div className="w-10 h-10 rounded-lg bg-[#FFCB00]/10 flex items-center justify-center">
-              <Goal className="w-5 h-5 text-[#FFCB00]" />
-            </div>
-          </div>
-        </div>
-        <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-sm text-gray-500 mb-1">Total passes</p>
-              <p className="text-2xl font-bold text-[#1E293B]">{stats.totalAssists}</p>
-            </div>
-            <div className="w-10 h-10 rounded-lg bg-green-50 flex items-center justify-center">
-              <TrendingUp className="w-5 h-5 text-green-600" />
-            </div>
-          </div>
-        </div>
-        <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-sm text-gray-500 mb-1">Meilleur buteur</p>
-              <p className="text-lg font-bold text-[#1E293B] truncate max-w-[150px]">
-                {stats.topScorer ? `${stats.topScorer.name}` : 'N/A'}
-              </p>
-            </div>
-            <div className="w-10 h-10 rounded-lg bg-purple-50 flex items-center justify-center">
-              <Award className="w-5 h-5 text-purple-600" />
-            </div>
-          </div>
-        </div>
-      </div>
+      <StatsGrid>
+        <StatCard label="Total joueurs" value={stats.totalPlayers} icon={<Users className="h-5 w-5" />} />
+        <StatCard label="Total buts" value={stats.totalGoals} icon={<Goal className="h-5 w-5" />} accentClassName="bg-amber-50 text-amber-600" />
+        <StatCard label="Total passes" value={stats.totalAssists} icon={<TrendingUp className="h-5 w-5" />} accentClassName="bg-emerald-50 text-emerald-600" />
+        <StatCard label="Meilleur buteur" value={stats.topScorer?.name ?? '—'} icon={<Award className="h-5 w-5" />} accentClassName="bg-violet-50 text-violet-600" />
+      </StatsGrid>
 
       {/* Filtres et recherche */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
@@ -373,59 +521,72 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
                 <thead className="bg-gray-50/50">
                   <tr>
                     <th className="text-left py-4 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Joueur</th>
-                    <th className="text-left py-4 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Équipe</th>
+                    <th className="text-left py-4 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                      {platformWide ? "Équipes jouées" : "Équipe"}
+                    </th>
                     <th className="text-center py-4 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Buts</th>
                     <th className="text-center py-4 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Passes</th>
                     <th className="text-right py-4 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider pr-6">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {paginatedPlayers.map((player) => (
-                    <tr key={player.id} className="hover:bg-gray-50/50 transition-colors">
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-3">
-                          <PlayerAvatar player={player} />
-                          <div>
-                            <p className="font-semibold text-[#1E293B]">{player.name || 'Joueur sans nom'}</p>
+                  {paginatedPlayers.map((player) => {
+                    const careerStats = careerStatsByPlayer.get(player.id) ?? getPlayerCareerStats(player);
+                    return (
+                      <tr key={player.id} className="hover:bg-gray-50/50 transition-colors">
+                        <td className="py-3 px-4">
+                          <div className="flex items-center gap-3">
+                            <PlayerAvatar player={player} />
+                            <div>
+                              <p className="text-sm font-medium text-[#1E293B]">{player.name || 'Joueur sans nom'}</p>
+                            </div>
                           </div>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className="text-sm font-medium text-[#1E293B]">{player.team?.name || 'Sans équipe'}</span>
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        <span className="text-lg font-bold text-[hsl(var(--primary))]">{player.buts}</span>
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        <span className="text-lg font-bold text-[#FFCB00]">{player.passes}</span>
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <button 
-                            onClick={() => handleView(player)}
-                            className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-[hsl(var(--primary))] transition-colors"
-                            title="Voir les détails"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                          </button>
-                          <button 
-                            onClick={() => handleEdit(player)}
-                            className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-[hsl(var(--primary))] transition-colors"
-                            title="Modifier"
-                          >
-                            <Edit className="w-3.5 h-3.5" />
-                          </button>
-                          <button 
-                            onClick={() => handleDelete(player)}
-                            className="p-1.5 rounded-lg hover:bg-red-50 text-gray-500 hover:text-red-600 transition-colors"
-                            title="Supprimer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                        <td className="py-3 px-4">
+                          <span className="text-sm font-medium text-[#1E293B]">
+                            {platformWide
+                              ? careerStats.teamCount
+                              : player.team?.name || 'Sans équipe'}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-center">
+                          <span className="text-base font-bold text-[hsl(var(--primary))]">
+                            {platformWide ? careerStats.buts : player.buts}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-center">
+                          <span className="text-base font-bold text-[#FFCB00]">
+                            {platformWide ? careerStats.passes : player.passes}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <button
+                              onClick={() => handleView(player)}
+                              className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-[hsl(var(--primary))] transition-colors"
+                              title="Voir les détails"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => handleEdit(player)}
+                              className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-[hsl(var(--primary))] transition-colors"
+                              title="Modifier"
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => handleDelete(player)}
+                              className="p-1.5 rounded-lg hover:bg-red-50 text-gray-500 hover:text-red-600 transition-colors"
+                              title="Supprimer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -479,6 +640,7 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
       <PlayerForm
         isOpen={showForm}
         tournoiId={effectiveTournoiId}
+        organizationId={effectiveOrganizationId}
         globalScope={platformWide}
         onClose={() => setShowForm(false)}
         onSubmit={handleFormSubmit}
@@ -491,55 +653,99 @@ const AdminPlayers = ({ platformWide = false }: { platformWide?: boolean }) => {
         onClose={() => setShowDeleteModal(false)}
         onConfirm={handleDeleteConfirm}
         playerName={selectedPlayer ? `${selectedPlayer.name}` : ''}
+        organizationScope={!platformWide}
       />
 
       {/* Modal détails joueur */}
       {showPlayerDetails && selectedPlayer && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-5">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-5">
             <div className="flex items-center gap-3 mb-4">
-              <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-[hsl(var(--primary))]/10 to-[hsl(var(--primary-hover))]/10 flex items-center justify-center text-[hsl(var(--primary))] font-bold text-2xl border border-gray-200">
-                {selectedPlayer.name[0]}
-              </div>
+              <PlayerAvatar player={selectedPlayer} size="large" />
               <div>
-                <h2 className="text-xl font-bold text-[#1E293B]">{selectedPlayer.name}</h2>
+                <h2 className="text-base font-semibold text-[#1E293B]">{selectedPlayer.name || 'Joueur sans nom'}</h2>
                 <p className="text-sm text-gray-500">{selectedPlayer.age} ans</p>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 mb-4">
-              <div className="bg-gray-50 rounded-lg p-3">
-                <p className="text-xs text-gray-500 mb-1">Équipe</p>
-                <p className="text-sm font-bold text-[hsl(var(--primary))]">{selectedPlayer.team?.name || 'Sans équipe'}</p>
+            <div className="grid gap-5 md:grid-cols-[1.2fr_0.8fr] md:items-start">
+              <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3">
+                <div className="bg-gray-50 rounded-lg p-3">
+                  <p className="text-xs text-gray-500 mb-1">{platformWide ? "Équipes jouées" : "Équipe"}</p>
+                  <p className="text-sm font-bold text-[hsl(var(--primary))]">
+                    {platformWide
+                      ? selectedPlayerStats?.teamCount ?? 0
+                      : selectedPlayer.team?.name || 'Sans équipe'}
+                  </p>
+                </div>
+                <div className="bg-gray-50 rounded-lg p-3">
+                  <p className="text-xs text-gray-500 mb-1">Téléphone</p>
+                  <p className="text-sm font-medium text-[#1E293B]">{selectedPlayer.phone}</p>
+                </div>
+                <div className="bg-gray-50 rounded-lg p-3">
+                  <p className="text-xs text-gray-500 mb-1">N° de licence</p>
+                  <p className="text-sm font-medium text-[#1E293B]">{selectedPlayer.licenceNo || "Non renseigné"}</p>
+                </div>
+                <div className="bg-gray-50 rounded-lg p-3">
+                  <p className="text-xs text-gray-500 mb-1">Buts</p>
+                  <p className="text-base font-bold text-[hsl(var(--primary))]">
+                    {platformWide ? selectedPlayerStats?.buts : selectedPlayer.buts}
+                  </p>
+                </div>
+                <div className="bg-gray-50 rounded-lg p-3">
+                  <p className="text-xs text-gray-500 mb-1">Passes</p>
+                  <p className="text-base font-bold text-[#FFCB00]">
+                    {platformWide ? selectedPlayerStats?.passes : selectedPlayer.passes}
+                  </p>
+                </div>
+                <div className="bg-gray-50 rounded-lg p-3 col-span-2 md:col-span-1">
+                  <p className="text-xs text-gray-500 mb-1">Total contributions</p>
+                  <p className="text-base font-bold text-[#1E293B]">
+                    {platformWide
+                      ? (selectedPlayerStats?.buts ?? 0) + (selectedPlayerStats?.passes ?? 0)
+                      : selectedPlayer.buts + selectedPlayer.passes}
+                  </p>
+                </div>
               </div>
-              <div className="bg-gray-50 rounded-lg p-3">
-                <p className="text-xs text-gray-500 mb-1">Téléphone</p>
-                <p className="text-sm font-medium text-[#1E293B]">{selectedPlayer.phone}</p>
-              </div>
-              <div className="bg-gray-50 rounded-lg p-3">
-                <p className="text-xs text-gray-500 mb-1">Buts</p>
-                <p className="text-lg font-bold text-[hsl(var(--primary))]">{selectedPlayer.buts}</p>
-              </div>
-              <div className="bg-gray-50 rounded-lg p-3">
-                <p className="text-xs text-gray-500 mb-1">Passes</p>
-                <p className="text-lg font-bold text-[#FFCB00]">{selectedPlayer.passes}</p>
-              </div>
-              <div className="bg-gray-50 rounded-lg p-3 col-span-2">
-                <p className="text-xs text-gray-500 mb-1">Total contributions</p>
-                <p className="text-lg font-bold text-[#1E293B]">{selectedPlayer.buts + selectedPlayer.passes}</p>
-              </div>
+
+              <section className="mb-5 min-w-0">
+                <h3 className="mb-3 text-sm font-semibold text-[#1E293B]">Équipes jouées</h3>
+                {teamHistoryLoading ? (
+                  <div className="flex items-center gap-2 rounded-lg bg-gray-50 p-3 text-sm text-gray-500">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Chargement des équipes...
+                  </div>
+                ) : teamHistoryError ? (
+                  <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">
+                    {teamHistoryError}
+                  </p>
+                ) : playedTeams.length === 0 ? (
+                  <p className="rounded-lg bg-gray-50 p-3 text-sm text-gray-500">Aucune équipe enregistrée.</p>
+                ) : (
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {playedTeams.map((team) => (
+                      <div key={team.id} className="flex min-w-0 items-center gap-3 rounded-lg border border-gray-100 p-2.5">
+                        <TeamLogo team={team} />
+                        <span className="truncate text-sm font-medium text-[#1E293B]">
+                          {team.name || "Équipe sans nom"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
             </div>
 
             <div className="flex justify-end gap-2">
               <button 
-                onClick={() => setShowPlayerDetails(false)}
+                onClick={handleClosePlayerDetails}
                 className="px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
               >
                 Fermer
               </button>
               <button 
                 onClick={() => {
-                  setShowPlayerDetails(false);
+                  handleClosePlayerDetails();
                   handleEdit(selectedPlayer);
                 }}
                 className="px-3 py-1.5 text-sm bg-[hsl(var(--primary))] text-white rounded-lg hover:bg-[hsl(var(--primary-hover))] transition-colors"

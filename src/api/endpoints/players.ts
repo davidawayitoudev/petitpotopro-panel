@@ -1,6 +1,7 @@
 // api/endpoints/players.ts — enrichi avec tournoiId
 import api from '../config/axios';
 import { PaginationQuery } from '@/data/models/Pagination';
+import { organizationTournamentPath } from './organizationTournament';
 
 const PLAYERS_ENDPOINT = '/players';
 
@@ -26,6 +27,42 @@ export const playerEndpoints = {
     api.post(PLAYERS_ENDPOINT, playerData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     }),
+
+  createForOrganizationTournamentTeam: (
+    organizationId: string,
+    tournoiId: string,
+    teamId: string,
+    playerData: object | FormData,
+  ) =>
+    api.post(
+    organizationTournamentPath(organizationId, tournoiId, 'equipes', teamId, 'joueurs'),
+      playerData,
+      playerData instanceof FormData
+        ? { headers: { 'Content-Type': 'multipart/form-data' } }
+        : undefined,
+    ),
+
+  updateOrganizationTournamentTeamPlayer: (
+    organizationId: string,
+    tournoiId: string,
+    teamId: string,
+    playerId: string,
+    data: Record<string, unknown>,
+  ) =>
+    api.patch(
+      organizationTournamentPath(organizationId, tournoiId, 'equipes', teamId, 'joueurs', playerId),
+      data,
+    ),
+
+  deleteOrganizationTournamentTeamPlayer: (
+    organizationId: string,
+    tournoiId: string,
+    teamId: string,
+    playerId: string,
+  ) =>
+    api.delete(
+      organizationTournamentPath(organizationId, tournoiId, 'equipes', teamId, 'joueurs', playerId),
+    ),
 
   // Inscrire un joueur à un tournoi/équipe
   createInscription: (playerId: string, data: unknown) =>

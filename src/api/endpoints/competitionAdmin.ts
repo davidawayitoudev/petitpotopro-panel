@@ -68,6 +68,8 @@ export const competitionAdminEndpoints = {
     api.post(`/tournaments/${tournamentId}/transfers`, data),
   getTransferTeams: (tournamentId: string) =>
     api.get(`/tournaments/${tournamentId}/transfer-teams`),
+  getTransfers: (tournamentId: string) =>
+    api.get(`/tournaments/${tournamentId}/transfers`),
   decideTransfer: (orgId: string, tournamentId: string, transferId: string, data: DecideTransferInput) =>
     api.patch(`/organizations/${orgId}/tournaments/${tournamentId}/transfers/${transferId}`, data),
   reviewPlayer: (playerId: string, data: ReviewPlayerInput) =>

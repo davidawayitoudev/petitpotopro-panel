@@ -1,19 +1,9 @@
 // pages/admin/components/tournoi/DeleteTournoiModal.tsx
 import { useState } from "react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import tournoiService from "@/api/services/tournoiService";
 import { TournoiDisplay } from "@/data/models/Tournoi";
+import { ConfirmDeleteByNameDialog } from "@/components/admin/ConfirmDeleteByNameDialog";
 
 interface DeleteTournoiModalProps {
   isOpen: boolean;
@@ -41,39 +31,17 @@ const DeleteTournoiModal = ({ isOpen, onClose, onSuccess, tournoi }: DeleteTourn
     }
   };
 
+  const expectedName = tournoi?.name ?? tournoi?.editionDisplay ?? '';
   return (
-    <AlertDialog open={isOpen} onOpenChange={onClose}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle className="flex items-center gap-2 text-red-500">
-            <AlertTriangle className="w-5 h-5" />
-            Confirmer la suppression
-          </AlertDialogTitle>
-          <AlertDialogDescription className="space-y-2">
-            <p>
-              Êtes-vous sûr de vouloir supprimer le tournoi :
-            </p>
-            <p className="font-semibold text-foreground">
-              {tournoi?.editionDisplay}
-            </p>
-            <p className="text-sm text-red-500 mt-4">
-              Cette action est irréversible. Toutes les données associées à ce tournoi 
-              (équipes, matchs, statistiques) seront également supprimées.
-            </p>
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={loading}>Annuler</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={handleDelete}
-            disabled={loading}
-            className="bg-red-500 hover:bg-red-600 text-white"
-          >
-            {loading ? "Suppression..." : "Supprimer définitivement"}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDeleteByNameDialog
+      open={isOpen}
+      onOpenChange={(open) => !open && onClose()}
+      expectedName={expectedName}
+      title="Supprimer le tournoi ?"
+      message="Toutes les données associées à ce tournoi seront supprimées définitivement."
+      loading={loading}
+      onConfirm={handleDelete}
+    />
   );
 };
 

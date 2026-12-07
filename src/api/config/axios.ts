@@ -1,8 +1,11 @@
 import axios from 'axios';
 import authService from '../services/adminAuthService';
+import { getSessionGeneration, isCurrentSession } from '@/session/session';
+import { registerSessionCleanup } from '@/session/storeResetRegistry';
 
-// const baseURL = import.meta.env.VITE_API_URL || 'https://zemoz-api-oxtf.onrender.com/api/v1';
-const baseURL = import.meta.env.VITE_API_URL || 'http://localhost:3333/api/v1';
+const baseURL = import.meta.env.DEV
+  ? '/api/v1'
+  : import.meta.env.VITE_API_URL || 'https://petitpoto-pro.onrender.com/api/v1';
 
 const axiosInstance = axios.create({
   baseURL,
@@ -19,15 +22,7 @@ let failedQueue: Array<{
   resolve: (value: unknown) => void;
   reject: (reason?: unknown) => void;
 }> = [];
-
-const isAdminPage = (): boolean =>
-  (window.location.pathname.startsWith('/admin') && window.location.pathname !== '/admin/login')
-  || window.location.pathname === '/welcome';
-
-const redirectAdminSession = (destination: '/login' | '/403'): void => {
-  authService.logout();
-  if (isAdminPage()) window.location.assign(destination);
-};
+const requestGenerations = new WeakMap<object, number>();
 
 const processQueue = (error: unknown, token: string | null = null) => {
   failedQueue.forEach(prom => {
@@ -40,14 +35,21 @@ const processQueue = (error: unknown, token: string | null = null) => {
   failedQueue = [];
 };
 
+registerSessionCleanup(() => {
+  delete axiosInstance.defaults.headers.common.Authorization;
+  processQueue(new Error('La session a été réinitialisée.'), null);
+  isRefreshing = false;
+});
+
 // Intercepteur pour ajouter le token d'authentification
 axiosInstance.interceptors.request.use(
   (config) => {
-    const token = authService.getAccessToken()
-      || localStorage.getItem('auth_token')
-      || localStorage.getItem('token');
+    requestGenerations.set(config, getSessionGeneration());
+    const token = authService.getAccessToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+    } else {
+      delete config.headers.Authorization;
     }
     return config;
   },
@@ -58,12 +60,22 @@ axiosInstance.interceptors.request.use(
 
 // Intercepteur pour gérer les erreurs de réponse et le refresh token
 axiosInstance.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const generation = requestGenerations.get(response.config);
+    if (generation === undefined || !isCurrentSession(generation)) {
+      return Promise.reject(new Error('La réponse appartient à une session expirée.'));
+    }
+    return response;
+  },
   async (error) => {
     const originalRequest = error.config;
+    const requestGeneration = originalRequest && requestGenerations.get(originalRequest);
+    if (requestGeneration === undefined || !isCurrentSession(requestGeneration)) {
+      return Promise.reject(error);
+    }
     const requestUrl = String(originalRequest?.url ?? '');
     const isDashboardStatsRequest = /\/accounts?\/(superadmin|organisation)\/stats(?:\?|$)/i.test(requestUrl);
-    if (error.response?.status === 403 && isAdminPage() && !isDashboardStatsRequest) {
+    if (error.response?.status === 403 && !isDashboardStatsRequest) {
       window.location.assign('/403');
       return Promise.reject(error);
     }
@@ -95,7 +107,7 @@ axiosInstance.interceptors.response.use(
     // Si aucun refresh token disponible, ne pas tenter de rafraîchir (rejeter directement sans recharger la page)
     const refreshToken = authService.getRefreshToken();
     if (!refreshToken) {
-      if (authService.getAccessToken()) redirectAdminSession('/login');
+      if (authService.getAccessToken()) authService.logout();
       return Promise.reject(error);
     }
 
@@ -116,6 +128,9 @@ axiosInstance.interceptors.response.use(
 
     try {
       const response = await authService.refreshToken();
+      if (!isCurrentSession(requestGeneration)) {
+        return Promise.reject(new Error('La session a changé pendant le renouvellement du jeton.'));
+      }
       const { accessToken } = response;
       
       axiosInstance.defaults.headers.common.Authorization = `Bearer ${accessToken}`;
@@ -124,8 +139,10 @@ axiosInstance.interceptors.response.use(
       processQueue(null, accessToken);
       return axiosInstance(originalRequest);
     } catch (refreshError) {
-      processQueue(refreshError, null);
-      redirectAdminSession('/login');
+      if (isCurrentSession(requestGeneration)) {
+        processQueue(refreshError, null);
+        authService.logout();
+      }
       return Promise.reject(refreshError);
     } finally {
       isRefreshing = false;

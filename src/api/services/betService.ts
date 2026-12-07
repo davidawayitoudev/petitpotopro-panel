@@ -118,6 +118,53 @@ class BetService {
         }
     }
 
+    async createOrganizationMatchBet(
+        organizationId: string,
+        tournoiId: string,
+        matchId: string,
+        data: CreateBetDTO,
+        match?: Match,
+    ): Promise<Bet> {
+        try {
+            if (match && match.etat !== MatchState.A_VENIR) {
+                throw new Error(
+                    `Impossible de créer un bet : le match est en état "${match.etat}". ` +
+                    `Les bets ne peuvent être créés que sur des matchs à venir.`,
+                );
+            }
+
+            if (
+                data.category === CategoryName.COMPETITION_WINNER
+                || data.category === CategoryName.COMPETITION_TOP_SCORER
+                || data.category === CategoryName.COMPETITION_TOP_ASSIST
+            ) {
+                throw new Error('Cette catégorie de pari est réservée aux compétitions.');
+            }
+
+            const errors = this.validateBetData({ ...data, matchId });
+            if (errors.length > 0) {
+                throw new Error(`Données invalides : ${errors.join(', ')}`);
+            }
+
+            const response = await betEndpoints.createForOrganizationMatch(
+                organizationId,
+                tournoiId,
+                matchId,
+                {
+                    category: data.category,
+                    odds: { odds: data.odds },
+                },
+            );
+            return response.data.data || response.data;
+        } catch (error) {
+            console.error('Erreur création bet pour un match d’organisation:', error);
+            if (axios.isAxiosError(error)) {
+                throw new Error(error.response?.data?.message || 'Erreur lors de la création du pari');
+            }
+            throw error;
+        }
+    }
+
     /**
      * Mettre à jour un bet
      * ✅ FIX: validateBetData est maintenant appelée avant l'envoi

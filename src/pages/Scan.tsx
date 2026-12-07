@@ -13,6 +13,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Scanner } from '@yudiel/react-qr-scanner';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import ReactGA from 'react-ga4';
+import { getSessionGeneration, isCurrentSession, SESSION_CLEARED_EVENT } from '@/session/session';
+import { registerSessionCleanup } from '@/session/storeResetRegistry';
 
 // ============================================================================
 // 1. CONFIGURATION DE LA BASE DE DONNÉES LOCALE (DEXIE)
@@ -39,6 +41,9 @@ class TicketDatabase extends Dexie {
 }
 
 const db = new TicketDatabase();
+registerSessionCleanup(async () => {
+  await db.tickets.clear();
+});
 
 // ============================================================================
 // 2. COMPOSANT PRINCIPAL SCAN
@@ -61,6 +66,16 @@ const Scan = () => {
 
   // Vérification du jeton d'accès journalier
   const [isAuthorized, setIsAuthorized] = useState(false);
+
+  useEffect(() => {
+    const resetScanner = () => {
+      setIsAuthorized(false);
+      setScanResult(null);
+      setIsScanning(false);
+    };
+    window.addEventListener(SESSION_CLEARED_EVENT, resetScanner);
+    return () => window.removeEventListener(SESSION_CLEARED_EVENT, resetScanner);
+  }, []);
 
   // Statistiques en temps réel de la DB locale
   const stats = useLiveQuery(async () => {
@@ -95,10 +110,12 @@ const Scan = () => {
   // ACTIONS RESEAU & SYNCHRONISATION
   // --------------------------------------------------------------------------
   const downloadTickets = async () => {
+    const requestGeneration = getSessionGeneration();
     setIsDownloading(true);
     try {
       // Récupération de tous les tickets depuis l'API
       const response = await api.get('/tickets');
+      if (!isCurrentSession(requestGeneration)) return;
       const apiTickets = response.data?.data || response.data || [];
       
       const localTickets: LocalTicket[] = apiTickets.map((t: any) => ({
@@ -144,9 +161,11 @@ const Scan = () => {
   };
 
   const syncTickets = async () => {
+    const requestGeneration = getSessionGeneration();
     setIsSyncing(true);
     try {
       const unsyncedTickets = await db.tickets.where('synced').equals('false').toArray();
+      if (!isCurrentSession(requestGeneration)) return;
       
       if (unsyncedTickets.length === 0) {
         toast({ title: "À jour", description: "Aucune modification locale à synchroniser." });
@@ -156,9 +175,11 @@ const Scan = () => {
 
       let successCount = 0;
       for (const t of unsyncedTickets) {
+        if (!isCurrentSession(requestGeneration)) return;
         try {
           // Met à jour l'état du ticket sur le serveur
           await api.patch(`/tickets/${t.id}`, { etat: t.etat });
+          if (!isCurrentSession(requestGeneration)) return;
           await db.tickets.update(t.id, { synced: 'true' });
           successCount++;
         } catch (e) {
@@ -179,12 +200,14 @@ const Scan = () => {
   // --------------------------------------------------------------------------
   const handleScan = async (scannedId: string) => {
     if (!scannedId) return;
+    const requestGeneration = getSessionGeneration();
     
     // On met en pause le scanner pour afficher le résultat
     setIsScanning(false);
     
     try {
       const ticket = await db.tickets.get(scannedId);
+      if (!isCurrentSession(requestGeneration)) return;
 
       if (!ticket) {
         // 📊 Envoi de l'événement Fraude à Google Analytics
@@ -202,6 +225,7 @@ const Scan = () => {
       // LOGIQUE METIER ZEMOZ
       if (ticket.etat === 'VALIDE') {
         // Premier scan : Le gars rentre
+        if (!isCurrentSession(requestGeneration)) return;
         await db.tickets.update(ticket.id, { etat: 'UTILISE', synced: 'false', lastScanDate: today });
         ticket.etat = 'UTILISE';
         ticket.lastScanDate = today;
@@ -223,6 +247,7 @@ const Scan = () => {
         if (ticket.etat === 'UTILISE') {
           setScanResult({ ticket, status: 'warning', message: "DÉJÀ SCANNÉ. Oubli de scan à la sortie ?" });
         } else if (ticket.etat === 'SORTI') {
+          if (!isCurrentSession(requestGeneration)) return;
           await db.tickets.update(ticket.id, { etat: 'UTILISE', synced: 'false', lastScanDate: today });
           ticket.etat = 'UTILISE';
           ticket.lastScanDate = today;
@@ -237,8 +262,10 @@ const Scan = () => {
   // L'agent de sécurité clique ici si la personne sort
   const markAsExit = async () => {
     if (scanResult?.ticket) {
+      const requestGeneration = getSessionGeneration();
       const today = new Date().toISOString().split('T')[0];
       await db.tickets.update(scanResult.ticket.id, { etat: 'SORTI', synced: 'false', lastScanDate: today });
+      if (!isCurrentSession(requestGeneration)) return;
       setScanResult({ 
         ticket: { ...scanResult.ticket, etat: 'SORTI', lastScanDate: today }, 
         status: 'success', 
@@ -250,8 +277,10 @@ const Scan = () => {
   // Si la personne a oublié de scanner en sortant et revient
   const forceEntry = async () => {
     if (scanResult?.ticket) {
+      const requestGeneration = getSessionGeneration();
       const today = new Date().toISOString().split('T')[0];
       await db.tickets.update(scanResult.ticket.id, { etat: 'UTILISE', synced: 'false', lastScanDate: today });
+      if (!isCurrentSession(requestGeneration)) return;
       setScanResult({ 
         ticket: { ...scanResult.ticket, etat: 'UTILISE', lastScanDate: today }, 
         status: 'success', 

@@ -205,6 +205,20 @@ export interface CreateTransferInput {
   loanUntil?: string;
 }
 
+export interface TransferHistoryEntry {
+  id: string;
+  player_id: string;
+  type: 'transfer' | 'loan';
+  status: 'pending' | 'approved' | 'rejected' | 'completed';
+  loan_until: string | null;
+  created_at: string;
+  first_name: string;
+  last_name: string;
+  photo_url: string | null;
+  from_team_name: string;
+  to_team_name: string;
+}
+
 export interface TransferDestinationTeam {
   tournamentTeamId: string;
   teamId: string;

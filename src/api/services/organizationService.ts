@@ -2,13 +2,17 @@
 import axios from 'axios';
 import {
   AddOrganizationMemberInput,
+  AssignOrganizationOwnerInput,
+  AssignOrganizationOwnerResponse,
   Organization,
   CreateOrganizationDTO,
   OrganizationMember,
   OrganizationBalance,
+  OrganizationOffer,
+  UpdateOrganizationDTO,
   UpdateOrganizationMemberInput,
 } from '@/data/models/Organization';
-import { CreateTournoiDTO, Tournoi, UpdateTournoiDTO } from '@/data/models/Tournoi';
+import { CreateOrganizationTournoiDTO, Tournoi, UpdateTournoiDTO } from '@/data/models/Tournoi';
 import { organizationEndpoints } from '../endpoints/organizations';
 
 const getApiErrorMessage = (error: unknown, fallback: string): string => {
@@ -51,11 +55,61 @@ class OrganizationService {
 
   async createOrganization(data: CreateOrganizationDTO): Promise<Organization> {
     try {
-      const response = await organizationEndpoints.create(data);
+      const formData = new FormData();
+      formData.append('name', data.name);
+      formData.append('slug', data.slug);
+      if (data.description) formData.append('description', data.description);
+      if (data.logo) formData.append('logo', data.logo);
+      const response = await organizationEndpoints.create(formData);
       return response.data.data || response.data;
     } catch (error: unknown) {
       console.error('Erreur création organisation:', error);
       throw new Error(getApiErrorMessage(error, 'Erreur lors de la création de l\'organisation'));
+    }
+  }
+
+  async updateOrganization(id: string, data: UpdateOrganizationDTO): Promise<Organization> {
+    try {
+      const formData = new FormData();
+      formData.append('name', data.name);
+      formData.append('slug', data.slug);
+      formData.append('description', data.description ?? '');
+      if (data.logo) formData.append('logo', data.logo);
+      const response = await organizationEndpoints.update(id, formData);
+      return response.data.data || response.data;
+    } catch (error: unknown) {
+      throw new Error(getApiErrorMessage(error, 'Erreur lors de la modification de l’organisation'));
+    }
+  }
+
+  async getOrganizationOffer(orgId: string): Promise<{ organizationId: string; offer: OrganizationOffer }> {
+    try {
+      const response = await organizationEndpoints.getOffer(orgId);
+      return response.data.data || response.data;
+    } catch (error: unknown) {
+      throw new Error(getApiErrorMessage(error, 'Erreur lors du chargement de l’offre'));
+    }
+  }
+
+  async updateOrganizationOffer(orgId: string, offer: OrganizationOffer): Promise<{ organizationId: string; offer: OrganizationOffer }> {
+    try {
+      const response = await organizationEndpoints.updateOffer(orgId, offer);
+      return response.data.data || response.data;
+    } catch (error: unknown) {
+      throw new Error(getApiErrorMessage(error, 'Erreur lors du changement d’offre'));
+    }
+  }
+
+  async assignOrganizationOwner(
+    orgId: string,
+    data: AssignOrganizationOwnerInput,
+  ): Promise<AssignOrganizationOwnerResponse> {
+    try {
+      const response = await organizationEndpoints.assignOwner(orgId, data);
+      return response.data.data || response.data;
+    } catch (error: unknown) {
+      console.error('Erreur association du propriétaire:', error);
+      throw new Error(getApiErrorMessage(error, 'Erreur lors de l’association du propriétaire'));
     }
   }
 
@@ -99,6 +153,15 @@ class OrganizationService {
     }
   }
 
+  async reactivateMember(orgId: string, memberId: string): Promise<OrganizationMember> {
+    try {
+      const response = await organizationEndpoints.reactivateMember(orgId, memberId);
+      return response.data.data || response.data;
+    } catch (error: unknown) {
+      throw new Error(getApiErrorMessage(error, 'Erreur lors de la réactivation du membre'));
+    }
+  }
+
   async getOrganizationTournois(orgId: string): Promise<Tournoi[]> {
     try {
       const response = await organizationEndpoints.getTournois(orgId);
@@ -109,9 +172,21 @@ class OrganizationService {
     }
   }
 
-  async createTournoi(orgId: string, tournoiData: CreateTournoiDTO): Promise<Tournoi> {
+  async createTournoi(orgId: string, tournoiData: CreateOrganizationTournoiDTO): Promise<Tournoi> {
     try {
-      const response = await organizationEndpoints.createTournoi(orgId, tournoiData);
+      const formData = new FormData();
+      formData.append('name', tournoiData.name);
+      if (tournoiData.editionName) formData.append('editionName', tournoiData.editionName);
+      if (tournoiData.edition !== undefined) formData.append('edition', String(tournoiData.edition));
+      if (tournoiData.ticketsEnabled !== undefined) {
+        formData.append('ticketsEnabled', String(tournoiData.ticketsEnabled));
+      }
+      if (tournoiData.bettingEnabled !== undefined) {
+        formData.append('bettingEnabled', String(tournoiData.bettingEnabled));
+      }
+      if (tournoiData.slug) formData.append('slug', tournoiData.slug);
+      if (tournoiData.logo) formData.append('logo', tournoiData.logo);
+      const response = await organizationEndpoints.createTournoi(orgId, formData);
       return response.data.data || response.data;
     } catch (error: unknown) {
       throw new Error(getApiErrorMessage(error, 'Erreur lors de la création du tournoi'));

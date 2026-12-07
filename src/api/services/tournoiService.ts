@@ -2,7 +2,6 @@
 import axios from 'axios';
 import { Tournoi, CreateTournoiDTO, UpdateTournoiDTO, TournoiDisplay, TournamentMember, CreateTournamentMemberDTO, UpdateTournamentMemberDTO } from '@/data/models/Tournoi';
 import { tournoiEndpoints } from '../endpoints/tournoi';
-import { organizationEndpoints } from '../endpoints/organizations';
 
 class TournoiService {
   private readonly baseUrl = '/tournois';
@@ -43,14 +42,14 @@ class TournoiService {
   }
 
   async createTournoi(data: CreateTournoiDTO): Promise<Tournoi> {
-    const payload: CreateTournoiDTO = { name: data.name };
-    if (data.editionName) payload.editionName = data.editionName;
-    if (data.edition) payload.edition = data.edition;
-    if (data.annee) payload.annee = data.annee;
+    const formData = new FormData();
+    formData.append('name', data.name);
+    formData.append('editionName', data.editionName);
+    if (data.edition !== undefined) formData.append('edition', String(data.edition));
+    if (data.annee) formData.append('annee', data.annee);
+    if (data.logo) formData.append('logo', data.logo);
 
-    const response = data.organizationId
-      ? await organizationEndpoints.createTournoi(data.organizationId, payload)
-      : await tournoiEndpoints.create(payload);
+    const response = await tournoiEndpoints.create(formData);
     return response.data.data || response.data;
   }
 

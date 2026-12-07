@@ -3,6 +3,7 @@ import { useAuth } from './AuthContext';
 import { api } from '@/lib/api';
 import { useWallet } from './WalletContext';
 import { useToast } from '@/hooks/use-toast';
+import { SESSION_CLEARED_EVENT } from '@/session/session';
 // import { addAdminLog } from '@/components/admin/AdminLogs';
 
 export interface ComboBetSelection {
@@ -57,6 +58,18 @@ const SELECTIONS_STORAGE_KEY = 'combo_bet_selections';
 const BETS_HISTORY_STORAGE_KEY = 'combo_bets_history';
 const MATCHES_STORAGE_KEY = 'admin_matches';
 
+const isComboBetSelection = (value: unknown): value is ComboBetSelection => {
+  if (!value || typeof value !== 'object') return false;
+  const selection = value as Record<string, unknown>;
+  return typeof selection.id === 'string'
+    && typeof selection.matchId === 'string'
+    && typeof selection.homeTeam === 'string'
+    && typeof selection.awayTeam === 'string'
+    && typeof selection.prediction === 'string'
+    && typeof selection.odds === 'number'
+    && typeof selection.startTime === 'string';
+};
+
 // Données par défaut pour les matchs
 const DEFAULT_MATCHES = [
   { id: 'match1', status: 'upcoming' },
@@ -71,24 +84,61 @@ export function ComboBetProvider({ children }: { children: React.ReactNode }) {
   const [maxSelections, setMaxSelections] = useState(0);
   const [userBets, setUserBets] = useState<ComboBetHistory[]>([]);
   const { user } = useAuth();
+  const userId = user?.id;
   
   const { refreshWallet, balance } = useWallet(); 
   const { toast } = useToast();
 
   useEffect(() => {
-    const saved = localStorage.getItem(SELECTIONS_STORAGE_KEY);
-    if (saved) {
-      try {
-        setSelections(JSON.parse(saved));
-      } catch (error) {
-        console.error('Error loading combo bets selections:', error);
-      }
+    if (!userId) {
+      setSelections([]);
+      localStorage.removeItem(SELECTIONS_STORAGE_KEY);
+      return;
     }
-  }, []);
+
+    const saved = localStorage.getItem(SELECTIONS_STORAGE_KEY);
+    if (!saved) {
+      setSelections([]);
+      return;
+    }
+
+    try {
+      const parsed: unknown = JSON.parse(saved);
+      if (
+        parsed
+        && typeof parsed === 'object'
+        && 'userId' in parsed
+        && parsed.userId === userId
+        && 'selections' in parsed
+        && Array.isArray(parsed.selections)
+        && parsed.selections.every(isComboBetSelection)
+      ) {
+        setSelections(parsed.selections);
+      } else {
+        setSelections([]);
+      }
+    } catch (error) {
+      console.error('Error loading combo bets selections:', error);
+      setSelections([]);
+    }
+  }, [userId]);
 
   useEffect(() => {
-    localStorage.setItem(SELECTIONS_STORAGE_KEY, JSON.stringify(selections));
-  }, [selections]);
+    if (userId) {
+      localStorage.setItem(SELECTIONS_STORAGE_KEY, JSON.stringify({ userId, selections }));
+    } else {
+      localStorage.removeItem(SELECTIONS_STORAGE_KEY);
+    }
+  }, [selections, userId]);
+
+  useEffect(() => {
+    const resetSessionData = () => {
+      setSelections([]);
+      setUserBets([]);
+    };
+    window.addEventListener(SESSION_CLEARED_EVENT, resetSessionData);
+    return () => window.removeEventListener(SESSION_CLEARED_EVENT, resetSessionData);
+  }, []);
 
   useEffect(() => {
     const fetchMaxSelections = async () => {

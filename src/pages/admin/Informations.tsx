@@ -21,8 +21,8 @@ import { useAdminToast } from "@/components/ui/AdminToast";
 import { useInformations } from "@/hooks/useAdminQueries";
 import infoService from "@/api/services/infoService";
 import { InfoDisplay } from "@/data/models/Info";
-import { useParams } from "react-router-dom";
 import { useTournament } from "@/contexts/TournamentContext";
+import { StatCard, StatsGrid } from "@/components/admin/StatCard";
 
 const EMPTY_INFOS: InfoDisplay[] = [];
 
@@ -99,12 +99,14 @@ const InfoFormDialog = ({
   onClose,
   onSubmit,
   initialData,
+  tournoiId,
   mode,
 }: {
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (formData: FormData) => Promise<void>;
   initialData?: InfoDisplay | null;
+  tournoiId?: string;
   mode: "create" | "edit";
 }) => {
   const toast = useAdminToast();
@@ -146,12 +148,24 @@ const InfoFormDialog = ({
       toast.error("La description est obligatoire");
       return;
     }
+    if (mode === "create" && !imageFile) {
+      toast.error("L’image est obligatoire");
+      return;
+    }
+    if (mode === "create" && !tournoiId) {
+      toast.error("Aucun tournoi sélectionné pour cette information");
+      return;
+    }
 
     const formData = new FormData();
     formData.append("title", title.trim());
     formData.append("desc", desc.trim());
     if (imageFile) formData.append("image", imageFile);
-    if (mode === "edit" && initialData?.id) formData.append("id", initialData.id);
+    if (mode === "create" && tournoiId) formData.append("tournoiId", tournoiId);
+    if (mode === "edit" && initialData?.id) {
+      formData.append("id", initialData.id);
+      if (tournoiId) formData.append("tournoiId", tournoiId);
+    }
 
     setSubmitting(true);
     try {
@@ -328,9 +342,8 @@ const DeleteInfoModal = ({
 
 const AdminInformations = () => {
   const toast = useAdminToast();
-  const { tournoiId: paramTournoiId } = useParams<{ tournoiId: string }>();
   const { activeTournoi } = useTournament();
-  const effectiveTournoiId = paramTournoiId || activeTournoi?.id;
+  const effectiveTournoiId = activeTournoi?.id;
 
   const { data: queryInfos, isLoading, isError, error, refetch } = useInformations(effectiveTournoiId);
   const infos = queryInfos ?? EMPTY_INFOS;
@@ -369,7 +382,8 @@ const AdminInformations = () => {
   const handleDelete = (info: InfoDisplay) => { setSelectedInfo(info); setShowDeleteModal(true); };
 
   const handleCreate = async (formData: FormData) => {
-    await infoService.createInfo(formData);
+    if (!effectiveTournoiId) throw new Error('Aucun tournoi sélectionné pour cette information');
+    await infoService.createInfo(formData, effectiveTournoiId);
     toast.success("Information créée avec succès");
     setShowCreateDialog(false);
     await loadData();
@@ -420,31 +434,18 @@ const AdminInformations = () => {
             {filteredInfos.length} information{filteredInfos.length !== 1 ? "s" : ""} sur {infos.length}
           </p>
         </div>
-        <Button onClick={() => setShowCreateDialog(true)} className="bg-primary text-white">
+        <Button onClick={() => setShowCreateDialog(true)} disabled={!effectiveTournoiId} className="bg-primary text-white">
           <Plus className="w-4 h-4 mr-2" />
           Nouvelle information
         </Button>
       </div>
 
       {/* Statistiques */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-        <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
-          <p className="text-sm text-gray-500 mb-1">Total</p>
-          <p className="text-2xl font-bold text-[#1E293B]">{infos.length}</p>
-        </div>
-        <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
-          <p className="text-sm text-gray-500 mb-1">Avec image</p>
-          <p className="text-2xl font-bold text-primary">
-            {infos.filter(i => i.image).length}
-          </p>
-        </div>
-        <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
-          <p className="text-sm text-gray-500 mb-1">Sans image</p>
-          <p className="text-2xl font-bold text-gray-400">
-            {infos.filter(i => !i.image).length}
-          </p>
-        </div>
-      </div>
+      <StatsGrid className="sm:grid-cols-3">
+        <StatCard label="Total" value={infos.length} icon={<FileText className="h-5 w-5" />} />
+        <StatCard label="Avec image" value={infos.filter(i => i.image).length} icon={<ImageIcon className="h-5 w-5" />} accentClassName="bg-emerald-50 text-emerald-600" />
+        <StatCard label="Sans image" value={infos.filter(i => !i.image).length} icon={<Info className="h-5 w-5" />} accentClassName="bg-muted text-muted-foreground" />
+      </StatsGrid>
 
       {/* Barre de recherche */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
@@ -480,7 +481,7 @@ const AdminInformations = () => {
                 Réinitialiser
             </button>
             ) : (
-            <Button onClick={() => setShowCreateDialog(true)} className="bg-primary text-white text-sm">
+            <Button onClick={() => setShowCreateDialog(true)} disabled={!effectiveTournoiId} className="bg-primary text-white text-sm">
                 <Plus className="w-4 h-4 mr-2" /> Créer une information
             </Button>
             )}
@@ -605,6 +606,7 @@ const AdminInformations = () => {
         isOpen={showCreateDialog}
         onClose={() => setShowCreateDialog(false)}
         onSubmit={handleCreate}
+        tournoiId={effectiveTournoiId}
         mode="create"
       />
 
@@ -613,6 +615,7 @@ const AdminInformations = () => {
         onClose={() => { setShowEditDialog(false); setSelectedInfo(null); }}
         onSubmit={handleUpdate}
         initialData={selectedInfo}
+        tournoiId={effectiveTournoiId}
         mode="edit"
       />
 

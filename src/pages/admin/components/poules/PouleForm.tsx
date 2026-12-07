@@ -7,6 +7,7 @@ import { TeamDisplay } from "@/data/models/Team";
 interface PouleFormProps {
   isOpen: boolean;
   tournoiId?: string;
+  organizationId?: string;
   onClose: () => void;
   onSubmit: (data: any) => Promise<void>;
   initialData?: any;
@@ -17,6 +18,7 @@ interface PouleFormProps {
 const PouleForm = ({
   isOpen,
   tournoiId,
+  organizationId,
   onClose,
   onSubmit,
   initialData,
@@ -34,14 +36,14 @@ const PouleForm = ({
 
   // Charger les équipes disponibles
   useEffect(() => {
-    if (!isOpen || !tournoiId) {
+    if (!isOpen || !tournoiId || !organizationId) {
       setAvailableTeams([]);
       return;
     }
     let current = true;
-    void loadTeams(tournoiId, () => current);
+    void loadTeams(organizationId, tournoiId, () => current);
     return () => { current = false; };
-  }, [isOpen, tournoiId]);
+  }, [isOpen, organizationId, tournoiId]);
 
   useEffect(() => {
     if (initialData) {
@@ -62,7 +64,11 @@ const PouleForm = ({
     }
   }, [initialData, availableTeams]);
 
-  const loadTeams = async (selectedTournamentId: string, isCurrent: () => boolean) => {
+  const loadTeams = async (
+    selectedOrganizationId: string,
+    selectedTournamentId: string,
+    isCurrent: () => boolean,
+  ) => {
     try {
       const teams = await teamService.getTeamsByTournoi(selectedTournamentId);
       if (!isCurrent()) return;

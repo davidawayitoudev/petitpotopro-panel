@@ -2,10 +2,12 @@
 import api from '../config/axios';
 import {
   AddOrganizationMemberInput,
-  CreateOrganizationDTO,
+  AssignOrganizationOwnerInput,
+  OrganizationOffer,
   UpdateOrganizationMemberInput,
+  UpdateOrganizationDTO,
 } from '@/data/models/Organization';
-import { CreateTournoiDTO, UpdateTournoiDTO } from '@/data/models/Tournoi';
+import { UpdateTournoiDTO } from '@/data/models/Tournoi';
 
 const ORG_ENDPOINT = '/organizations';
 
@@ -20,7 +22,17 @@ export const organizationEndpoints = {
   getById: (id: string) => api.get(`${ORG_ENDPOINT}/${id}`),
 
   // Créer une organisation
-  create: (data: CreateOrganizationDTO) => api.post(ORG_ENDPOINT, data),
+  create: (data: FormData) =>
+    api.post(ORG_ENDPOINT, data, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  update: (id: string, data: FormData) =>
+    api.patch(`${ORG_ENDPOINT}/${id}`, data, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  getOffer: (orgId: string) => api.get(`${ORG_ENDPOINT}/${orgId}/offer`),
+  updateOffer: (orgId: string, offer: OrganizationOffer) =>
+    api.patch(`${ORG_ENDPOINT}/${orgId}/offer`, { offer }),
+
+  // Associer ou créer le propriétaire de l'organisation
+  assignOwner: (orgId: string, data: AssignOrganizationOwnerInput) =>
+    api.post(`${ORG_ENDPOINT}/${encodeURIComponent(orgId)}/owner`, data),
 
   // Membres d'une organisation
   getMembers: (orgId: string) => api.get(`${ORG_ENDPOINT}/${orgId}/members`),
@@ -32,12 +44,16 @@ export const organizationEndpoints = {
     api.patch(`${ORG_ENDPOINT}/${orgId}/members/${memberId}`, data),
   deactivateMember: (orgId: string, memberId: string) =>
     api.delete(`${ORG_ENDPOINT}/${orgId}/members/${memberId}`),
+  reactivateMember: (orgId: string, memberId: string) =>
+    api.patch(`${ORG_ENDPOINT}/${orgId}/members/${memberId}/reactivate`),
 
   // Tournois rattachés à une organisation
   getTournois: (orgId: string) => api.get(`${ORG_ENDPOINT}/${orgId}/tournois`),
   // Créer un tournoi pour une organisation
-  createTournoi: (orgId: string, tournoiData: CreateTournoiDTO) =>
-    api.post(`${ORG_ENDPOINT}/${orgId}/tournois`, tournoiData),
+  createTournoi: (orgId: string, tournoiData: FormData) =>
+    api.post(`${ORG_ENDPOINT}/${orgId}/tournois`, tournoiData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
 
   // Modifier un tournoi dans une organisation
   updateTournoi: (orgId: string, tournoiId: string, tournoiData: UpdateTournoiDTO) =>

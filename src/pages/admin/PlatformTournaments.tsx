@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Building2, Trophy } from 'lucide-react';
 import { useTournois, useOrganizations } from '@/hooks/useAdminQueries';
 import { useTournament } from '@/contexts/TournamentContext';
+import { getTournamentPath } from '@/lib/tournamentRoutes';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -34,7 +35,7 @@ const PlatformTournaments = () => {
     const organization = organizations.find((item) => item.id === organizationId);
     if (!organization) return;
     selectOrganization(organization);
-    navigate(`/admin/tournois/${tournament.id}/dashboard`);
+    navigate(getTournamentPath(tournament, organizations, 'dashboard', organization));
   };
 
   if (tournamentsQuery.isLoading || organizationsQuery.isLoading) {

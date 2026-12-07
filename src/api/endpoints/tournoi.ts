@@ -1,6 +1,6 @@
 // api/endpoints/tournoi.ts
 import api from '../config/axios';
-import { CreateTournoiDTO, UpdateTournoiDTO } from '@/data/models/Tournoi';
+import { UpdateTournoiDTO } from '@/data/models/Tournoi';
 
 const TOURNOIS_ENDPOINT = '/tournois';
 
@@ -18,7 +18,8 @@ export const tournoiEndpoints = {
   getById: (id: string) => api.get(`${TOURNOIS_ENDPOINT}/${id}`),
 
   // Créer un tournoi
-  create: (data: CreateTournoiDTO) => api.post(TOURNOIS_ENDPOINT, data),
+  create: (data: FormData) =>
+    api.post(TOURNOIS_ENDPOINT, data, { headers: { 'Content-Type': 'multipart/form-data' } }),
 
   // Mettre à jour un tournoi
   update: (data: UpdateTournoiDTO) => api.patch(TOURNOIS_ENDPOINT, data),

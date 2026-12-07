@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => ({
     port: 8080,
     proxy: {
       "/api": {
-        target: "http://localhost:3333",
+        target: "https://petitpoto-pro.onrender.com",
         changeOrigin: true,
         secure: false,
       },

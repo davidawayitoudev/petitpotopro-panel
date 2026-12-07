@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -10,6 +12,7 @@ All colors MUST be HSL.
 
 @layer base {
   :root {
+    --app-font: "DM Sans", "Segoe UI", sans-serif;
     --sand-50: 42 45% 97%;
     --sand-100: 40 39% 93%;
     --sand-200: 38 34% 86%;
@@ -139,7 +142,17 @@ All colors MUST be HSL.
     @apply border-border;
   }
 
+  html {
+    font-family: var(--app-font);
+  }
+
   body {
     @apply bg-background text-foreground;
+    font-family: var(--app-font);
+  }
+
+  [data-radix-portal],
+  [data-radix-portal] * {
+    font-family: var(--app-font);
   }
 }

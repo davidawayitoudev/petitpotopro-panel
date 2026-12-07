@@ -11,6 +11,8 @@ import { accountEndpoints } from '../endpoints/accounts';
 import { organizationEndpoints } from '../endpoints/organizations';
 import { useTournamentStore } from '@/stores/tournamentStore';
 import { useAuthStore } from '@/stores/authStore';
+import { clearSession, getSessionGeneration, isCurrentSession, startSession } from '@/session/session';
+import { registerSessionCleanup } from '@/session/storeResetRegistry';
 
 const normalizeRole = (value: unknown): string => {
   const role = String(value ?? '').toUpperCase();
@@ -65,10 +67,33 @@ class AdminAuthService {
   private readonly ADMIN_ID_KEY = 'adminId';
   private refreshTimeout?: NodeJS.Timeout;
 
+  clearScheduledRefresh(): void {
+    if (this.refreshTimeout) clearTimeout(this.refreshTimeout);
+    this.refreshTimeout = undefined;
+  }
+
+  clearLocalAdminSession(): void {
+    this.clearScheduledRefresh();
+    delete axiosInstance.defaults.headers.common.Authorization;
+    useAuthStore.getState().reset();
+    useAuthStore.persist.clearStorage();
+    useTournamentStore.getState().reset();
+    useTournamentStore.persist.clearStorage();
+    [
+      this.TOKEN_KEY,
+      this.REFRESH_TOKEN_KEY,
+      this.ADMIN_KEY,
+      this.ADMIN_ID_KEY,
+      'admin_active_tournoi_id',
+      'admin_active_org_id',
+    ].forEach((key) => localStorage.removeItem(key));
+  }
+
   /**
    * Connexion admin / compte
    */
   async login(credentials: LoginCredentials): Promise<AuthResponse> {
+    const requestGeneration = getSessionGeneration();
     try {
       console.log('🔐 Tentative de login:', credentials.email);
       // Supporte les nouvelles routes /account/auth/login avec fallback automatique si nécessaire
@@ -79,6 +104,9 @@ class AdminAuthService {
       };
 
       const response = await accountEndpoints.login(payload);
+      if (!isCurrentSession(requestGeneration)) {
+        throw new Error('La session a changé pendant la connexion.');
+      }
       const data = response.data?.data ?? response.data;
 
       const accessToken = data.accessToken || data.token;
@@ -149,6 +177,7 @@ class AdminAuthService {
    * Rafraîchir le token
    */
   async refreshToken(): Promise<RefreshTokenResponse> {
+    const requestGeneration = getSessionGeneration();
     try {
       const refreshToken = this.getRefreshToken();
       if (!refreshToken) {
@@ -159,20 +188,25 @@ class AdminAuthService {
       const response = await accountEndpoints.refreshToken({
         refresh_token: refreshToken,
       });
+      if (!isCurrentSession(requestGeneration)) {
+        throw new Error('La session a changé pendant le renouvellement du jeton.');
+      }
 
       const data = response.data;
       const newAccessToken = data.accessToken || data.token;
       const newRefreshToken = data.refreshToken || data.refresh_token || refreshToken;
-
-      if (newAccessToken) {
-        this.setAccessToken(newAccessToken);
-        if (newRefreshToken) {
-          this.setRefreshToken(newRefreshToken);
-        }
-
-        // Replanifier le prochain rafraîchissement
-        this.scheduleTokenRefresh(newAccessToken);
+      if (!newAccessToken) {
+        throw new Error('La réponse de renouvellement ne contient aucun jeton.');
       }
+
+      this.setAccessToken(newAccessToken);
+      if (newRefreshToken) {
+        this.setRefreshToken(newRefreshToken);
+      }
+
+      // Replanifier le prochain rafraîchissement
+      this.scheduleTokenRefresh(newAccessToken);
+      startSession();
 
       console.log('✅ Token rafraîchi avec succès');
       return {
@@ -181,7 +215,7 @@ class AdminAuthService {
       };
     } catch (error) {
       console.error('❌ Erreur de rafraîchissement du token:', error);
-      this.logout();
+      if (isCurrentSession(requestGeneration)) this.logout();
       throw error;
     }
   }
@@ -190,6 +224,7 @@ class AdminAuthService {
    * Récupérer le compte / admin courant via /accounts/me
    */
   async getCurrentAdmin(): Promise<Admin | null> {
+    const requestGeneration = getSessionGeneration();
     try {
       const token = this.getAccessToken();
       if (!token) {
@@ -198,6 +233,7 @@ class AdminAuthService {
 
       console.log('👤 Récupération compte connecté via /accounts/me...');
       const response = await accountEndpoints.getMe();
+      if (!isCurrentSession(requestGeneration)) return null;
 
       if (response.data) {
         const raw = response.data?.data ?? response.data;
@@ -228,7 +264,7 @@ class AdminAuthService {
       return null;
     } catch (error) {
       console.error('❌ Erreur récupération compte:', error);
-      if (axios.isAxiosError(error) && error.response?.status === 401) {
+      if (isCurrentSession(requestGeneration) && axios.isAxiosError(error) && error.response?.status === 401) {
         this.logout();
         return null;
       }
@@ -242,9 +278,7 @@ class AdminAuthService {
   private scheduleTokenRefresh(token: string): void {
     try {
       // Nettoyer l'ancien timeout
-      if (this.refreshTimeout) {
-        clearTimeout(this.refreshTimeout);
-      }
+      this.clearScheduledRefresh();
 
       // Décoder le token pour connaître sa date d'expiration
       const payload = JSON.parse(atob(token.split('.')[1]));
@@ -259,8 +293,11 @@ class AdminAuthService {
       
       if (refreshTime > 0) {
         this.refreshTimeout = setTimeout(() => {
+          if (this.getAccessToken() !== token) return;
           console.log('🔄 Rafraîchissement automatique du token...');
-          this.refreshToken();
+          void this.refreshToken().catch((error: unknown) => {
+            console.error('Échec du renouvellement automatique du jeton:', error);
+          });
         }, refreshTime);
       }
     } catch (error) {
@@ -292,19 +329,10 @@ class AdminAuthService {
     console.log('🚪 Déconnexion - Nettoyage complet');
     
     // Nettoyer le timeout de rafraîchissement
-    if (this.refreshTimeout) {
-      clearTimeout(this.refreshTimeout);
-    }
-    
-    // Supprimer toutes les données
-    localStorage.removeItem(this.TOKEN_KEY);
-    localStorage.removeItem(this.REFRESH_TOKEN_KEY);
-    localStorage.removeItem(this.ADMIN_KEY);
-    localStorage.removeItem(this.ADMIN_ID_KEY);
-    localStorage.removeItem('admin_active_tournoi_id');
-    localStorage.removeItem('admin_active_org_id');
-    useAuthStore.getState().clearAccount();
-    useTournamentStore.getState().clearContext();
+    this.clearScheduledRefresh();
+    void clearSession().catch((error: unknown) => {
+      console.error('Erreur lors du nettoyage de la session:', error);
+    });
   }
 
   /**
@@ -428,7 +456,10 @@ class AdminAuthService {
   }
 }
 
-export default new AdminAuthService();
+const adminAuthService = new AdminAuthService();
+registerSessionCleanup(() => adminAuthService.clearScheduledRefresh());
+
+export default adminAuthService;
 
 
 

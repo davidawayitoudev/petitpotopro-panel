@@ -11,9 +11,18 @@ import { Match, MatchState } from "@/data/models/Match";
 import { Team } from "@/data/models/Team";
 import DeletePouleModal from "./components/poules/DeletePouleModal";
 import PouleForm from "./components/poules/PouleForm";
-import { usePoules, useCreatePoule, useUpdatePoule, useDeletePoule } from "@/hooks/useGroups";
-import { useParams } from "react-router-dom";
+import {
+  usePoules,
+  useCreatePoule,
+  useUpdatePoule,
+  useDeletePoule,
+  useGenerateTournamentGroups,
+} from "@/hooks/useGroups";
 import { useTournament } from "@/contexts/TournamentContext";
+import { useAdminAuth } from "@/contexts/AdminAuthContext";
+import { can } from "@/auth/permissions";
+import { useAdminToast } from "@/components/ui/AdminToast";
+import { StatCard, StatsGrid } from "@/components/admin/StatCard";
 
 /* ══════════════════════════════════════════
    PALETTE
@@ -426,15 +435,31 @@ const AdminGroups = () => {
   const [editPoule, setEditPoule] = useState<PouleDisplay | null>(null);
   const [deletePoule, setDeletePoule] = useState<PouleDisplay | null>(null);
 
-  const { tournoiId: paramTournoiId } = useParams<{ tournoiId: string }>();
-  const { activeTournoi } = useTournament();
-  const effectiveTournoiId = paramTournoiId || activeTournoi?.id;
+  const { activeTournoi, activeOrganization } = useTournament();
+  const { role } = useAdminAuth();
+  const toast = useAdminToast();
+  const effectiveTournoiId = activeTournoi?.id;
+  const effectiveOrganizationId = activeTournoi?.id === effectiveTournoiId
+    ? activeTournoi.organizationId || activeTournoi.organization?.id || activeOrganization?.id
+    : activeOrganization?.id;
 
-  const { data: poules = [] as PouleDisplay[], isLoading, isError, error, refetch } = usePoules(effectiveTournoiId);
+  const { data: poules = [] as PouleDisplay[], isLoading, isError, error, refetch } =
+    usePoules(effectiveTournoiId, effectiveOrganizationId);
   const createPoule = useCreatePoule();
   const updatePoule = useUpdatePoule();
   const deletePouleMutation = useDeletePoule();
+  const generateGroups = useGenerateTournamentGroups();
   const errorMessage = isError ? (error instanceof Error ? error.message : String(error)) : null;
+
+  const handleGenerateGroups = async () => {
+    if (!effectiveTournoiId) return;
+    try {
+      await generateGroups.mutateAsync(effectiveTournoiId);
+      toast.success('Les poules ont été générées ou existaient déjà.');
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : 'Impossible de générer les poules.');
+    }
+  };
 
   // ✅ Recalcul classement depuis les stats API
   useEffect(() => {
@@ -458,31 +483,52 @@ const AdminGroups = () => {
 
   const handleCreate = async (data: any) => {
     try {
-      await createPoule.mutateAsync(data);
+      if (!effectiveOrganizationId || !effectiveTournoiId) {
+        throw new Error('Impossible de déterminer l’organisation et le tournoi de cette poule.');
+      }
+      await createPoule.mutateAsync({
+        organizationId: effectiveOrganizationId,
+        tournoiId: effectiveTournoiId,
+        data,
+      });
       setShowCreate(false);
     } catch (error) {
-      console.error("Erreur création:", error);
+      toast.error(error instanceof Error ? error.message : "Erreur lors de la création de la poule.");
     }
   };
 
   const handleUpdate = async (data: any) => {
     if (!editPoule) return;
     try {
-      await updatePoule.mutateAsync(data);
+      if (!effectiveOrganizationId || !effectiveTournoiId) {
+        throw new Error('Impossible de déterminer l’organisation et le tournoi de cette poule.');
+      }
+      await updatePoule.mutateAsync({
+        organizationId: effectiveOrganizationId,
+        tournoiId: effectiveTournoiId,
+        data,
+      });
       setEditPoule(null);
       setShowCreate(false);
     } catch (error) {
-      console.error("Erreur modification:", error);
+      toast.error(error instanceof Error ? error.message : "Erreur lors de la modification de la poule.");
     }
   };
 
   const handleDelete = async () => {
     if (!deletePoule) return;
     try {
-      await deletePouleMutation.mutateAsync(deletePoule.id);
+      if (!effectiveOrganizationId || !effectiveTournoiId) {
+        throw new Error('Impossible de déterminer l’organisation et le tournoi de cette poule.');
+      }
+      await deletePouleMutation.mutateAsync({
+        organizationId: effectiveOrganizationId,
+        tournoiId: effectiveTournoiId,
+        pouleId: deletePoule.id,
+      });
       setDeletePoule(null);
     } catch (error) {
-      console.error("Erreur suppression:", error);
+      toast.error(error instanceof Error ? error.message : "Erreur lors de la suppression de la poule.");
     }
   };
 
@@ -554,14 +600,13 @@ const AdminGroups = () => {
   return (
     <div
       style={{
-        fontFamily: "'Plus Jakarta Sans', 'Segoe UI', sans-serif",
+        fontFamily: 'var(--app-font)',
         background: "#F8F7FA",
         minHeight: "100vh",
         padding: "28px 24px",
       }}
     >
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
         @keyframes slideRow { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
         .group-card { animation: slideRow 0.35s ease both; }
         .team-row:hover { background: #FAFBFF !important; }
@@ -606,80 +651,65 @@ const AdminGroups = () => {
             {poules.length} poules · {totalTeams} équipes enregistrées
           </p>
         </div>
-        <button
-          onClick={() => setShowCreate(true)}
-          className="btn-primary"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            padding: "10px 20px",
-            borderRadius: 10,
-            background: "linear-gradient(135deg,hsl(var(--primary)),hsl(var(--primary-hover)))",
-            color: "#fff",
-            border: "none",
-            cursor: "pointer",
-            fontWeight: 700,
-            fontSize: 14,
-            boxShadow: "0 4px 14px hsl(var(--primary) / 0.35)",
-          }}
-        >
-          <Plus size={16} /> Nouvelle poule
-        </button>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+          {can(role, "groups:manage") && (
+            <button
+              onClick={handleGenerateGroups}
+              disabled={!effectiveTournoiId || generateGroups.isPending}
+              className="btn-primary"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "10px 16px",
+                borderRadius: 10,
+                background: "#fff",
+                color: "hsl(var(--primary))",
+                border: "1px solid hsl(var(--primary) / 0.3)",
+                cursor: "pointer",
+                fontWeight: 700,
+                fontSize: 14,
+                opacity: !effectiveTournoiId || generateGroups.isPending ? 0.6 : 1,
+              }}
+            >
+              {generateGroups.isPending ? <Loader size={16} className="animate-spin" /> : <Users size={16} />}
+              {generateGroups.isPending ? "Répartition..." : "Répartir les équipes"}
+            </button>
+          )}
+          <button
+            onClick={() => setShowCreate(true)}
+            className="btn-primary"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "10px 20px",
+              borderRadius: 10,
+              background: "linear-gradient(135deg,hsl(var(--primary)),hsl(var(--primary-hover)))",
+              color: "#fff",
+              border: "none",
+              cursor: "pointer",
+              fontWeight: 700,
+              fontSize: 14,
+              boxShadow: "0 4px 14px hsl(var(--primary) / 0.35)",
+            }}
+          >
+            <Plus size={16} /> Nouvelle poule
+          </button>
+        </div>
       </div>
 
       {/* Stats */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))",
-          gap: 16,
-          marginBottom: 28,
-        }}
-      >
+      <StatsGrid className="mb-7">
         {[
-          { label: "Total poules", value: poules.length, icon: <Shield size={18} />, color: "hsl(var(--primary))", bg: "hsl(var(--primary) / 0.1)" },
-          { label: "Total équipes", value: totalTeams, icon: <Users size={18} />, color: "hsl(var(--primary))", bg: "rgba(40,199,111,0.1)" },
-          { label: "Matchs joués", value: Math.round(totalMatchesPlayed), icon: <Trophy size={18} />, color: "#FF9F43", bg: "rgba(255,159,67,0.1)" },
-          { label: "Matchs restants", value: totalRemaining, icon: <Trophy size={18} />, color: "#EA5455", bg: "rgba(234,84,85,0.1)" },
+          { label: "Total poules", value: poules.length, icon: <Shield size={18} /> },
+          { label: "Total équipes", value: totalTeams, icon: <Users size={18} /> },
+          { label: "Matchs joués", value: Math.round(totalMatchesPlayed), icon: <Trophy size={18} /> },
+          { label: "Matchs restants", value: totalRemaining, icon: <Trophy size={18} /> },
         ].map(s => (
-          <div
-            key={s.label}
-            style={{
-              background: "#fff",
-              borderRadius: 12,
-              padding: "16px 18px",
-              border: "1px solid #EBEBF0",
-              display: "flex",
-              alignItems: "center",
-              gap: 14,
-            }}
-          >
-            <div
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 12,
-                background: s.bg,
-                color: s.color,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              {s.icon}
-            </div>
-            <div>
-              <div style={{ fontSize: 22, fontWeight: 800, color: "#3E3E4A", lineHeight: 1 }}>
-                {s.value}
-              </div>
-              <div style={{ fontSize: 12, color: "#9A9AAF", marginTop: 3, fontWeight: 500 }}>
-                {s.label}
-              </div>
-            </div>
-          </div>
+          <StatCard key={s.label} label={s.label} value={s.value} icon={s.icon} />
         ))}
-      </div>
+      </StatsGrid>
 
       {/* Recherche */}
       <div
@@ -872,6 +902,7 @@ const AdminGroups = () => {
       <PouleForm
         isOpen={showCreate}
         tournoiId={effectiveTournoiId}
+        organizationId={effectiveOrganizationId}
         onClose={() => { setShowCreate(false); setEditPoule(null); }}
         onSubmit={editPoule ? handleUpdate : handleCreate}
         assignedTeamIds={assignedTeamIds}

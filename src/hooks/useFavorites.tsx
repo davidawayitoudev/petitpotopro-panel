@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import { getSessionGeneration, isCurrentSession } from '@/session/session';
 
 // Clé pour le stockage local
 const FAVORITES_STORAGE_KEY = 'user_favorites';
@@ -70,9 +71,11 @@ export function useFavorites() {
     }
 
     setLoading(true);
+    const requestGeneration = getSessionGeneration();
     try {
       // Simuler un délai
       await new Promise(resolve => setTimeout(resolve, 500));
+      if (!isCurrentSession(requestGeneration)) return false;
 
       const allFavorites = getAllFavorites();
       
@@ -125,9 +128,11 @@ export function useFavorites() {
     if (!user) return false;
 
     setLoading(true);
+    const requestGeneration = getSessionGeneration();
     try {
       // Simuler un délai
       await new Promise(resolve => setTimeout(resolve, 500));
+      if (!isCurrentSession(requestGeneration)) return false;
 
       const allFavorites = getAllFavorites();
       

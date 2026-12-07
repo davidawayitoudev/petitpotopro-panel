@@ -33,7 +33,12 @@ const toUser = (value: unknown): User | undefined => {
     askForReset: record.askForReset === true,
     updatedAt: typeof record.updatedAt === 'string' ? record.updatedAt : undefined,
     deletedAt: typeof record.deletedAt === 'string' ? record.deletedAt : null,
-    role: typeof record.role === 'string' ? record.role : undefined,
+    role:
+      typeof record.platformRole === 'string'
+        ? record.platformRole
+        : typeof record.role === 'string'
+          ? record.role
+          : undefined,
     organizationId: typeof record.organizationId === 'string' ? record.organizationId : undefined,
     status: typeof record.status === 'string' ? record.status : undefined,
     avatar: typeof record.avatar === 'string' ? record.avatar : undefined,

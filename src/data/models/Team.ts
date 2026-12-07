@@ -45,11 +45,15 @@ const generateRandomForm = (): string[] => {
 };
 
 
+export interface CreateTeamPlayerInput {
+  name: string;
+}
+
 export interface CreateTeamDTO {
   name: string;
   coach?: string;
   commune?: string;
-  joueurs?: string[];
+  joueurs?: CreateTeamPlayerInput[];
   points?: number;
   matchJoues?: number;
   butMarques?: number;

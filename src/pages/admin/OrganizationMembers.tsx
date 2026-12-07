@@ -1,12 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { Eye, Loader2, MoreHorizontal, Pencil, Plus, Search, Trash2, UserRound, Users } from 'lucide-react';
+import { Eye, Loader2, MoreHorizontal, Pencil, Plus, Search, Trash2, UserRound, Users, UserRoundCheck } from 'lucide-react';
 import { useAdminAuth } from '@/contexts/AdminAuthContext';
 import { useTournament } from '@/contexts/TournamentContext';
+import { useOrganizationRoute } from '@/hooks/useOrganizationRoute';
 import {
   useAddOrganizationMember,
   useDeactivateOrganizationMember,
   useOrganizationMembers,
+  useReactivateOrganizationMember,
   useUpdateOrganizationMember,
 } from '@/hooks/useAdminQueries';
 import { AddOrganizationMemberInput, OrganizationMember } from '@/data/models/Organization';
@@ -44,6 +45,8 @@ import {
 import { cn } from '@/lib/utils';
 import { useClientPagination } from '@/hooks/useClientPagination';
 import ClientPagination from '@/components/ui/ClientPagination';
+import { toast } from 'sonner';
+import { StatCard, StatsGrid } from '@/components/admin/StatCard';
 
 // ─── Rôles ────────────────────────────────────────────────────────────────────
 
@@ -104,17 +107,17 @@ const MemberAvatar: React.FC<{ member: OrganizationMember; name: string }> = ({ 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 const OrganizationMembers: React.FC = () => {
-  const { orgId } = useParams<{ orgId: string }>();
+  const { organization, organizationId: orgId, loadingOrganizations } = useOrganizationRoute();
   const { admin } = useAdminAuth();
-  const { activeOrganization, organizations } = useTournament();
-  const organization = organizations.find((item) => item.id === orgId);
-  const canReadOrganization = activeOrganization?.id === orgId || organization?.id === orgId;
+  const { activeOrganization } = useTournament();
+  const canReadOrganization = Boolean(orgId) && organization?.id === orgId;
   const query = useOrganizationMembers(canReadOrganization ? orgId : undefined);
   const membershipRole = organization?.membershipRole ?? activeOrganization?.membershipRole;
   const canManageMembers = membershipRole === 'OWNER' || membershipRole === 'ADMIN';
   const addMember = useAddOrganizationMember();
   const updateMember = useUpdateOrganizationMember();
   const deactivateMember = useDeactivateOrganizationMember();
+  const reactivateMember = useReactivateOrganizationMember();
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [accountEmail, setAccountEmail] = useState('');
@@ -165,7 +168,9 @@ const OrganizationMembers: React.FC = () => {
           setAccountEmail('');
           setRole('STAFF');
           setDialogOpen(false);
+          toast.success('Le membre a été ajouté ou réactivé.');
         },
+        onError: (error) => toast.error(`Impossible d’ajouter ce membre : ${error.message}`),
       },
     );
   };
@@ -208,6 +213,21 @@ const OrganizationMembers: React.FC = () => {
     );
   };
 
+  const handleReactivate = (member: OrganizationMember) => {
+    if (!orgId) return;
+    reactivateMember.mutate(
+      { orgId, memberId: member.id },
+      {
+        onSuccess: () => toast.success(`${getMemberName(member)} a été réactivé.`),
+        onError: (error) => toast.error(`Impossible de réactiver ce membre : ${error.message}`),
+      },
+    );
+  };
+
+  if (loadingOrganizations) {
+    return <div className="flex min-h-48 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>;
+  }
+
   if (!orgId || !canReadOrganization) {
     return (
       <Alert variant="destructive">
@@ -246,19 +266,12 @@ const OrganizationMembers: React.FC = () => {
         )}
       </header>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          { label: 'Total des membres', value: members.length },
-          { label: 'Administrateurs', value: (roleCounts.OWNER ?? 0) + (roleCounts.ADMIN ?? 0) },
-          { label: 'Gestionnaires', value: roleCounts.MANAGER ?? 0 },
-          { label: 'Membres', value: roleCounts.STAFF ?? 0 },
-        ].map((stat) => (
-          <div key={stat.label} className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
-            <p className="mb-1 text-sm text-gray-500">{stat.label}</p>
-            <p className="text-2xl font-bold text-[#1E293B]">{stat.value}</p>
-          </div>
-        ))}
-      </div>
+      <StatsGrid>
+        <StatCard label="Total des adhésions" value={members.length} icon={<Users className="h-5 w-5" />} />
+        <StatCard label="Membres actifs" value={members.filter((member) => member.isActive).length} icon={<UserRoundCheck className="h-5 w-5" />} accentClassName="bg-emerald-50 text-emerald-600" />
+        <StatCard label="Désactivés" value={members.filter((member) => !member.isActive).length} icon={<UserRound className="h-5 w-5" />} accentClassName="bg-muted text-muted-foreground" />
+        <StatCard label="Administrateurs" value={(roleCounts.OWNER ?? 0) + (roleCounts.ADMIN ?? 0)} icon={<UserRound className="h-5 w-5" />} accentClassName="bg-amber-50 text-amber-600" />
+      </StatsGrid>
 
       {/* Barre d'outils */}
       {members.length > 0 && (
@@ -366,7 +379,7 @@ const OrganizationMembers: React.FC = () => {
                 const isCurrentUser = member.account?.id === admin?.id;
                 const canManageThisMember = canManageMembers && member.role !== 'OWNER';
                 return (
-                  <tr key={member.id} className="transition-colors hover:bg-gray-50/50">
+                  <tr key={member.id} className={`transition-colors hover:bg-gray-50/50 ${member.isActive ? '' : 'bg-muted/40 text-muted-foreground'}`}>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         <MemberAvatar member={member} name={name} />
@@ -374,6 +387,7 @@ const OrganizationMembers: React.FC = () => {
                           <p className="truncate font-medium">
                             {name}
                             {isCurrentUser && <Badge variant="outline" className="ml-2 align-middle text-xs">Vous</Badge>}
+                            {!member.isActive && <Badge variant="secondary" className="ml-2 align-middle text-xs">Désactivé</Badge>}
                           </p>
                         </div>
                       </div>
@@ -403,7 +417,16 @@ const OrganizationMembers: React.FC = () => {
                             <Eye className="mr-2 h-4 w-4" />
                             Voir les détails
                           </DropdownMenuItem>
-                          {canManageThisMember && (
+                          {canManageThisMember && !member.isActive && (
+                            <DropdownMenuItem
+                              disabled={reactivateMember.isPending}
+                              onSelect={() => handleReactivate(member)}
+                            >
+                              <UserRoundCheck className="mr-2 h-4 w-4" />
+                              Réactiver
+                            </DropdownMenuItem>
+                          )}
+                          {canManageThisMember && member.isActive && (
                             <>
                               <DropdownMenuItem onSelect={() => openRoleDialog(member)}>
                                 <Pencil className="mr-2 h-4 w-4" />
@@ -565,12 +588,6 @@ const OrganizationMembers: React.FC = () => {
                 </SelectContent>
               </Select>
             </div>
-            {addMember.isError && (
-              <Alert variant="destructive">
-                <AlertTitle>Échec de l’ajout</AlertTitle>
-                <AlertDescription>{addMember.error.message}</AlertDescription>
-              </Alert>
-            )}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
                 Annuler

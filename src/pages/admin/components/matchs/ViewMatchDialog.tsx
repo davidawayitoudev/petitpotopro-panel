@@ -1,11 +1,13 @@
 // components/admin/matchs/ViewMatchDialog.tsx
 import React from 'react';
 import { 
-  X, Calendar, MapPin, Trophy, Clock, 
-  Users, Activity, Award, AlertCircle,
-  Shield, Target, PenTool, Eye
+  Calendar, MapPin, Trophy, Clock,
+  Users, Activity, Award,
+  Shield, Target, Ticket
 } from 'lucide-react';
 import { MatchDisplay, EventType, MatchState, HalfPauseState } from '@/data/models/Match';
+import { getCategoryLabel, getOrderedBetOdds } from '@/data/models/Bet';
+import { AppDialog } from '@/components/ui/AppDialog';
 
 interface ViewMatchDialogProps {
   isOpen: boolean;
@@ -36,29 +38,28 @@ const ViewMatchDialog: React.FC<ViewMatchDialogProps> = ({ isOpen, onClose, matc
   };
 
   const statusBadge = getStatusBadge();
+  const associatedBets = (match.bets ?? match.availableBets ?? []).map((bet) => ({
+    ...bet,
+    oddsList: getOrderedBetOdds(bet.category, bet.odds),
+  }));
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
-        {/* En-tête */}
-        <div className="sticky top-0 bg-white border-b border-gray-100 px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[hsl(var(--primary))]/10 flex items-center justify-center">
-              <Trophy className="w-5 h-5 text-[hsl(var(--primary))]" />
-            </div>
-            <div>
-              <h2 className="text-xl font-bold text-[#1E293B]">Détails du match</h2>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-          >
-            <X className="w-5 h-5 text-gray-500" />
-          </button>
-        </div>
-
-        <div className="p-6 space-y-6">
+    <AppDialog
+      open={isOpen}
+      onOpenChange={(open) => { if (!open) onClose(); }}
+      title="Détails du match"
+      description={`${match.homeName} contre ${match.awayName}`}
+      className="max-h-[90vh] max-w-3xl overflow-y-auto"
+      footer={(
+        <button
+          onClick={onClose}
+          className="rounded-lg bg-gray-100 px-6 py-2 text-gray-700 transition-colors hover:bg-gray-200"
+        >
+          Fermer
+        </button>
+      )}
+    >
+        <div className="space-y-6">
           {/* Statut et informations générales */}
           <div className="flex items-center justify-between">
             <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium border ${statusBadge.color}`}>
@@ -133,6 +134,20 @@ const ViewMatchDialog: React.FC<ViewMatchDialogProps> = ({ isOpen, onClose, matc
               </div>
             )}
           </div>
+          {(match.isProlongation || match.isTirAuxButs) && (
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {match.isProlongation && (
+                <span className="rounded-full bg-orange-100 px-3 py-1 text-xs font-medium text-orange-700">
+                  Prolongations
+                </span>
+              )}
+              {match.isTirAuxButs && (
+                <span className="rounded-full bg-purple-100 px-3 py-1 text-xs font-medium text-purple-700">
+                  Tirs au but
+                </span>
+              )}
+            </div>
+          )}
 
           {/* Informations du match */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -215,66 +230,43 @@ const ViewMatchDialog: React.FC<ViewMatchDialogProps> = ({ isOpen, onClose, matc
             </div>
           )}
 
-          {/* Statistiques supplémentaires */}
-          <div className="grid grid-cols-2 gap-4">
-            <div className="bg-gray-50 rounded-xl p-4">
-              <div className="flex items-center gap-2 mb-2">
-                <PenTool className="w-4 h-4 text-[hsl(var(--primary))]" />
-                <span className="text-sm font-medium text-[#1E293B]">Possession</span>
-              </div>
-              <div className="space-y-2">
-                <div>
-                  <div className="flex justify-between text-xs mb-1">
-                    <span>{match.homeName}</span>
-                    <span>52%</span>
-                  </div>
-                  <div className="w-full bg-gray-200 rounded-full h-1.5">
-                    <div className="bg-[hsl(var(--primary))] h-1.5 rounded-full" style={{ width: '52%' }} />
-                  </div>
-                </div>
-                <div>
-                  <div className="flex justify-between text-xs mb-1">
-                    <span>{match.awayName}</span>
-                    <span>48%</span>
-                  </div>
-                  <div className="w-full bg-gray-200 rounded-full h-1.5">
-                    <div className="bg-[hsl(var(--primary))] h-1.5 rounded-full" style={{ width: '48%' }} />
-                  </div>
-                </div>
-              </div>
+          {/* Paris associés */}
+          <div className="border border-gray-100 rounded-xl overflow-hidden">
+            <div className="bg-gray-50 px-4 py-3 border-b border-gray-100">
+              <h4 className="font-semibold text-[#1E293B] flex items-center gap-2">
+                <Ticket className="w-4 h-4 text-[hsl(var(--primary))]" />
+                Paris associés ({associatedBets.length})
+              </h4>
             </div>
-
-            <div className="bg-gray-50 rounded-xl p-4">
-              <div className="flex items-center gap-2 mb-2">
-                <Activity className="w-4 h-4 text-[hsl(var(--primary))]" />
-                <span className="text-sm font-medium text-[#1E293B]">Tirs</span>
+            {associatedBets.length > 0 ? (
+              <div className="divide-y divide-gray-100">
+                {associatedBets.map((bet) => (
+                  <div key={bet.id} className="px-4 py-3">
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-medium text-[#1E293B]">
+                        {getCategoryLabel(bet.category)}
+                      </span>
+                      <span className={`rounded-full px-2 py-0.5 text-xs ${bet.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
+                        {bet.isActive ? 'Actif' : 'Inactif'}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {bet.oddsList.map(({ key, value }) => (
+                        <span key={key} className="rounded-md bg-gray-50 px-2.5 py-1.5 text-sm text-gray-600">
+                          {key}: <strong className="text-[#1E293B]">{value.toFixed(2)}</strong>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </div>
-              <div className="flex justify-between items-center">
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-[#1E293B]">12</p>
-                  <p className="text-xs text-gray-500">{match.homeName}</p>
-                </div>
-                <span className="text-sm text-gray-400">vs</span>
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-[#1E293B]">8</p>
-                  <p className="text-xs text-gray-500">{match.awayName}</p>
-                </div>
-              </div>
-            </div>
+            ) : (
+              <p className="px-4 py-5 text-sm text-gray-400">Aucun pari associé à ce match</p>
+            )}
           </div>
         </div>
 
-        {/* Pied */}
-        <div className="border-t border-gray-100 px-6 py-4 flex justify-end">
-          <button
-            onClick={onClose}
-            className="px-6 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
-          >
-            Fermer
-          </button>
-        </div>
-      </div>
-    </div>
+    </AppDialog>
   );
 };
 

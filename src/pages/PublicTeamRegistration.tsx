@@ -1,14 +1,27 @@
-import { FormEvent, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { CheckCircle2, Send } from 'lucide-react';
+import { FormEvent, useEffect, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { CheckCircle2, Loader2, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import competitionAdminService from '@/api/services/competitionAdminService';
+import tournoiService from '@/api/services/tournoiService';
 import { RegistrationRequestInput } from '@/data/models/CompetitionAdmin';
+import { TournoiDisplay } from '@/data/models/Tournoi';
+import { getPublicTournamentRegistrationPath, getTournamentSlug } from '@/lib/tournamentRoutes';
+import { slugifyRouteSegment } from '@/lib/organizationRoutes';
 
 const PublicTeamRegistration = () => {
-  const { tournoiId = '' } = useParams<{ tournoiId: string }>();
+  const { organizationSlug, tournoiSlug, tournoiId } = useParams<{
+    organizationSlug?: string;
+    tournoiSlug?: string;
+    tournoiId?: string;
+  }>();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [tournament, setTournament] = useState<TournoiDisplay | null>(null);
+  const [loadingTournament, setLoadingTournament] = useState(true);
+  const [tournamentError, setTournamentError] = useState('');
   const [teamName, setTeamName] = useState('');
   const [city, setCity] = useState('');
   const [contactPhone, setContactPhone] = useState('');
@@ -22,9 +35,50 @@ const PublicTeamRegistration = () => {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    let active = true;
+    const resolveTournament = async () => {
+      setLoadingTournament(true);
+      setTournamentError('');
+      try {
+        const tournaments = tournoiId
+          ? [await tournoiService.getTournoiById(tournoiId)]
+          : await tournoiService.getAllTournois();
+        const found = tournoiId
+          ? tournaments[0]
+          : tournaments.find((candidate) => {
+              const candidateOrganizationSlug = slugifyRouteSegment(
+                candidate.organization?.slug ?? candidate.organization?.name ?? '',
+              );
+              return candidateOrganizationSlug === organizationSlug
+                && getTournamentSlug(candidate) === tournoiSlug;
+            });
+        if (!found) throw new Error('Tournoi introuvable.');
+        if (!active) return;
+        setTournament(found);
+        const canonicalPath = getPublicTournamentRegistrationPath(found, []);
+        if (location.pathname !== canonicalPath) {
+          navigate(canonicalPath, { replace: true });
+        }
+      } catch (error) {
+        if (active) {
+          setTournamentError(error instanceof Error ? error.message : 'Impossible de charger le tournoi.');
+        }
+      } finally {
+        if (active) setLoadingTournament(false);
+      }
+    };
+
+    void resolveTournament();
+    return () => {
+      active = false;
+    };
+  }, [location.pathname, navigate, organizationSlug, tournoiId, tournoiSlug]);
+
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setErrorMessage('');
+    if (!tournament) return;
     setLoading(true);
     const player: RegistrationRequestInput['players'][number] = licencedPlayer
       ? { hasLicence: true, licenceNo: licenceNo.trim() }
@@ -36,7 +90,7 @@ const PublicTeamRegistration = () => {
           ...(phone.trim() ? { phone: phone.trim() } : {}),
         };
     try {
-      await competitionAdminService.createPublicRegistration(tournoiId, {
+      await competitionAdminService.createPublicRegistration(tournament.id, {
         teamName: teamName.trim(),
         city: city.trim(),
         contactPhone: contactPhone.trim(),
@@ -56,7 +110,13 @@ const PublicTeamRegistration = () => {
         <h1 className="text-2xl font-bold">Inscrire une équipe</h1>
         <p className="mt-1 text-sm text-muted-foreground">La demande sera vérifiée par l’organisation du tournoi.</p>
       </header>
-      {submitted ? (
+      {loadingTournament ? (
+        <div className="flex min-h-48 items-center justify-center"><Loader2 className="h-7 w-7 animate-spin text-primary" /></div>
+      ) : tournamentError ? (
+        <Card role="alert"><CardContent className="p-6 text-sm text-destructive">{tournamentError}</CardContent></Card>
+      ) : null}
+      {!loadingTournament && !tournamentError && tournament && (
+        submitted ? (
         <Card>
           <CardContent className="flex items-start gap-3 p-6">
             <CheckCircle2 className="mt-0.5 h-5 w-5 text-emerald-600" />
@@ -97,6 +157,7 @@ const PublicTeamRegistration = () => {
             </form>
           </CardContent>
         </Card>
+        )
       )}
     </main>
   );

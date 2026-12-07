@@ -2,24 +2,33 @@
 import { useState, useEffect, useMemo } from "react";
 import {
   Search, Plus, Edit, Trash2, Trophy, Users,
-  ChevronLeft, ChevronRight, Shield, X, ArrowUp, ArrowDown, Archive, RotateCcw
+  ChevronLeft, ChevronRight, Shield, X, ArrowUp, ArrowDown,
+  MoreVertical, Eye, UserPlus
 } from "lucide-react";
 import { LoadingData } from "@/components/ui/LoadingData";
 import { usePlayers, useTeams } from "@/hooks/useAdminQueries";
 import teamService from "@/api/services/teamService";
+import playerService from "@/api/services/playerService";
 import { TeamDisplay } from "@/data/models/Team";
+import { CreateTournamentPlayerInput } from "@/data/models/Player";
 import CreateTeamModal from "./components/teams/CreateTeamModal";
 import EditTeamModal from "./components/teams/EditTeamModal";
 import DeleteTeamModal from "./components/teams/DeleteTeamModal";
-import { useParams } from "react-router-dom";
+import AddTeamPlayerModal from "./components/teams/AddTeamPlayerModal";
 import { useTournament } from "@/contexts/TournamentContext";
 import { useAdminToast } from "@/components/ui/AdminToast"; // ✅ Import useAdminToast
+import { StatCard, StatsGrid } from "@/components/admin/StatCard";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 /* ─────────────────────────── styles ─────────────────────────── */
 const css = `
-  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&display=swap');
-
-  .at-wrap * { font-family: 'DM Sans', sans-serif; box-sizing: border-box; }
+  .at-wrap * { font-family: var(--app-font); box-sizing: border-box; }
 
   /* ── table card ── */
   .at-card {
@@ -120,7 +129,7 @@ const css = `
     padding: 7px 10px 7px 30px; border-radius: 8px;
     border: 1px solid #E8EAED; font-size: 12.5px; color: #111318;
     outline: none; width: 220px; transition: border-color 0.15s, box-shadow 0.15s;
-    font-family: 'DM Sans', sans-serif;
+    font-family: var(--app-font);
   }
   .at-search:focus { border-color: hsl(var(--primary)); box-shadow: 0 0 0 3px rgba(0,98,58,.08); }
   .at-search::placeholder { color: #B0B4BC; }
@@ -158,7 +167,7 @@ const css = `
     border: 1px solid #E8EAED; font-size: 12px; font-weight: 500;
     color: #4B5260; background: #fff; cursor: pointer;
     display: flex; align-items: center; justify-content: center;
-    transition: all 0.12s; font-family: 'DM Mono', monospace;
+    transition: all 0.12s; font-family: var(--app-font);
   }
   .at-page-btn:hover:not(:disabled) { border-color: hsl(var(--primary)); color: hsl(var(--primary)); }
   .at-page-btn.active { background: hsl(var(--primary)); border-color: hsl(var(--primary)); color: #fff; font-weight: 700; }
@@ -175,7 +184,7 @@ const css = `
     background: hsl(var(--primary)); color: #fff;
     font-size: 12.5px; font-weight: 600; cursor: pointer;
     transition: background 0.15s, box-shadow 0.15s;
-    font-family: 'DM Sans', sans-serif;
+    font-family: var(--app-font);
     box-shadow: 0 2px 8px rgba(0,98,58,.2);
   }
   .at-btn-primary:hover { background: hsl(var(--primary-hover)); box-shadow: 0 4px 12px rgba(0,98,58,.3); }
@@ -196,13 +205,13 @@ const css = `
   .at-modal__btn-sec {
     padding: 7px 12px; border-radius: 8px; border: 1px solid #E8EAED;
     font-size: 12px; font-weight: 500; color: #4B5260; background: #fff; cursor: pointer;
-    font-family: 'DM Sans', sans-serif; transition: background 0.12s;
+    font-family: var(--app-font); transition: background 0.12s;
   }
   .at-modal__btn-sec:hover { background: #F7F8FA; }
   .at-modal__btn-pri {
     padding: 7px 12px; border-radius: 8px; border: none;
     font-size: 12px; font-weight: 600; color: #fff; background: hsl(var(--primary)); cursor: pointer;
-    font-family: 'DM Sans', sans-serif; transition: background 0.12s;
+    font-family: var(--app-font); transition: background 0.12s;
   }
   .at-modal__btn-pri:hover { background: hsl(var(--primary-hover)); }
   .at-modal__btn-danger {
@@ -216,29 +225,28 @@ const css = `
   .at-empty__title { font-size: 13.5px; font-weight: 600; color: #111318; margin-bottom: 4px; }
   .at-empty__sub   { font-size: 12px; color: #8C919E; margin-bottom: 16px; }
 `;
-type FilterType = "all" | "active" | "deleted";
-
 /* ───────────────────────── component ─────────────────────────── */
 const AdminTeams = () => {
   const [search, setSearch] = useState("");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [currentPage, setCurrentPage] = useState(1);
-  const [filterType, setFilterType] = useState<FilterType>("active");
   const [selectedTeam, setSelectedTeam] = useState<TeamDisplay | null>(null);
   const [showTeamDetails, setShowTeamDetails] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [showRestoreModal, setShowRestoreModal] = useState(false);
+  const [showAddPlayerModal, setShowAddPlayerModal] = useState(false);
 
   const toast = useAdminToast(); // ✅ Utilisation de useAdminToast
-  const { tournoiId: paramTournoiId } = useParams<{ tournoiId: string }>();
-  const { activeTournoi } = useTournament();
-  const effectiveTournoiId = paramTournoiId || activeTournoi?.id;
+  const { activeTournoi, activeOrganization } = useTournament();
+  const effectiveTournoiId = activeTournoi?.id;
+  const effectiveOrganizationId = activeTournoi?.id === effectiveTournoiId
+    ? activeTournoi.organizationId || activeTournoi.organization?.id || activeOrganization?.id
+    : activeOrganization?.id;
 
-  const { data: teams = [] as TeamDisplay[], isLoading, isError, error, refetch } = useTeams(effectiveTournoiId);
-  const playersQuery = usePlayers(effectiveTournoiId);
-  const deletedTeams = teams.filter((team) => team.deletedAt).length;
+  const { data: teams = [] as TeamDisplay[], isLoading, isError, error, refetch } =
+    useTeams(effectiveTournoiId, effectiveOrganizationId);
+  const playersQuery = usePlayers(effectiveTournoiId, false, effectiveOrganizationId);
   const playerCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const player of playersQuery.data ?? []) {
@@ -256,11 +264,9 @@ const AdminTeams = () => {
 
   const filteredTeams = teams
     .filter(t => {
-      if (filterType === "active") return !t.deletedAt;
-      if (filterType === "deleted") return !!t.deletedAt;
-      return true;
+      const query = search.trim().toLocaleLowerCase();
+      return !query || [t.name, t.coach, t.commune].some((value) => value?.toLocaleLowerCase().includes(query));
     })
-    .filter(t => !search.trim() || t.name.toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => {
       const comparison = a.name.localeCompare(b.name, "fr");
       return sortDir === "asc" ? comparison : -comparison;
@@ -269,12 +275,30 @@ const AdminTeams = () => {
   const totalPages = Math.ceil(filteredTeams.length / itemsPerPage);
   const paginatedTeams = filteredTeams.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
-  useEffect(() => { setCurrentPage(1); }, [search, sortDir, filterType]);
+  useEffect(() => { setCurrentPage(1); }, [search, sortDir]);
 
   // ✅ Handlers avec useAdminToast
-  const handleCreateTeam = async (formData: FormData) => {
+  const handleCreateTeam = async (team: {
+    name: string;
+    coach: string;
+    commune: string;
+    logo?: File;
+  }) => {
     try { 
-      await teamService.createTeam(formData); 
+      const organizationId = effectiveOrganizationId;
+      if (!organizationId || !effectiveTournoiId) {
+        throw new Error('Impossible de déterminer l’organisation et le tournoi de cette équipe.');
+      }
+      await teamService.createOrganizationTournamentTeam(
+        organizationId,
+        effectiveTournoiId,
+        {
+          name: team.name,
+          coach: team.coach,
+          commune: team.commune,
+        },
+        team.logo,
+      );
       await refetch(); 
       toast.success('Équipe créée avec succès');
     } catch (err) { 
@@ -282,11 +306,42 @@ const AdminTeams = () => {
       throw err; 
     }
   };
+
+  const handleAddPlayer = async (player: CreateTournamentPlayerInput, image?: File) => {
+    if (!selectedTeam) return;
+    try {
+      const organizationId = effectiveOrganizationId;
+      if (!organizationId || !effectiveTournoiId) {
+        throw new Error('Impossible de déterminer l’organisation et le tournoi de ce joueur.');
+      }
+      await playerService.createOrganizationTournamentTeamPlayer(
+        organizationId,
+        effectiveTournoiId,
+        selectedTeam.id,
+        player,
+        image,
+      );
+      await Promise.all([playersQuery.refetch(), refetch()]);
+      toast.success(`Joueur ajouté à "${selectedTeam.name}"`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Erreur lors de l’ajout du joueur');
+      throw err;
+    }
+  };
   
   const handleUpdateTeam = async (formData: FormData) => {
     if (!selectedTeam) return;
     try { 
-      await teamService.updateTeam(selectedTeam.id, formData); 
+      const organizationId = effectiveOrganizationId;
+      if (!organizationId || !effectiveTournoiId) {
+        throw new Error('Impossible de déterminer l’organisation et le tournoi de cette équipe.');
+      }
+      await teamService.updateOrganizationTournamentTeam(
+        organizationId,
+        effectiveTournoiId,
+        selectedTeam.id,
+        formData,
+      );
       await refetch(); 
       toast.success('Équipe modifiée avec succès');
     } catch (err) { 
@@ -298,27 +353,21 @@ const AdminTeams = () => {
   const handleDeleteTeam = async () => {
     if (!selectedTeam) return;
     try { 
-      await teamService.deleteTeam(selectedTeam.id); 
+      const organizationId = effectiveOrganizationId;
+      if (!organizationId || !effectiveTournoiId) {
+        throw new Error('Impossible de déterminer l’organisation et le tournoi de cette équipe.');
+      }
+      await teamService.deleteOrganizationTournamentTeam(
+        organizationId,
+        effectiveTournoiId,
+        selectedTeam.id,
+      );
       await refetch(); 
-      toast.success(`Équipe "${selectedTeam.name}" supprimée avec succès`);
+      toast.success(`Équipe "${selectedTeam.name}" retirée du tournoi`);
       setShowDeleteModal(false);
       setSelectedTeam(null);
     } catch (err) { 
       toast.error(err instanceof Error ? err.message : 'Erreur lors de la suppression');
-      throw err; 
-    }
-  };
-
-  const handleRestoreTeam = async () => {
-    if (!selectedTeam) return;
-    try { 
-      await teamService.restoreTeam(selectedTeam.id); 
-      await refetch(); 
-      toast.success(`Équipe "${selectedTeam.name}" restaurée avec succès`);
-      setShowRestoreModal(false);
-      setSelectedTeam(null);
-    } catch (err) { 
-      toast.error(err instanceof Error ? err.message : 'Erreur lors de la restauration');
       throw err; 
     }
   };
@@ -339,7 +388,6 @@ const AdminTeams = () => {
   const statCards = [
     { label: "Équipes", value: teams.length, sub: "inscrites au tournoi", icon: <Trophy style={{ width: 16, height: 16, color: "hsl(var(--primary))" }} />, iconBg: "hsl(var(--sand-100))" },
     { label: "Joueurs", value: playersQuery.data?.length ?? "—", sub: "inscrits au tournoi", icon: <Users style={{ width: 16, height: 16, color: "#2563eb" }} />, iconBg: "#DBEAFE" },
-    { label: "Supprimées", value: deletedTeams, sub: "équipes archivées", icon: <Archive style={{ width: 16, height: 16, color: "#DC2626" }} />, iconBg: "#FEE2E2" },
   ];
 
   return (
@@ -354,7 +402,7 @@ const AdminTeams = () => {
           </div>
           <div>
             <h1 className="at-page-title">Équipes</h1>
-            <p className="at-page-sub">{filteredTeams.length} / {filterType === "deleted" ? deletedTeams : teams.length} équipe{teams.length > 1 ? "s" : ""}</p>
+            <p className="at-page-sub">{filteredTeams.length} / {teams.length} équipe{teams.length > 1 ? "s" : ""}</p>
           </div>
         </div>
         <button className="at-btn-primary" onClick={() => setShowCreateModal(true)}>
@@ -363,46 +411,30 @@ const AdminTeams = () => {
       </div>
 
       {/* ── Stat cards ── */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: 10 }}>
-        {statCards.map(({ label, value, sub, icon, iconBg }) => (
-          <div className="at-statcard" key={label}>
-            <div className="at-statcard__icon" style={{ background: iconBg }}>{icon}</div>
-            <div>
-              <p className="at-statcard__label">{label}</p>
-              <p className="at-statcard__value" style={{ fontSize: String(value).length > 8 ? 13 : 20 }}>{value}</p>
-              <p className="at-statcard__sub">{sub}</p>
-            </div>
-          </div>
+      <StatsGrid className="sm:grid-cols-2">
+        {statCards.map(({ label, value, sub, icon }) => (
+          <StatCard
+            key={label}
+            label={label}
+            value={value}
+            description={sub}
+            icon={icon}
+            accentClassName="bg-muted"
+          />
         ))}
-      </div>
+      </StatsGrid>
 
       {/* ── Toolbar ── */}
       <div className="at-toolbar">
-        <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <div className="at-filter-tabs">
-            <button 
-              className={`at-filter-tab ${filterType === "all" ? "active" : ""}`}
-              onClick={() => setFilterType("all")}
-            >
-              Toutes
-            </button>
-            <button 
-              className={`at-filter-tab ${filterType === "active" ? "active" : ""}`}
-              onClick={() => setFilterType("active")}
-            >
-              Actives
-            </button>
-            <button 
-              className={`at-filter-tab ${filterType === "deleted" ? "active" : ""}`}
-              onClick={() => setFilterType("deleted")}
-            >
-              Supprimées
-            </button>
-          </div>
-        </div>
         <div className="at-search-wrap">
           <Search />
-          <input className="at-search" placeholder="Rechercher une équipe…" value={search} onChange={e => setSearch(e.target.value)} />
+          <input
+            className="at-search"
+            aria-label="Rechercher une équipe"
+            placeholder="Rechercher une équipe…"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
         </div>
         {playersQuery.isError && (
           <p role="alert" style={{ color: "#dc2626", fontSize: 12 }}>
@@ -416,19 +448,11 @@ const AdminTeams = () => {
         <div className="at-card">
           <div className="at-empty">
             <div className="at-empty__icon"><Trophy style={{ width: 22, height: 22, color: "#B0B4BC" }} /></div>
-            <p className="at-empty__title">
-              {filterType === "deleted" ? "Aucune équipe supprimée" : "Aucune équipe trouvée"}
-            </p>
-            <p className="at-empty__sub">
-              {filterType === "deleted" 
-                ? "Aucune équipe n'a été supprimée pour le moment."
-                : "Modifiez votre recherche ou ajoutez une équipe."}
-            </p>
-            {filterType !== "deleted" && (
-              <button className="at-btn-primary" onClick={() => setShowCreateModal(true)}>
-                <Plus /> Nouvelle équipe
-              </button>
-            )}
+            <p className="at-empty__title">Aucune équipe trouvée</p>
+            <p className="at-empty__sub">Modifiez votre recherche ou ajoutez une équipe.</p>
+            <button className="at-btn-primary" onClick={() => setShowCreateModal(true)}>
+              <Plus /> Nouvelle équipe
+            </button>
           </div>
         </div>
       ) : (
@@ -455,11 +479,10 @@ const AdminTeams = () => {
               </thead>
               <tbody>
                 {paginatedTeams.map((team) => {
-                  const isDeleted = !!team.deletedAt;
                   const playerCount = playerCounts.get(team.id) ?? team.players?.length;
                   
                   return (
-                    <tr key={team.id} className={`at-tr ${isDeleted ? "deleted" : ""}`}>
+                    <tr key={team.id} className="at-tr">
                       <td className="at-td">
                         <div className="at-team-cell">
                           <div className="at-logo">
@@ -468,12 +491,7 @@ const AdminTeams = () => {
                               : <Trophy style={{ width: 14, height: 14, color: "#B0B4BC" }} />}
                           </div>
                           <div>
-                            <span className={`at-team-name ${isDeleted ? "deleted" : ""}`}>{team.name}</span>
-                            {isDeleted && (
-                              <div className="at-deleted-badge" style={{ marginTop: 4 }}>
-                                <Archive style={{ width: 10, height: 10 }} /> Supprimée
-                              </div>
-                            )}
+                            <span className="at-team-name">{team.name}</span>
                           </div>
                         </div>
                        </td>
@@ -483,25 +501,41 @@ const AdminTeams = () => {
                         <span className="at-stat">{playersQuery.isLoading ? "…" : playersQuery.isError ? "—" : playerCount ?? 0}</span>
                        </td>
                       <td className="at-td right">
-                        <div className="at-actions">
-                          <button className="at-btn" title="Détails" onClick={() => { setSelectedTeam(team); setShowTeamDetails(true); }}>
-                            <Shield style={{ width: 13, height: 13 }} />
-                          </button>
-                          {!isDeleted ? (
-                            <>
-                              <button className="at-btn" title="Modifier" onClick={() => { setSelectedTeam(team); setShowEditModal(true); }}>
-                                <Edit style={{ width: 13, height: 13 }} />
-                              </button>
-                              <button className="at-btn danger" title="Supprimer" onClick={() => { setSelectedTeam(team); setShowDeleteModal(true); }}>
-                                <Trash2 style={{ width: 13, height: 13 }} />
-                              </button>
-                            </>
-                          ) : (
-                            <button className="at-btn restore" title="Restaurer" onClick={() => { setSelectedTeam(team); setShowRestoreModal(true); }}>
-                              <RotateCcw style={{ width: 13, height: 13 }} />
-                            </button>
-                          )}
-                        </div>
+                         <div className="flex justify-end">
+                           <DropdownMenu>
+                             <DropdownMenuTrigger asChild>
+                               <button
+                                 type="button"
+                                 className="at-btn"
+                                 aria-label={`Actions pour ${team.name}`}
+                               >
+                                 <MoreVertical style={{ width: 16, height: 16 }} />
+                               </button>
+                             </DropdownMenuTrigger>
+                             <DropdownMenuContent align="end">
+                               <DropdownMenuItem onSelect={() => { setSelectedTeam(team); setShowTeamDetails(true); }}>
+                                 <Eye className="mr-2 h-4 w-4" />
+                                 Voir l’équipe
+                               </DropdownMenuItem>
+                               <DropdownMenuItem onSelect={() => { setSelectedTeam(team); setShowEditModal(true); }}>
+                                 <Edit className="mr-2 h-4 w-4" />
+                                 Modifier l’équipe
+                               </DropdownMenuItem>
+                               <DropdownMenuItem onSelect={() => { setSelectedTeam(team); setShowAddPlayerModal(true); }}>
+                                 <UserPlus className="mr-2 h-4 w-4" />
+                                 Ajouter des joueurs
+                               </DropdownMenuItem>
+                               <DropdownMenuSeparator />
+                               <DropdownMenuItem
+                                 className="text-destructive focus:text-destructive"
+                                 onSelect={() => { setSelectedTeam(team); setShowDeleteModal(true); }}
+                               >
+                                 <Trash2 className="mr-2 h-4 w-4" />
+                                 Supprimer
+                               </DropdownMenuItem>
+                             </DropdownMenuContent>
+                           </DropdownMenu>
+                         </div>
                        </td>
                     </tr>
                   );
@@ -551,9 +585,6 @@ const AdminTeams = () => {
                 </div>
                 <div>
                   <p className="at-modal__title">{selectedTeam.name}</p>
-                  {selectedTeam.deletedAt && (
-                    <p className="at-deleted-badge" style={{ marginTop: 4 }}>Supprimée le {new Date(selectedTeam.deletedAt).toLocaleDateString('fr-FR')}</p>
-                  )}
                 </div>
               </div>
               <button className="at-modal__close" onClick={() => setShowTeamDetails(false)}><X style={{ width: 14, height: 14 }} /></button>
@@ -589,31 +620,7 @@ const AdminTeams = () => {
 
             <div className="at-modal__footer">
               <button className="at-modal__btn-sec" onClick={() => setShowTeamDetails(false)}>Fermer</button>
-              {!selectedTeam.deletedAt ? (
-                <button className="at-modal__btn-pri" onClick={() => { setShowTeamDetails(false); setShowEditModal(true); }}>Modifier</button>
-              ) : (
-                <button className="at-modal__btn-pri at-modal__btn-danger" onClick={() => { setShowTeamDetails(false); setShowRestoreModal(true); }}>Restaurer</button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Modal restauration ── */}
-      {showRestoreModal && selectedTeam && (
-        <div className="at-modal-overlay" onClick={() => setShowRestoreModal(false)}>
-          <div className="at-modal" onClick={e => e.stopPropagation()}>
-            <div className="at-modal__head">
-              <p className="at-modal__title">Restaurer l'équipe</p>
-              <button className="at-modal__close" onClick={() => setShowRestoreModal(false)}><X style={{ width: 14, height: 14 }} /></button>
-            </div>
-            <p style={{ fontSize: 13, color: "#4B5260", marginBottom: 20 }}>
-              Êtes-vous sûr de vouloir restaurer <strong>{selectedTeam.name}</strong> ?
-              L'équipe réapparaîtra dans la liste des équipes actives.
-            </p>
-            <div className="at-modal__footer">
-              <button className="at-modal__btn-sec" onClick={() => setShowRestoreModal(false)}>Annuler</button>
-              <button className="at-modal__btn-pri" onClick={handleRestoreTeam}>Restaurer</button>
+              <button className="at-modal__btn-pri" onClick={() => { setShowTeamDetails(false); setShowEditModal(true); }}>Modifier</button>
             </div>
           </div>
         </div>
@@ -621,6 +628,14 @@ const AdminTeams = () => {
 
       {/* ── CRUD Modals ── */}
       <CreateTeamModal isOpen={showCreateModal} onClose={() => setShowCreateModal(false)} onSubmit={handleCreateTeam} />
+      {selectedTeam && (
+        <AddTeamPlayerModal
+          isOpen={showAddPlayerModal}
+          teamName={selectedTeam.name}
+          onClose={() => setShowAddPlayerModal(false)}
+          onSubmit={handleAddPlayer}
+        />
+      )}
       <EditTeamModal isOpen={showEditModal} onClose={() => { setShowEditModal(false); setSelectedTeam(null); }} onSubmit={handleUpdateTeam} team={selectedTeam} />
       <DeleteTeamModal isOpen={showDeleteModal} onClose={() => { setShowDeleteModal(false); setSelectedTeam(null); }} onConfirm={handleDeleteTeam} team={selectedTeam} />
     </div>

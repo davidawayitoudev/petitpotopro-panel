@@ -11,9 +11,10 @@ import { WalletProvider } from "@/contexts/WalletContext";
 import { Navigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { startSession } from "@/session/session";
 
 const Profile = () => {
-  const { user, signOut, loading: authLoading } = useAuth();
+  const { user, signOut, updateUser, loading: authLoading } = useAuth();
   const { toast } = useToast();
 
   const [updating, setUpdating] = useState(false);
@@ -102,7 +103,14 @@ const Profile = () => {
       const newToken = response.data?.accessToken || response.data?.token || response.data?.data?.accessToken;
       if (newToken) {
         localStorage.setItem('auth_token', newToken);
+        startSession();
       }
+      updateUser({
+        firstname,
+        lastname,
+        email,
+        phone: fullPhoneNumber,
+      });
 
       toast({
         title: "Succès",
@@ -110,11 +118,6 @@ const Profile = () => {
       });
       
       setHasProfileChanges(false);
-
-      // 2. On force un rechargement en douceur pour actualiser le AuthContext globalement
-      setTimeout(() => {
-        window.location.reload();
-      }, 1500);
     } catch (error: any) {
       toast({
         title: "Erreur",

@@ -1,0 +1,109 @@
+Tu es un développeur senior React/TypeScript (Vite, Zustand, Tailwind) et NestJS. Tu travailles sur PETITPOTO (front React + API NestJS "zemoz_api", PostgreSQL). Corrige et améliore TOUS les points ci-dessous. Code propre, typé, sans duplication, sans "à peu près". À la fin, donne-moi la liste des fichiers créés/modifiés.
+
+## MÉTHODE
+1. Audite d'abord le projet : repère les composants existants (cards de stats, dialogs, popups, header, sidebar, pages) et la façon dont la police est définie.
+2. Crée les composants globaux (section A, y compris A5 header/sidebar) AVANT de toucher aux pages.
+3. Traite ensuite les pages une par une (section B) en réutilisant ces composants.
+4. Garde le style existant de l'app (vert + accent jaune, thème, espacements) : design moderne, sobre, "classe", cohérent partout.
+
+## A. CORRECTIONS GLOBALES
+
+A1. Police unique
+- Définis une seule police pour toute l'app (celle déjà utilisée dans le corps de l'app) via le thème/CSS global (variable CSS ou config Tailwind/thème).
+- N'utilise JAMAIS la police "Big Shoulders Display" (ni aucune police condensée) : supprime-la partout (imports, @font-face, font-family, config Tailwind).
+- Les dialogs, modals, popups d'actions, menus déroulants, tooltips, toasts et portails (rendus hors du root) doivent hériter de cette police. Vérifie les composants UI qui rendent dans un portal, ils n'héritent souvent pas de la police.
+- Supprime toute autre police ou font-family codée en dur.
+
+A2. Composant global StatCard
+- Crée un composant unique `StatCard` (props : icône, label, valeur, variation/sous-texte optionnel, couleur d'accent optionnelle, état de chargement).
+- Remplace TOUTES les cards de stats des pages (Dashboard, Matchs, Teams, Poules, Informations, etc.) par ce composant. Même taille, même style, même disposition : seules les infos changent.
+- Crée aussi un conteneur `StatsGrid` responsive (grille uniforme) pour les afficher.
+
+A3. Dialogs uniformes
+- Crée/standardise un composant `AppDialog` (ou wrapper du dialog actuel) avec : overlay identique partout (même opacité/flou, pas trop sombre), mêmes rayons, ombres, paddings, header/body/footer, animation d'ouverture, boutons d'action alignés de la même façon.
+- Remplace tous les dialogs et popups d'actions existants par ce composant, sans exception.
+
+A4. Composant `ConfirmDeleteByNameDialog`
+- Dialog de confirmation de suppression : titre, message d'avertissement, champ texte où l'utilisateur doit saisir exactement le nom de l'élément ; le bouton "Supprimer" reste désactivé tant que le nom saisi ne correspond pas (comparaison exacte, trim).
+- Composant réutilisable (props : nom attendu, titre, message, onConfirm, état de chargement).
+
+A5. Header (barre du haut) et en-tête de la sidebar
+Ne touche PAS aux menus de la sidebar (liens, sections, ordre). Refonds uniquement le header et le bloc du haut de la sidebar.
+
+HEADER
+- Fond blanc (ou blanc translucide avec backdrop-blur léger), bordure fine en bas, ombre très légère. Plus de fond vert plein.
+- Gauche : fil d'Ariane (ex. "Plateforme / Dashboard") + titre de la page courante en semi-bold. La date du jour en petit texte gris secondaire. Le titre doit être dynamique selon la page.
+- Sélecteur de tournoi : pastille moderne avec icône trophée, petit label "Tournoi actif" et nom du tournoi, menu déroulant propre (cohérent avec la police et le style globaux).
+- Supprime le bloc "Solde organisation" du header (déjà affiché dans le dashboard).
+- Droite : avatar avec initiales, nom, rôle, et un menu déroulant utilisateur (Mon profil, Paramètres, Déconnexion).
+- Responsive : sur mobile, bouton burger pour la sidebar, titre seul, avatar seul.
+
+HAUT DE LA SIDEBAR
+- Logo plus grand, net (SVG ou image haute résolution, sans flou), avec le nom "Petitpoto" à côté. En mode réduit : logo seul.
+- Supprime le badge "ADMIN" à cet endroit.
+- Sous le logo : carte compacte de l'organisation (logo ou initiales, nom de l'organisation, rôle en petit texte "Administrateur"), avec un léger fond translucide et des coins arrondis.
+- Séparateur discret entre cet en-tête et la liste des menus.
+
+## B. PAGES
+
+1. DASHBOARD
+- Rends-le parlant et compréhensible : cards de stats (StatCard), titres de sections clairs, libellés explicites, graphiques/listes lisibles (derniers matchs, matchs à venir, tournois actifs, etc.), états vides avec message clair.
+- Réduis la taille du titre "Espace organisation" (trop grand, l'échelle typographique doit être cohérente avec le reste) et évite les doublons d'information avec le header.
+
+2. ORGANISATION
+- Permettre de modifier le nom, le logo (upload avec aperçu) et les autres informations de l'organisation : formulaire d'édition + endpoint API de mise à jour (DTO validé, gestion du fichier logo).
+
+3. MEMBRES
+- Les membres désactivés ou supprimés (suppression logique) doivent rester visibles dans la liste avec un badge/signe "Désactivé" (style atténué).
+- Ajouter une action "Réactiver" (inverse de supprimer/désactiver) : endpoint API + bouton front.
+- Backend : l'erreur actuelle est
+  `ConflictException: Ce compte possède déjà une adhésion à cette organisation` (organization.controller.ts:421, addMember).
+  Corrige-la : la liste des membres doit renvoyer aussi les adhésions désactivées/supprimées logiquement (avec un champ de statut). Dans `addMember`, si une adhésion désactivée existe déjà pour ce compte, renvoie une réponse claire (ou réactive-la selon la logique la plus propre) au lieu d'un crash "CRITICAL UNHANDLED". Côté front, affiche un message d'erreur lisible (toast), pas une erreur brute.
+
+4. TOURNOIS
+- Remplace la suppression actuelle par `ConfirmDeleteByNameDialog` : l'utilisateur doit saisir le nom exact du tournoi pour autoriser la suppression.
+
+5. MATCHS
+- Cards de stats → StatCard.
+- Refonte visuelle des cards de matchs (propre, moderne, hiérarchie claire : équipes, score, statut, date/heure, lieu).
+- Refonte des dialogs de détails et de modification (AppDialog), design plus soigné et élégant, moins brut.
+- Modification d'un match : pré-sélectionner et afficher les arbitre(s) déjà assignés au match.
+
+6. TEAMS
+- Cards de stats → StatCard.
+
+7. POULES
+- Cards de stats → StatCard.
+
+8. JOUEURS
+- Réduis la taille des textes (titres, noms, valeurs, tableaux/cards) pour une échelle typographique plus raisonnable et cohérente avec le reste de l'app.
+
+9. TRANSFERTS
+- Refonte complète de la page : design moderne et classe (liste/cards de transferts avec joueur, équipe d'origine → équipe d'arrivée, date, statut, filtres/recherche, états vides, StatCard si pertinent).
+
+10. ARBITRES
+- Bug : tous les arbitres s'affichent avec le rôle "Principal" même quand VAR ou TOUCHE a été choisi à la création.
+- Analyse la chaîne complète : formulaire de création (valeur envoyée) → DTO/entité/migration backend (le rôle est-il bien reçu, validé et persisté ?) → réponse API (le champ est-il renvoyé ?) → mapping et affichage front (valeur par défaut codée en dur ?).
+- Corrige la cause, et dis-moi explicitement si le problème venait du backend, du front, ou des deux (avec le fichier et la ligne fautive).
+
+11. INFORMATIONS
+- Cards de stats → StatCard.
+
+12. DEMANDES D'INSCRIPTION
+- Refonte de la page : design moderne et cohérent (liste/cards, statuts En attente/Acceptée/Refusée avec badges, actions accepter/refuser, filtres, états vides, AppDialog pour les confirmations).
+
+13. VÉRIFIER UNE LICENCE
+- Refonte de la page : champ de saisie clair, bouton de vérification, résultat bien présenté (valide/invalide, infos du joueur, statut), états de chargement et d'erreur.
+
+14. OFFRES (nouveau menu)
+- Ajoute l'entrée "Offres" dans la navigation et la page correspondante.
+- Affiche l'offre actuellement souscrite (FREE, STANDARD, VIP) avec un badge "Offre actuelle".
+- Présente les 3 offres sous forme de cards comparatives (nom, prix, fonctionnalités) et permet de changer d'offre à tout moment (confirmation via AppDialog).
+- Backend : champ/relation d'offre sur l'organisation, endpoint GET de l'offre actuelle et endpoint de changement d'offre (validation de l'enum FREE | STANDARD | VIP). Pas d'intégration de paiement pour l'instant : le changement met simplement à jour l'offre.
+
+## CONTRAINTES
+- Réutilise les composants globaux partout, aucune card ou dialog "maison" isolée.
+- Tout le texte de l'interface est en français.
+- Gère les états chargement / vide / erreur sur chaque page.
+- Responsive (mobile, tablette, desktop).
+- Ne casse aucune fonctionnalité existante ; vérifie que le projet compile sans erreur TypeScript.

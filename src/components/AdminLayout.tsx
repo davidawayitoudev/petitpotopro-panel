@@ -153,7 +153,6 @@
 //     <ProtectedRoute>
 //       <>
 //         <style>{`
-//           @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=DM+Mono:wght@400;500&display=swap');
 
 //           *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -180,8 +179,6 @@
 //             --shadow-sm:    0 1px 3px rgba(0,0,0,.07), 0 1px 2px rgba(0,0,0,.04);
 //             --shadow-md:    0 4px 16px rgba(0,0,0,.07), 0 1px 4px rgba(0,0,0,.04);
 //             --shadow-lg:    0 12px 40px rgba(0,0,0,.10), 0 2px 8px rgba(0,0,0,.05);
-//             --font:         'DM Sans', sans-serif;
-//             --mono:         'DM Mono', monospace;
 //             --transition:   0.2s cubic-bezier(.4,0,.2,1);
 //           }
 
@@ -313,7 +310,6 @@
 //           .al-avatar {
 //             width: 28px; height: 28px; border-radius: var(--radius-sm); flex-shrink: 0;
 //             background: var(--brand); color: #fff;
-//             font-weight: 700; font-size: 10.5px; font-family: var(--mono);
 //             display: flex; align-items: center; justify-content: center;
 //           }
 //           .al-user-name { font-size: 12px; font-weight: 600; color: var(--text-1); line-height: 1.3; }
@@ -545,19 +541,23 @@ import {
   UserRound,
   Check,
   BadgeCheck,
+  Sparkles,
   LucideIcon,
 } from "lucide-react";
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from "react";
 import ProtectedRoute from "./admin/ProtectedRoute";
 import { useAdminAuth } from "@/contexts/AdminAuthContext";
+import { SESSION_CLEARED_EVENT } from "@/session/session";
 import authService from "@/api/services/adminAuthService";
 import { AdminToastProvider } from "@/components/ui/AdminToast";
 import { useTournament } from "@/contexts/TournamentContext";
 import { TournamentSelector } from "@/components/admin/TournamentSelector";
 import { OrganizationSelector } from "@/components/admin/OrganizationSelector";
 import { can } from "@/auth/permissions";
-import { useSuperAdminDashboardStats, useOrganizationDashboardStats } from "@/hooks/useDashboardStats";
+import { getOrganizationPath } from "@/lib/organizationRoutes";
+import { getTournamentPath } from "@/lib/tournamentRoutes";
 
+let adminMenuScrollTop = 0;
 
 const AdminLayout = ({ children }: { children: React.ReactNode }) => {
   const location = useLocation();
@@ -572,6 +572,15 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
   const previousAdminIdRef = useRef<string | null>(null);
   const isRefreshingRef = useRef(false);
   const isMountedRef = useRef(true);
+  const navRef = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    if (navRef.current) navRef.current.scrollTop = adminMenuScrollTop;
+  }, []);
+
+  const rememberNavScroll = (event: React.UIEvent<HTMLElement>) => {
+    adminMenuScrollTop = event.currentTarget.scrollTop;
+  };
 
   // Détection de la taille d'écran
   const [windowWidth, setWindowWidth] = useState(window.innerWidth);
@@ -601,6 +610,16 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     isMountedRef.current = true;
     return () => { isMountedRef.current = false; };
+  }, []);
+
+  useEffect(() => {
+    const clearAdmin = () => {
+      setLocalAdmin(null);
+      setShowUserMenu(false);
+      previousAdminIdRef.current = null;
+    };
+    window.addEventListener(SESSION_CLEARED_EVENT, clearAdmin);
+    return () => window.removeEventListener(SESSION_CLEARED_EVENT, clearAdmin);
   }, []);
 
   useEffect(() => {
@@ -671,23 +690,10 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
   const {
     activeOrganization,
     activeTournoi,
+    organizations,
     loadingOrganizations,
     loadingTournois,
   } = useTournament();
-  const platformDashboard = useSuperAdminDashboardStats("30d", role === "SUPER_ADMIN");
-  const organizationDashboard = useOrganizationDashboardStats(
-    "30d",
-    activeOrganization?.id,
-    activeTournoi?.id,
-    role === "ORGANISATION" && Boolean(activeOrganization) && !loadingOrganizations && !loadingTournois,
-  );
-  const dashboardBalance = role === "SUPER_ADMIN"
-    ? platformDashboard.data?.kpis.gainsPlateforme.value
-    : organizationDashboard.data?.organisation.solde;
-  const dashboardBalanceLoading = role === "SUPER_ADMIN"
-    ? platformDashboard.isLoading
-    : organizationDashboard.isLoading;
-
   const menuGroups = useMemo(() => {
     const groups: {
       label: string;
@@ -711,25 +717,32 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
     if (activeOrganization) {
       groups[0].items.push({
         label: "Membres",
-        path: `/admin/organisations/${activeOrganization.id}/membres`,
+        path: getOrganizationPath(activeOrganization, "membres"),
         icon: Users,
       });
+      if (role === "ORGANISATION") {
+        groups[0].items.push({
+          label: "Offres",
+          path: getOrganizationPath(activeOrganization, "offre"),
+          icon: Sparkles,
+        });
+      }
       groups[0].items.push({
         label: role === "SUPER_ADMIN" ? "Tournois de l’organisation" : "Tournois",
-        path: `/admin/organisations/${activeOrganization.id}/tournois`,
+        path: getOrganizationPath(activeOrganization, "tournois"),
         icon: Award,
       });
     }
 
     if (activeTournoi) {
       const tournamentItems = [
-        { label: "Matchs", path: `/admin/tournois/${activeTournoi.id}/matchs`, icon: Calendar },
-        { label: "Équipes", path: `/admin/tournois/${activeTournoi.id}/equipes`, icon: Trophy },
-        { label: "Poules", path: `/admin/tournois/${activeTournoi.id}/poules`, icon: LayoutGrid },
-        { label: "Joueurs", path: `/admin/tournois/${activeTournoi.id}/joueurs`, icon: UserCircle },
-        { label: "Transferts", path: `/admin/tournois/${activeTournoi.id}/operations`, icon: Check },
-        { label: "Arbitres", path: `/admin/tournois/${activeTournoi.id}/arbitres`, icon: Gavel },
-        { label: "Informations", path: `/admin/tournois/${activeTournoi.id}/informations`, icon: Newspaper },
+        { label: "Matchs", path: getTournamentPath(activeTournoi, organizations, "matchs", activeOrganization), icon: Calendar },
+        { label: "Équipes", path: getTournamentPath(activeTournoi, organizations, "equipes", activeOrganization), icon: Trophy },
+        { label: "Poules", path: getTournamentPath(activeTournoi, organizations, "poules", activeOrganization), icon: LayoutGrid },
+        { label: "Joueurs", path: getTournamentPath(activeTournoi, organizations, "joueurs", activeOrganization), icon: UserCircle },
+        { label: "Transferts", path: getTournamentPath(activeTournoi, organizations, "operations", activeOrganization), icon: Check },
+        { label: "Arbitres", path: getTournamentPath(activeTournoi, organizations, "arbitres", activeOrganization), icon: Gavel },
+        { label: "Informations", path: getTournamentPath(activeTournoi, organizations, "informations", activeOrganization), icon: Newspaper },
       ];
       groups.push({
         label: `Tournoi : ${activeTournoi.editionDisplay || activeTournoi.name}`,
@@ -806,11 +819,17 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
         }),
       }))
       .filter((group) => group.items.length > 0);
-  }, [activeOrganization, activeTournoi, role]);
+  }, [activeOrganization, activeTournoi, organizations, role]);
 
   const allMenuItems = useMemo(() => menuGroups.flatMap((g) => g.items), [menuGroups]);
 
-  const currentPage = allMenuItems.find((i) => i.path === location.pathname);
+  const currentPage = [...allMenuItems]
+    .filter((item) => location.pathname === item.path || location.pathname.startsWith(`${item.path}/`))
+    .sort((a, b) => b.path.length - a.path.length)[0];
+  const currentTitle = currentPage?.label
+    ?? location.pathname.split('/').filter(Boolean).pop()?.replace(/[-_]/g, ' ')
+      .replace(/\b\w/g, (letter) => letter.toUpperCase())
+    ?? 'Dashboard';
 
 
   if (!localAdmin && !admin) return null;
@@ -820,9 +839,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
     <ProtectedRoute>
       <>
         <style>{`
-          @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=DM+Mono:wght@400;500&display=swap');
-
-          *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+          *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; font-family: var(--app-font); }
 
           :root {
             --brand:        hsl(var(--primary));
@@ -833,7 +850,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
             --surface:      #FFFFFF;
             --surface-2:    #F7F8FA;
             --surface-3:    #EFF0F3;
-            --border:       #E8EAED;
+            --al-border:    #E8EAED;
             --text-1:       #111318;
             --text-2:       #4B5260;
             --text-3:       #8C919E;
@@ -847,8 +864,8 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
             --shadow-sm:    0 1px 3px rgba(0,0,0,.07), 0 1px 2px rgba(0,0,0,.04);
             --shadow-md:    0 4px 16px rgba(0,0,0,.07), 0 1px 4px rgba(0,0,0,.04);
             --shadow-lg:    0 12px 40px rgba(0,0,0,.10), 0 2px 8px rgba(0,0,0,.05);
-            --font:         'DM Sans', sans-serif;
-            --mono:         'DM Mono', monospace;
+            --font:         var(--app-font);
+            --mono:         var(--app-font);
             --transition:   0.25s cubic-bezier(.4,0,.2,1);
           }
 
@@ -875,8 +892,8 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
           /* ── SIDEBAR ── */
           .al-sidebar {
             position: fixed; inset: 0 auto 0 0; z-index: 40;
-            background: var(--surface);
-            border-right: 1px solid var(--border);
+            background: var(--brand);
+            border-right: 1px solid rgba(255,255,255,.2);
             display: flex; flex-direction: column;
             transition: transform var(--transition), width var(--transition);
             overflow: hidden;
@@ -895,28 +912,44 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
 
           /* Brand bar */
           .al-brand {
-            height: 56px; flex-shrink: 0;
+            min-height: 68px; flex-shrink: 0;
             display: flex; align-items: center; gap: 10px;
             padding: 0 16px;
-            border-bottom: 1px solid var(--border);
+            border-bottom: 0;
           }
           .al-brand__mark {
-            width: 32px; height: 32px; border-radius: var(--radius-md); flex-shrink: 0;
+            width: 44px; height: 44px; border-radius: var(--radius-md); flex-shrink: 0;
             background: var(--brand);
             display: flex; align-items: center; justify-content: center;
           }
           .al-brand__mark svg { color: #fff; width: 15px; height: 15px; }
           .al-brand__logo {
-            display: block; width: 132px; height: 40px; flex-shrink: 0;
-            object-fit: contain; object-position: left center;
+            display: block; width: 44px; height: 44px; flex-shrink: 0;
+            object-fit: cover; object-position: center;
+            border: 1px solid rgba(255,255,255,.8); border-radius: 6px;
+            background: #fff;
           }
           .al-brand__name {
-            font-size: 14px; font-weight: 600; color: var(--text-1);
+            font-size: 16px; font-weight: 700; color: #fff;
             letter-spacing: -0.02em; white-space: nowrap;
           }
+          .al-org-card {
+            display: flex; align-items: center; gap: 10px; margin: 0 12px 12px;
+            padding: 10px; border: 1px solid rgba(255,255,255,.16);
+            border-radius: var(--radius-lg); background: rgba(255,255,255,.10);
+          }
+          .al-org-avatar {
+            display: flex; width: 34px; height: 34px; flex-shrink: 0;
+            align-items: center; justify-content: center; overflow: hidden;
+            border-radius: 10px; background: rgba(255,255,255,.2);
+            color: #fff; font-size: 12px; font-weight: 700;
+          }
+          .al-org-avatar img { width: 100%; height: 100%; object-fit: cover; }
+          .al-org-name { overflow: hidden; color: #fff; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+          .al-org-role { margin-top: 2px; color: rgba(255,255,255,.72); font-size: 10px; }
           .al-brand__badge {
             font-size: 9px; font-weight: 600; letter-spacing: 0.05em;
-            background: var(--brand-light); color: var(--brand);
+            background: #fff; color: var(--brand);
             padding: 2px 6px; border-radius: 4px; text-transform: uppercase;
             white-space: nowrap;
           }
@@ -925,12 +958,12 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
           /* Bouton fermeture mobile */
           .al-brand__close {
             background: none; border: none; cursor: pointer;
-            color: var(--text-3); padding: 4px;
+            color: rgba(255,255,255,.8); padding: 4px;
             border-radius: var(--radius-sm);
             transition: background var(--transition), color var(--transition);
             display: flex; align-items: center; justify-content: center;
           }
-          .al-brand__close:hover { background: var(--surface-2); color: var(--text-1); }
+          .al-brand__close:hover { background: rgba(255,255,255,.12); color: #fff; }
 
           /* Nav */
           .al-nav {
@@ -942,7 +975,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
 
           .al-nav__group { margin-bottom: 4px; }
           .al-nav__label {
-            font-size: 9.5px; font-weight: 600; color: var(--text-3);
+            font-size: 9.5px; font-weight: 600; color: rgba(255,255,255,.7);
             text-transform: uppercase; letter-spacing: 0.09em;
             padding: 8px 8px 4px; white-space: nowrap; overflow: hidden;
             display: block;
@@ -951,39 +984,40 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
           .al-nav__item {
             display: flex; align-items: center; gap: 9px;
             padding: 7px 8px; border-radius: var(--radius-md);
-            font-size: 12.5px; font-weight: 500; color: var(--text-2);
+            font-size: 12.5px; font-weight: 500; color: rgba(255,255,255,.92);
             text-decoration: none;
             transition: background var(--transition), color var(--transition);
             white-space: nowrap; overflow: hidden; position: relative;
           }
+          .al-nav__item:not(.al-nav__item--center) { padding-right: 20px; }
           .al-nav__item svg { width: 15px; height: 15px; flex-shrink: 0; }
-          .al-nav__item:hover { background: var(--surface-2); color: var(--text-1); }
+          .al-nav__item:hover { background: rgba(255,255,255,.12); color: #fff; }
           .al-nav__item.active {
-            background: var(--brand-light); color: var(--brand); font-weight: 600;
+            background: #fff; color: var(--brand); font-weight: 600;
           }
           .al-nav__item.active svg { color: var(--brand); }
           .al-nav__item--center { justify-content: center; }
 
           .al-nav__pip {
             width: 5px; height: 5px; border-radius: 50%;
-            background: var(--brand); margin-left: auto; flex-shrink: 0;
+            background: var(--brand); position: absolute; right: 9px; flex-shrink: 0;
           }
 
           /* Footer */
           .al-sidebar__footer {
-            flex-shrink: 0; padding: 8px; border-top: 1px solid var(--border);
+            flex-shrink: 0; padding: 8px; border-top: 1px solid rgba(255,255,255,.2);
             display: flex; flex-direction: column; gap: 2px;
           }
           .al-footer-btn {
             display: flex; align-items: center; gap: 9px;
             padding: 7px 8px; border-radius: var(--radius-md);
-            font-size: 12.5px; font-weight: 500; color: var(--text-2);
+            font-size: 12.5px; font-weight: 500; color: rgba(255,255,255,.92);
             background: none; border: none; cursor: pointer; width: 100%;
             transition: background var(--transition), color var(--transition);
             white-space: nowrap; overflow: hidden;
           }
           .al-footer-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
-          .al-footer-btn:hover { background: var(--surface-2); color: var(--text-1); }
+          .al-footer-btn:hover { background: rgba(255,255,255,.12); color: #fff; }
           .al-footer-btn.danger:hover { background: var(--danger-bg); color: var(--danger); }
           .al-footer-btn--center { justify-content: center; }
 
@@ -995,10 +1029,18 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
 
           /* Header */
           .al-header {
-            height: 56px; flex-shrink: 0;
-            background: var(--surface); border-bottom: 1px solid var(--border);
+            position: relative; height: 56px; flex-shrink: 0; margin: 12px 16px;
+            background: rgba(255,255,255,.96); border: 1px solid var(--al-border);
+            border-radius: 2px; box-shadow: 0 2px 8px rgba(17,19,24,.05);
+            backdrop-filter: blur(10px);
             display: flex; align-items: center; justify-content: space-between;
-            padding: 0 16px; z-index: 30;
+            padding: 0 16px 0 28px; z-index: 30;
+          }
+          .al-header::before {
+            content: ""; position: absolute; left: 14px; top: 50%;
+            width: 4px; height: 30px; border-radius: 2px;
+            background: hsl(var(--primary)); transform: translateY(-50%);
+            pointer-events: none;
           }
 
           .al-header__left {
@@ -1020,6 +1062,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
             font-size: 13.5px; font-weight: 600; color: var(--text-1);
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
           }
+          .al-header__crumb { font-size: 10px; color: var(--text-3); margin-bottom: 2px; }
           .al-header__date  { font-size: 11px; color: var(--text-3); margin-top: 1px; }
 
           .al-header__actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
@@ -1027,7 +1070,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
           .al-header__search {
             display: none; align-items: center; gap: 6px;
             padding: 4px 10px; border-radius: var(--radius-md);
-            border: 1px solid var(--border); background: var(--surface-2);
+            border: 1px solid var(--al-border); background: var(--surface-2);
             transition: border-color var(--transition);
           }
           .al-header__search:focus-within { border-color: var(--brand); }
@@ -1052,7 +1095,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
           .al-avatar {
             width: 28px; height: 28px; border-radius: var(--radius-sm); flex-shrink: 0;
             background: var(--brand); color: #fff;
-            font-weight: 700; font-size: 10.5px; font-family: var(--mono);
+            font-weight: 700; font-size: 10.5px; font-family: var(--app-font);
             display: flex; align-items: center; justify-content: center;
           }
           .al-user-info { display: none; }
@@ -1065,12 +1108,12 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
           .al-dropdown {
             position: absolute; right: 0; top: calc(100% + 6px);
             width: 240px; background: var(--surface);
-            border: 1px solid var(--border); border-radius: var(--radius-lg);
+            border: 1px solid var(--al-border); border-radius: var(--radius-lg);
             box-shadow: var(--shadow-lg); padding: 4px; z-index: 50;
           }
           .al-dropdown__header {
             padding: 10px 10px 10px;
-            border-bottom: 1px solid var(--border); margin-bottom: 4px;
+            border-bottom: 1px solid var(--al-border); margin-bottom: 4px;
           }
           .al-dropdown__label { font-size: 10px; color: var(--text-3); margin-bottom: 3px; }
           .al-dropdown__uname { font-size: 12.5px; font-weight: 600; color: var(--text-1); }
@@ -1084,10 +1127,13 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
           }
           .al-dropdown__item:hover { background: var(--surface-2); color: var(--text-1); }
           .al-dropdown__item.danger:hover { background: var(--danger-bg); color: var(--danger); }
-          .al-dropdown__sep { height: 1px; background: var(--border); margin: 4px 0; }
+          .al-dropdown__sep { height: 1px; background: var(--al-border); margin: 4px 0; }
 
           /* Main content */
-          .al-main { flex: 1; overflow-y: auto; overflow-x: hidden; background: var(--surface-2); }
+          .al-main {
+            flex: 1; overflow-y: auto; overflow-x: hidden; background: #f3f4f6;
+            --card: 0 0% 100%;
+          }
           .al-main__inner { padding: 16px; }
           @media (min-width: 768px) { .al-main__inner { padding: 24px; } }
           @media (min-width: 1024px) { .al-main__inner { padding: 32px; } }
@@ -1107,9 +1153,12 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
 
           /* Media Queries */
           @media (max-width: 767px) {
+            .al-header { margin: 10px; padding: 0 10px 0 22px; }
+            .al-header::before { left: 10px; }
             .al-header__menu-btn { display: flex; }
-            .al-header__date { display: none; }
+            .al-header__date, .al-header__crumb { display: none; }
             .al-header__search { display: none; }
+            .al-user-info, .al-user-btn > svg { display: none; }
           }
 
           @media (min-width: 768px) and (max-width: 1023px) {
@@ -1139,11 +1188,9 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
           >
             {/* Brand */}
             <div className="al-brand">
-              <img className="al-brand__logo" src="/logo.png" alt="Petitpoto Pro" />
+              <img className="al-brand__logo" src="/logo_officiel.jpg" alt="Petitpoto" />
               {(!collapsed || isMobile) && (
-                <>
-                  <span className="al-brand__badge">Admin</span>
-                </>
+                <span className="al-brand__name">Petitpoto</span>
               )}
               <div className="al-brand__spacer" />
               {isMobile && (
@@ -1163,9 +1210,21 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
               )}
             </div>
 
-            {/* Sélecteur de tournoi contextuel */}
+            {activeOrganization && (!collapsed || isMobile) && (
+              <div className="al-org-card">
+                <div className="al-org-avatar">
+                  {activeOrganization.logo
+                    ? <img src={activeOrganization.logo} alt="" />
+                    : activeOrganization.name.slice(0, 2).toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <p className="al-org-name">{activeOrganization.name}</p>
+                  <p className="al-org-role">Administrateur</p>
+                </div>
+              </div>
+            )}
             {/* Nav */}
-            <nav className="al-nav">
+            <nav ref={navRef} onScroll={rememberNavScroll} className="al-nav">
               {menuGroups.map((group) => (
                 <div className="al-nav__group" key={group.label}>
                   {(!collapsed || isMobile) && <span className="al-nav__label">{group.label}</span>}
@@ -1182,11 +1241,9 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
                       >
                         <item.icon />
                         {(!collapsed || isMobile) && (
-                          <>
-                            <span style={{ flex: 1 }}>{item.label}</span>
-                            {isActive && <span className="al-nav__pip" />}
-                          </>
+                          <span style={{ flex: 1 }}>{item.label}</span>
                         )}
+                        {isActive && <span className="al-nav__pip" />}
                       </Link>
                     );
                   })}
@@ -1235,8 +1292,9 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
                   </button>
                 )}
                 <div>
+                  <p className="al-header__crumb">Plateforme / Administration</p>
                   <p className="al-header__title">
-                    {currentPage?.label ?? "Dashboard"}
+                    {currentTitle}
                   </p>
                   <p className="al-header__date">
                     {new Date().toLocaleDateString("fr-FR", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
@@ -1246,31 +1304,14 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
 
               <div className="al-header__actions">
                 {role === "SUPER_ADMIN" && (
-                  <div className="w-36 sm:w-56">
+                  <div className="hidden w-36 sm:block sm:w-56">
                     <OrganizationSelector />
                   </div>
                 )}
                 {activeOrganization && (
-                  <div className="w-36 md:w-64">
+                  <div className="hidden w-36 sm:block md:w-64">
+                    <p className="mb-0.5 text-[9px] font-medium uppercase tracking-wide text-muted-foreground">Tournoi actif</p>
                     <TournamentSelector />
-                  </div>
-                )}
-                {role && (
-                  <div
-                    className="hidden min-w-[150px] rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 sm:block"
-                    aria-live="polite"
-                    aria-label={role === "ORGANISATION" ? "Solde de l’organisation" : "Revenus de la plateforme"}
-                  >
-                    <p className="text-[10px] uppercase tracking-wide text-slate-400">
-                      {role === "ORGANISATION" ? "Solde organisation" : "Revenus plateforme"}
-                    </p>
-                    <p className="mt-0.5 text-sm font-semibold tabular-nums text-[hsl(var(--primary-light))]">
-                      {dashboardBalanceLoading
-                        ? "Chargement…"
-                        : dashboardBalance !== undefined
-                          ? `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(dashboardBalance)} FCFA`
-                          : "Indisponible"}
-                    </p>
                   </div>
                 )}
 
@@ -1305,6 +1346,13 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
                           onClick={() => { setShowUserMenu(false); navigate("/admin/profile"); }}
                         >
                           Mon profil
+                        </button>
+                        <button
+                          className="al-dropdown__item"
+                          onClick={() => { setShowUserMenu(false); navigate("/admin/profile?section=settings"); }}
+                        >
+                          <Settings size={14} style={{ display: "inline", marginRight: 8 }} />
+                          Paramètres
                         </button>
                         <div className="al-dropdown__sep" />
                         <button

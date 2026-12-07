@@ -9,6 +9,8 @@ import {
 import playerService from './playerService';
 import teamService from './teamService';
 import { betEndpoints } from '../endpoints/bets';
+import { registerSessionCleanup } from '@/session/storeResetRegistry';
+import { getSessionGeneration, isCurrentSession } from '@/session/session';
 
 // Type pour le payload de création
 interface CreateTournoiBetPayload {
@@ -44,8 +46,10 @@ class TournoiBetService {
 
   // Charger tous les joueurs pour le cache
   private async loadPlayersToCache() {
+    const requestGeneration = getSessionGeneration();
     try {
       const players = await playerService.getAllPlayers();
+      if (!isCurrentSession(requestGeneration)) return;
       players.forEach(player => {
         const firstName = player.firstname ?? player.name?.split(' ')[0] ?? '';
         const lastName = player.lastname ?? player.name?.split(' ').slice(1).join(' ') ?? '';
@@ -61,8 +65,10 @@ class TournoiBetService {
 
   // Charger toutes les équipes pour le cache
   private async loadTeamsToCache() {
+    const requestGeneration = getSessionGeneration();
     try {
       const teams = await teamService.getAllTeams();
+      if (!isCurrentSession(requestGeneration)) return;
       teams.forEach(team => {
         this.teamsCache.set(team.id, {
           name: team.name,
@@ -159,11 +165,18 @@ class TournoiBetService {
 
   // Rafraîchir les caches
   async refreshCaches() {
+    const requestGeneration = getSessionGeneration();
     await Promise.all([
       this.loadPlayersToCache(),
       this.loadTeamsToCache()
     ]);
-    this.cacheInitialized = true;
+    if (isCurrentSession(requestGeneration)) this.cacheInitialized = true;
+  }
+
+  clearCaches(): void {
+    this.playersCache.clear();
+    this.teamsCache.clear();
+    this.cacheInitialized = false;
   }
 
   // Initialiser les caches
@@ -233,4 +246,8 @@ class TournoiBetService {
   }
 }
 
-export default new TournoiBetService();
+const tournoiBetService = new TournoiBetService();
+
+registerSessionCleanup(() => tournoiBetService.clearCaches());
+
+export default tournoiBetService;

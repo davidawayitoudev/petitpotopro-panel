@@ -10,6 +10,12 @@ import {
 } from '@/data/models/Match';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
+import {
+  getSessionGeneration,
+  isCurrentSession,
+  SESSION_CLEARED_EVENT,
+  SESSION_STARTED_EVENT,
+} from '@/session/session';
 
 export type RealtimeMatchUpdate = Omit<Partial<Match>, 'scores'> & {
   id: string;
@@ -43,7 +49,11 @@ const toIds = (ids: string[]): string[] =>
   [...new Set(ids.map((id) => id.trim()).filter(Boolean))];
 
 const getApiOrigin = (): string => {
-  const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3333/api/v1';
+  const apiUrl =
+    import.meta.env.VITE_API_URL ||
+    (import.meta.env.DEV
+      ? '/api/v1'
+      : 'https://petitpoto-pro.onrender.com/api/v1');
   return new URL(apiUrl, window.location.origin).origin;
 };
 
@@ -129,100 +139,129 @@ export const useMatchWebSocket = () => {
   }, []);
 
   useEffect(() => {
-    const socketInstance = sharedSocket ?? io(getApiOrigin(), {
-      transports: ['websocket'],
-      withCredentials: true,
-      autoConnect: false,
-      reconnection: true,
-      reconnectionAttempts: Infinity,
-      reconnectionDelay: 1000,
-      reconnectionDelayMax: 10_000,
-    });
-    sharedSocket = socketInstance;
-    setSocket(socketInstance);
+    let socketInstance: RealtimeSocket | null = null;
 
-    const sendActiveSubscriptions = () => {
-      setIsConnected(true);
-      setError(null);
-      const matchIds = [...activeMatches.current.keys()];
-      const tournoiIds = [...activeTournaments.current.keys()];
-      if (matchIds.length) socketInstance.emit('subscribeMatch', { matchIds });
-      if (tournoiIds.length) socketInstance.emit('subscribeTournament', { tournoiIds });
-    };
-    const handleDisconnect = () => setIsConnected(false);
-    const handleConnectError = (connectError: Error) => {
+    const disconnectSocket = (clearData: boolean) => {
+      if (socketInstance) {
+        socketInstance.removeAllListeners();
+        socketInstance.disconnect();
+        if (sharedSocket === socketInstance) sharedSocket = null;
+        socketInstance = null;
+      }
+      setSocket(null);
       setIsConnected(false);
-      setError(connectError.message || 'Impossible de se connecter au serveur temps réel.');
+      if (clearData) {
+        activeMatches.current.clear();
+        activeTournaments.current.clear();
+        setMatchesById({});
+        setLastMatchUpdate(null);
+        setRealtimeEvents({});
+        setSubscriptionState({ matches: null, tournaments: null, error: null });
+        setError(null);
+      }
     };
-    const handleMatchUpdate = (payload: unknown) => {
-      const candidate = isRecord(payload) && isRecord(payload.match) ? payload.match : payload;
-      if (!isRecord(candidate)) return;
-      const idValue = candidate.id ?? candidate.matchId;
-      if (typeof idValue !== 'string' && typeof idValue !== 'number') return;
-      const id = String(idValue);
-      const update: RealtimeMatchUpdate = { ...candidate, id };
-      setMatchesById((current) => ({
-        ...current,
-        [id]: { ...current[id], ...update },
-      }));
-      setLastMatchUpdate(update);
-    };
-    const handleMatchSubscribed = (payload: unknown) => {
-      setSubscriptionState((current) => ({ ...current, matches: payload, error: null }));
-    };
-    const handleTournamentSubscribed = (payload: unknown) => {
-      setSubscriptionState((current) => ({ ...current, tournaments: payload, error: null }));
-    };
-    const handleSubscriptionError = (payload: unknown) => {
-      const message = isRecord(payload) && typeof payload.message === 'string'
-        ? payload.message
-        : 'Le serveur a refusé un abonnement temps réel.';
-      setSubscriptionState((current) => ({ ...current, error: message }));
-      setError(message);
-    };
-    const rememberEvent = (eventName: RealtimeEventName) => (payload: unknown) => {
-      setRealtimeEvents((current) => ({ ...current, [eventName]: payload }));
-      if (eventName === 'halfTime') handleMatchUpdate(payload);
-    };
-    const handleScoreUpdated = (payload: unknown) => handleMatchUpdate(payload);
-    const handleStateUpdated = (payload: unknown) => handleMatchUpdate(payload);
-    const handleHalfTimeStateUpdated = (payload: unknown) => handleMatchUpdate(payload);
-    const handleCouponBetWon = rememberEvent('couponBetWon');
-    const handleCouponBetLost = rememberEvent('couponBetLost');
-    const handleCouponStatusUpdated = rememberEvent('couponStatusUpdated');
-    const handleHalfTime = rememberEvent('halfTime');
 
-    socketInstance.on('connect', sendActiveSubscriptions);
-    socketInstance.on('disconnect', handleDisconnect);
-    socketInstance.on('connect_error', handleConnectError);
-    socketInstance.on('matchSubscribed', handleMatchSubscribed);
-    socketInstance.on('tournamentSubscribed', handleTournamentSubscribed);
-    socketInstance.on('subscriptionError', handleSubscriptionError);
-    socketInstance.on('scoreUpdated', handleScoreUpdated);
-    socketInstance.on('stateUpdated', handleStateUpdated);
-    socketInstance.on('halfTime', handleHalfTime);
-    socketInstance.on('halfTimeStateUpdated', handleHalfTimeStateUpdated);
-    socketInstance.on('couponBetWon', handleCouponBetWon);
-    socketInstance.on('couponBetLost', handleCouponBetLost);
-    socketInstance.on('couponStatusUpdated', handleCouponStatusUpdated);
-    socketInstance.connect();
+    const connectSocket = () => {
+      const generation = getSessionGeneration();
+      const token = localStorage.getItem('accessToken') ?? localStorage.getItem('auth_token');
+      const nextSocket = io(getApiOrigin(), {
+        transports: ['websocket'],
+        withCredentials: true,
+        autoConnect: false,
+        auth: token ? { token } : {},
+        reconnection: true,
+        reconnectionAttempts: Infinity,
+        reconnectionDelay: 1000,
+        reconnectionDelayMax: 10_000,
+      });
+      socketInstance = nextSocket;
+      sharedSocket = nextSocket;
+      setSocket(nextSocket);
+
+      const isCurrentConnection = () => isCurrentSession(generation);
+      const sendActiveSubscriptions = () => {
+        if (!isCurrentConnection()) return;
+        setIsConnected(true);
+        setError(null);
+        const matchIds = [...activeMatches.current.keys()];
+        const tournoiIds = [...activeTournaments.current.keys()];
+        if (matchIds.length) nextSocket.emit('subscribeMatch', { matchIds });
+        if (tournoiIds.length) nextSocket.emit('subscribeTournament', { tournoiIds });
+      };
+      const handleDisconnect = () => {
+        if (isCurrentConnection()) setIsConnected(false);
+      };
+      const handleConnectError = (connectError: Error) => {
+        if (!isCurrentConnection()) return;
+        setIsConnected(false);
+        setError(connectError.message || 'Impossible de se connecter au serveur temps réel.');
+      };
+      const handleMatchUpdate = (payload: unknown) => {
+        if (!isCurrentConnection()) return;
+        const candidate = isRecord(payload) && isRecord(payload.match) ? payload.match : payload;
+        if (!isRecord(candidate)) return;
+        const idValue = candidate.id ?? candidate.matchId;
+        if (typeof idValue !== 'string' && typeof idValue !== 'number') return;
+        const id = String(idValue);
+        const update: RealtimeMatchUpdate = { ...candidate, id };
+        setMatchesById((current) => ({
+          ...current,
+          [id]: { ...current[id], ...update },
+        }));
+        setLastMatchUpdate(update);
+      };
+      const handleMatchSubscribed = (payload: unknown) => {
+        if (isCurrentConnection()) setSubscriptionState((current) => ({ ...current, matches: payload, error: null }));
+      };
+      const handleTournamentSubscribed = (payload: unknown) => {
+        if (isCurrentConnection()) setSubscriptionState((current) => ({ ...current, tournaments: payload, error: null }));
+      };
+      const handleSubscriptionError = (payload: unknown) => {
+        if (!isCurrentConnection()) return;
+        const message = isRecord(payload) && typeof payload.message === 'string'
+          ? payload.message
+          : 'Le serveur a refusé un abonnement temps réel.';
+        setSubscriptionState((current) => ({ ...current, error: message }));
+        setError(message);
+      };
+      const rememberEvent = (eventName: RealtimeEventName) => (payload: unknown) => {
+        if (!isCurrentConnection()) return;
+        setRealtimeEvents((current) => ({ ...current, [eventName]: payload }));
+        if (eventName === 'halfTime') handleMatchUpdate(payload);
+      };
+
+      nextSocket.on('connect', sendActiveSubscriptions);
+      nextSocket.on('disconnect', handleDisconnect);
+      nextSocket.on('connect_error', handleConnectError);
+      nextSocket.on('matchSubscribed', handleMatchSubscribed);
+      nextSocket.on('tournamentSubscribed', handleTournamentSubscribed);
+      nextSocket.on('subscriptionError', handleSubscriptionError);
+      nextSocket.on('scoreUpdated', handleMatchUpdate);
+      nextSocket.on('stateUpdated', handleMatchUpdate);
+      nextSocket.on('halfTime', rememberEvent('halfTime'));
+      nextSocket.on('halfTimeStateUpdated', handleMatchUpdate);
+      nextSocket.on('couponBetWon', rememberEvent('couponBetWon'));
+      nextSocket.on('couponBetLost', rememberEvent('couponBetLost'));
+      nextSocket.on('couponStatusUpdated', rememberEvent('couponStatusUpdated'));
+      nextSocket.connect();
+    };
+
+    const handleSessionCleared = () => {
+      disconnectSocket(true);
+    };
+    const handleSessionStarted = () => {
+      disconnectSocket(false);
+      connectSocket();
+    };
+
+    window.addEventListener(SESSION_CLEARED_EVENT, handleSessionCleared);
+    window.addEventListener(SESSION_STARTED_EVENT, handleSessionStarted);
+    connectSocket();
 
     return () => {
-      socketInstance.off('connect', sendActiveSubscriptions);
-      socketInstance.off('disconnect', handleDisconnect);
-      socketInstance.off('connect_error', handleConnectError);
-      socketInstance.off('matchSubscribed', handleMatchSubscribed);
-      socketInstance.off('tournamentSubscribed', handleTournamentSubscribed);
-      socketInstance.off('subscriptionError', handleSubscriptionError);
-      socketInstance.off('scoreUpdated', handleScoreUpdated);
-      socketInstance.off('stateUpdated', handleStateUpdated);
-      socketInstance.off('halfTime', handleHalfTime);
-      socketInstance.off('halfTimeStateUpdated', handleHalfTimeStateUpdated);
-      socketInstance.off('couponBetWon', handleCouponBetWon);
-      socketInstance.off('couponBetLost', handleCouponBetLost);
-      socketInstance.off('couponStatusUpdated', handleCouponStatusUpdated);
-      socketInstance.disconnect();
-      setIsConnected(false);
+      window.removeEventListener(SESSION_CLEARED_EVENT, handleSessionCleared);
+      window.removeEventListener(SESSION_STARTED_EVENT, handleSessionStarted);
+      disconnectSocket(false);
     };
   }, []);
 

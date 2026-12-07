@@ -1,10 +1,33 @@
 // api/endpoints/matches.ts — enrichi avec tournoiId
-import { UpdateMatchDTO } from '@/data/models/Match';
+import {
+  CreateMatchDTO,
+  UpdateHalfTimeDTO,
+  UpdateMatchDTO,
+  UpdateMatchPenaltyScoreDto,
+  UpdateStateDto,
+} from '@/data/models/Match';
 import api from '../config/axios';
+import { organizationTournamentPath } from './organizationTournament';
 
 const MATCHES_ENDPOINT = '/matchs';
 
 export const matchEndpoints = {
+  createOrganizationTournamentMatch: (
+    organizationId: string,
+    tournoiId: string,
+    data: Record<string, unknown>,
+  ) => api.post(organizationTournamentPath(organizationId, tournoiId, 'matchs'), data),
+
+  updateOrganizationTournamentMatch: (
+    organizationId: string,
+    tournoiId: string,
+    matchId: string,
+    data: Record<string, unknown>,
+  ) => api.patch(organizationTournamentPath(organizationId, tournoiId, 'matchs', matchId), data),
+
+  deleteOrganizationTournamentMatch: (organizationId: string, tournoiId: string, matchId: string) =>
+    api.delete(organizationTournamentPath(organizationId, tournoiId, 'matchs', matchId)),
+
   // Récupérer tous les matchs
   getAll: (params?: { tournoiId?: string }) =>
     api.get(MATCHES_ENDPOINT, { params }),
@@ -38,7 +61,7 @@ export const matchEndpoints = {
     api.get(`${MATCHES_ENDPOINT}/${id}`),
 
   // Créer un nouveau match
-  create: (matchData: any) =>
+  create: (matchData: CreateMatchDTO) =>
     api.post(MATCHES_ENDPOINT, matchData, {
       headers: { 'Content-Type': 'application/json' },
     }),
@@ -50,15 +73,15 @@ export const matchEndpoints = {
     }),
 
   // Changer l'état d'un match
-  updateState: (id: string, state: any, params?: { tournoiId?: string }) =>
+  updateState: (id: string, state: UpdateStateDto, params?: { tournoiId?: string }) =>
     api.patch(`${MATCHES_ENDPOINT}/state/${id}`, state, { params }),
 
   // Pénalités
-  updatePenaltyScores: (id: string, data: any) =>
+  updatePenaltyScores: (id: string, data: UpdateMatchPenaltyScoreDto) =>
     api.patch(`${MATCHES_ENDPOINT}/${id}/penalty-scores`, data),
 
   // Tirs aux buts
-  updateTirAuxButs: (id: string, data: any) =>
+  updateTirAuxButs: (id: string, data: UpdateMatchPenaltyScoreDto) =>
     api.patch(`${MATCHES_ENDPOINT}/${id}/tir-aux-buts`, data),
 
   // Supprimer un match
@@ -66,7 +89,7 @@ export const matchEndpoints = {
     api.delete(`${MATCHES_ENDPOINT}/${id}`, { params }),
 
   // Mi-temps (compat existant)
-  updateHalfTime: (data: any) =>
+  updateHalfTime: (data: UpdateHalfTimeDTO) =>
     api.patch(`${MATCHES_ENDPOINT}/halftime`, data),
 
   // Matchs par journée

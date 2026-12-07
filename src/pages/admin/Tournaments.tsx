@@ -14,6 +14,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useNavigate } from "react-router-dom";
 import { useTournament } from "@/contexts/TournamentContext";
+import { getTournamentPath } from "@/lib/tournamentRoutes";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 
@@ -35,9 +36,32 @@ import EditTournoiBetDialog from "./components/tournois/EditTournoiBetDialog";
 import MVPLeaderboard from "./components/tournois/MVPLeaderboard";
 import MVPVotesList from "./components/tournois/MVPVotesListe";
 
+const TournamentLogo = ({ name, logo }: { name: string; logo?: string | null }) => {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [logo]);
+
+  return (
+    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary/10">
+      {logo && !failed ? (
+        <img
+          src={logo}
+          alt={`Logo de ${name}`}
+          className="h-full w-full object-cover"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <Trophy className="h-8 w-8 text-primary" />
+      )}
+    </div>
+  );
+};
+
 const AdminTournois = () => {
   const navigate = useNavigate();
-  const { selectTournoi } = useTournament();
+  const { selectTournoi, organizations } = useTournament();
 
   // États pour les tournois
   const [tournois, setTournois] = useState<TournoiDisplay[]>([]);
@@ -357,18 +381,7 @@ const AdminTournois = () => {
                 <div key={tournoi.id} className="bg-white rounded-xl border border-gray-100 shadow-sm p-6 hover:shadow-md transition-shadow">
                   <div className="flex items-start justify-between mb-4">
                     <div className="flex items-center gap-4">
-                      {/* Logo */}
-                      {/* <div className="w-16 h-16 rounded-xl bg-primary/10 flex items-center justify-center overflow-hidden">
-                        {tournoi.logoUrl ? (
-                          <img 
-                            src={tournoi.logoUrl} 
-                            alt={tournoi.name}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <Trophy className="w-8 h-8 text-primary" />
-                        )}
-                      </div> */}
+                      <TournamentLogo name={tournoi.name} logo={tournoi.logoUrl ?? tournoi.logo} />
                       
                       {/* Infos */}
                       <div>
@@ -397,7 +410,7 @@ const AdminTournois = () => {
                         <DropdownMenuItem
                           onClick={() => {
                             selectTournoi(tournoi);
-                            navigate(`/admin/tournois/${tournoi.id}/dashboard`);
+                            navigate(getTournamentPath(tournoi, organizations));
                           }}
                         >
                           <Trophy className="w-4 h-4 mr-2 text-primary" />

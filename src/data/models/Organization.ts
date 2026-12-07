@@ -17,16 +17,26 @@ export interface Organization {
   updatedAt: string;
   membersCount?: number;
   tournoisCount?: number;
+  hasActiveOwner?: boolean;
   tournois?: Tournoi[];
   membershipRole?: OrganizationRole;
+  offer?: OrganizationOffer;
 }
+
+export type OrganizationOffer = 'FREE' | 'STANDARD' | 'VIP';
 
 export interface CreateOrganizationDTO {
   name: string;
   slug: string;
-  email: string;
   description?: string;
-  logo?: string;
+  logo?: File;
+}
+
+export interface UpdateOrganizationDTO {
+  name: string;
+  slug: string;
+  description?: string;
+  logo?: File;
 }
 
 export interface OrganizationMember {
@@ -41,6 +51,37 @@ export interface OrganizationMember {
     lastname?: string;
     phone?: string;
     avatar?: string;
+  };
+}
+
+export type AssignOrganizationOwnerInput =
+  | { email: string }
+  | {
+      newAccount: {
+        firstname: string;
+        lastname: string;
+        email: string;
+        phone?: string;
+        password?: string;
+      };
+    };
+
+export interface AssignOrganizationOwnerResponse {
+  organizationId: string;
+  member: {
+    id: string;
+    role: 'OWNER';
+    isActive: boolean;
+  };
+  account: {
+    id: string;
+    firstname: string;
+    lastname: string;
+    email: string;
+    phone: string | null;
+  };
+  credentials?: {
+    password: string;
   };
 }
 

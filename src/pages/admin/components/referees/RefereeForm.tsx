@@ -140,15 +140,18 @@ const RefereeForm = ({ isOpen, onClose, onSubmit, initialData, title }: RefereeF
               <label
                 htmlFor="avatar-upload"
                 className="absolute bottom-0 right-0 p-1.5 bg-[hsl(var(--primary))] text-white rounded-full cursor-pointer hover:bg-[hsl(var(--primary-hover))] transition-colors"
+                hidden={Boolean(initialData)}
               >
                 <Upload className="w-4 h-4" />
-                <input
-                  type="file"
-                  id="avatar-upload"
-                  accept="image/*"
-                  onChange={handleAvatarChange}
-                  className="hidden"
-                />
+                {!initialData && (
+                  <input
+                    type="file"
+                    id="avatar-upload"
+                    accept="image/*"
+                    onChange={handleAvatarChange}
+                    className="hidden"
+                  />
+                )}
               </label>
             </div>
           </div>

@@ -32,9 +32,9 @@ class InfoService {
     }
   }
 
-  async createInfo(formData: FormData): Promise<InfoDisplay> {
+  async createInfo(formData: FormData, tournoiId: string): Promise<InfoDisplay> {
     try {
-      const response = await infoEndpoints.create(formData);
+      const response = await infoEndpoints.create(formData, tournoiId);
       const info: Info = response.data.data || response.data;
       return transformInfoForDisplay(info);
     } catch (error) {
@@ -55,7 +55,7 @@ class InfoService {
       if (!formData.has('id')) {
         formData.append('id', id);
       }
-      const response = await infoEndpoints.update(formData);
+      const response = await infoEndpoints.update(formData, id);
       const info: Info = response.data.data || response.data;
       return transformInfoForDisplay(info);
     } catch (error) {

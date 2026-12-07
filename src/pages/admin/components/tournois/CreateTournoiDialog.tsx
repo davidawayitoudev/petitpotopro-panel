@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Trophy } from "lucide-react";
 import { toast } from "sonner";
 import tournoiService from "@/api/services/tournoiService";
+import organizationService from "@/api/services/organizationService";
 
 interface CreateTournoiDialogProps {
   // Compat legacy (isOpen) + nouvelle prop open
@@ -34,7 +35,12 @@ export const CreateTournoiDialog = ({
     name: "",
     editionName: "",
     edition: 1,
+    annee: "",
+    slug: "",
+    ticketsEnabled: false,
+    bettingEnabled: false,
   });
+  const [logo, setLogo] = useState<File | null>(null);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -42,25 +48,47 @@ export const CreateTournoiDialog = ({
   };
 
   const handleSubmit = async () => {
-    if (!formData.name.trim()) {
+    if (!formData.name.trim() || (!organizationId && !formData.editionName.trim())) {
       toast.error("Le nom du tournoi est requis");
       return;
     }
 
     setLoading(true);
     try {
-      await tournoiService.createTournoi({
-        name: formData.name.trim(),
-        editionName: formData.editionName.trim() || undefined,
-        edition: formData.edition,
-        organizationId: organizationId,
-      });
+      if (organizationId) {
+        await organizationService.createTournoi(organizationId, {
+          name: formData.name.trim(),
+          editionName: formData.editionName.trim() || undefined,
+          edition: formData.edition,
+          slug: formData.slug.trim() || undefined,
+          ticketsEnabled: formData.ticketsEnabled,
+          bettingEnabled: formData.bettingEnabled,
+          logo: logo ?? undefined,
+        });
+      } else {
+        await tournoiService.createTournoi({
+          name: formData.name.trim(),
+          editionName: formData.editionName.trim(),
+          edition: formData.edition,
+          annee: formData.annee ? new Date(`${formData.annee}T00:00:00.000Z`).toISOString() : undefined,
+          logo: logo ?? undefined,
+        });
+      }
 
       toast.success("Tournoi créé avec succès");
       onSuccess();
 
       // Réinitialisation
-      setFormData({ name: "", editionName: "", edition: 1 });
+      setFormData({
+        name: "",
+        editionName: "",
+        edition: 1,
+        annee: "",
+        slug: "",
+        ticketsEnabled: false,
+        bettingEnabled: false,
+      });
+      setLogo(null);
     } catch (error: any) {
       console.error("Erreur lors de la création:", error);
       const errorMessage = error.response?.data?.message
@@ -109,13 +137,16 @@ export const CreateTournoiDialog = ({
           {/* Édition */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
-              <Label htmlFor="editionName">Nom de l'édition</Label>
+              <Label htmlFor="editionName">
+                Nom de l'édition {!organizationId && "*"}
+              </Label>
               <Input
                 id="editionName"
                 name="editionName"
                 value={formData.editionName}
                 onChange={handleInputChange}
                 placeholder="Ex: Edition Delta"
+                required={!organizationId}
               />
             </div>
             <div className="space-y-2">
@@ -130,13 +161,69 @@ export const CreateTournoiDialog = ({
               />
             </div>
           </div>
+          {!organizationId && (
+            <div className="space-y-2">
+              <Label htmlFor="annee">Année du tournoi</Label>
+              <Input
+                id="annee"
+                type="date"
+                value={formData.annee}
+                onChange={(event) => setFormData((previous) => ({ ...previous, annee: event.target.value }))}
+              />
+            </div>
+          )}
+          {organizationId && (
+            <>
+              <div className="space-y-2">
+                <Label htmlFor="slug">Identifiant URL</Label>
+                <Input
+                  id="slug"
+                  value={formData.slug}
+                  onChange={(event) => setFormData((previous) => ({ ...previous, slug: event.target.value }))}
+                  placeholder="tournoi-2026"
+                  pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+                />
+              </div>
+              <div className="flex flex-wrap gap-6">
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={formData.ticketsEnabled}
+                    onChange={(event) => setFormData((previous) => ({ ...previous, ticketsEnabled: event.target.checked }))}
+                  />
+                  Activer la billetterie
+                </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={formData.bettingEnabled}
+                    onChange={(event) => setFormData((previous) => ({ ...previous, bettingEnabled: event.target.checked }))}
+                  />
+                  Activer les paris
+                </label>
+              </div>
+            </>
+          )}
+          <div className="space-y-2">
+            <Label htmlFor="tournament-logo">Logo du tournoi</Label>
+            <Input
+              id="tournament-logo"
+              type="file"
+              accept="image/*"
+              onChange={(event) => setLogo(event.target.files?.[0] ?? null)}
+            />
+            {logo && <p className="text-xs text-muted-foreground">{logo.name}</p>}
+          </div>
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             Annuler
           </Button>
-          <Button onClick={handleSubmit} disabled={loading}>
+          <Button
+            onClick={handleSubmit}
+            disabled={loading || !formData.name.trim() || (!organizationId && !formData.editionName.trim())}
+          >
             {loading ? "Création..." : "Créer le tournoi"}
           </Button>
         </DialogFooter>

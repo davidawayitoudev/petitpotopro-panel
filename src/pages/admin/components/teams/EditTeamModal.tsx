@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { X, Camera, Upload, Loader2 } from "lucide-react";
+import { X, Loader2 } from "lucide-react";
 import { TeamDisplay } from "@/data/models/Team";
 
 interface EditTeamModalProps {
@@ -11,34 +11,21 @@ interface EditTeamModalProps {
 
 const EditTeamModal = ({ isOpen, onClose, onSubmit, team }: EditTeamModalProps) => {
   const [name, setName] = useState("");
-  const [logoFile, setLogoFile] = useState<File | null>(null);
-  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [coach, setCoach] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (team) {
       setName(team.name);
-      setLogoPreview(team.logo || team.logoUrl || null);
-      setLogoFile(null);
+      setCoach(team.coach || "");
     }
   }, [team]);
 
   if (!isOpen || !team) return null;
 
-  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setLogoFile(file);
-      const reader = new FileReader();
-      reader.onloadend = () => setLogoPreview(reader.result as string);
-      reader.readAsDataURL(file);
-    }
-  };
-
   const resetForm = () => {
     setName(team.name);
-    setLogoPreview(team.logo || team.logoUrl || null);
-    setLogoFile(null);
+    setCoach(team.coach || "");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -47,7 +34,7 @@ const EditTeamModal = ({ isOpen, onClose, onSubmit, team }: EditTeamModalProps) 
     try {
       const formDataToSend = new FormData();
       formDataToSend.append('name', name);
-      if (logoFile) formDataToSend.append('logo', logoFile);
+      formDataToSend.append('coach', coach);
       await onSubmit(formDataToSend);
       resetForm();
       onClose();
@@ -74,36 +61,6 @@ const EditTeamModal = ({ isOpen, onClose, onSubmit, team }: EditTeamModalProps) 
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Logo upload */}
-          <div className="flex justify-center mb-4">
-            <div className="relative">
-              <div className="w-24 h-24 rounded-xl bg-gray-100 border-2 border-dashed border-gray-300 flex items-center justify-center overflow-hidden">
-                {logoPreview ? (
-                  <img
-                    src={logoPreview}
-                    alt="Logo"
-                    className="w-full h-full object-cover"
-                    onError={() => setLogoPreview(null)}
-                  />
-                ) : (
-                  <Camera className="w-8 h-8 text-gray-400" />
-                )}
-              </div>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleLogoChange}
-                className="absolute inset-0 opacity-0 cursor-pointer"
-              />
-              <button
-                type="button"
-                className="absolute -bottom-2 -right-2 p-1.5 bg-[hsl(var(--primary))] text-white rounded-full hover:bg-[hsl(var(--primary-hover))] transition-colors"
-              >
-                <Upload className="w-3 h-3" />
-              </button>
-            </div>
-          </div>
-
           {/* Nom de l'équipe */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -116,6 +73,17 @@ const EditTeamModal = ({ isOpen, onClose, onSubmit, team }: EditTeamModalProps) 
               required
               className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:outline-none focus:border-[hsl(var(--primary))]"
               placeholder="Ex: ESPERANCE FC"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Entraîneur</label>
+            <input
+              type="text"
+              value={coach}
+              onChange={(e) => setCoach(e.target.value)}
+              className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:outline-none focus:border-[hsl(var(--primary))]"
+              placeholder="Ex: Jean Dupont"
             />
           </div>
 

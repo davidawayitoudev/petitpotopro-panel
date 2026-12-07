@@ -1,7 +1,7 @@
 // pages/admin/OrganizationDetail.tsx
 // Détail d'une organisation : infos, solde, tournois et membres
-import React, { useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   ChevronRight,
@@ -11,17 +11,22 @@ import {
   UserRound,
   Users,
   Wallet,
+  Pencil,
 } from 'lucide-react';
 import {
   useOrganizationById,
   useOrganizationBalance,
   useOrganizationMembers,
   useOrganizationTournois,
+  useUpdateOrganization,
 } from '@/hooks/useAdminQueries';
 import { useTournament } from '@/contexts/TournamentContext';
 import { useAdminAuth } from '@/contexts/AdminAuthContext';
+import { useOrganizationRoute } from '@/hooks/useOrganizationRoute';
+import { getTournamentPath } from '@/lib/tournamentRoutes';
+import { slugifyRouteSegment } from '@/lib/organizationRoutes';
 import { TournoiDisplay } from '@/data/models/Tournoi';
-import { OrganizationMember } from '@/data/models/Organization';
+import { OrganizationMember, UpdateOrganizationDTO } from '@/data/models/Organization';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -30,6 +35,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { CreateTournoiDialog } from './components/tournois/CreateTournoiDialog';
 import { cn } from '@/lib/utils';
+import { EditOrganizationDialog } from './components/organizations/EditOrganizationDialog';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -65,24 +71,49 @@ const getMemberName = (member: OrganizationMember): string =>
 const formatMoney = (amount: number | string | undefined) =>
   amount === undefined ? '—' : `${Number(amount).toLocaleString('fr-FR')} FCFA`;
 
+const OrganizationLogo: React.FC<{ name: string; logo?: string }> = ({ name, logo }) => {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [logo]);
+
+  return (
+    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-primary/10 text-xl font-semibold text-primary">
+      {logo && !failed ? (
+        <img
+          src={logo}
+          alt={`Logo de ${name}`}
+          className="h-full w-full object-cover"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <span aria-hidden="true">{getInitials(name)}</span>
+      )}
+    </div>
+  );
+};
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 const OrganizationDetail: React.FC = () => {
-  const { orgId } = useParams<{ orgId: string }>();
   const navigate = useNavigate();
   const { role } = useAdminAuth();
+  const { organization, organizationId: orgId, loadingOrganizations } = useOrganizationRoute();
   const {
     activeOrganization,
-    organizations: accessibleOrganizations,
-    loadingOrganizations,
     selectOrganization,
     selectTournoi,
     refreshTournois,
+    refreshOrganizations,
   } = useTournament();
   const [showCreateTournoi, setShowCreateTournoi] = useState(false);
+  const [showEditOrganization, setShowEditOrganization] = useState(false);
+  const updateOrganization = useUpdateOrganization();
 
-  const canReadOrganization = role === 'SUPER_ADMIN'
-    || accessibleOrganizations.some((organization) => organization.id === orgId);
+  const canReadOrganization = Boolean(orgId) && (
+    role === 'SUPER_ADMIN' || organization?.id === orgId
+  );
   const queryOrgId = canReadOrganization ? orgId : undefined;
   const { data: org, isLoading: loadingOrg } = useOrganizationById(queryOrgId);
   const { data: members, isLoading: loadingMembers, refetch: refetchMembers } = useOrganizationMembers(queryOrgId);
@@ -91,7 +122,6 @@ const OrganizationDetail: React.FC = () => {
 
   const handleSelectTournoi = (tournoi: TournoiDisplay) => {
     if (role === 'SUPER_ADMIN' && activeOrganization?.id !== orgId) {
-      const organization = accessibleOrganizations.find((item) => item.id === orgId);
       if (organization) {
         selectOrganization(organization);
         navigate('/admin/tournois');
@@ -99,7 +129,7 @@ const OrganizationDetail: React.FC = () => {
       return;
     }
     selectTournoi(tournoi as TournoiDisplay);
-    navigate(`/admin/tournois/${tournoi.id}/dashboard`);
+    navigate(getTournamentPath(tournoi, organization ? [organization] : [], 'dashboard', organization));
   };
 
   const handleCreateTournoiSuccess = async () => {
@@ -109,9 +139,28 @@ const OrganizationDetail: React.FC = () => {
     toast.success('Tournoi créé avec succès');
   };
 
+  const handleUpdateOrganization = async (data: UpdateOrganizationDTO) => {
+    if (!orgId) return;
+    try {
+      const updatedOrganization = await updateOrganization.mutateAsync({ organizationId: orgId, data });
+      setShowEditOrganization(false);
+      toast.success('Les informations de l’organisation ont été mises à jour.');
+      try {
+        await refreshOrganizations();
+      } catch {
+        toast.error('Les modifications sont enregistrées, mais la liste des organisations n’a pas pu être actualisée.');
+        return;
+      }
+      const updatedSlug = updatedOrganization.slug ?? data.slug;
+      navigate(`/admin/organisations/${encodeURIComponent(slugifyRouteSegment(updatedSlug))}`, { replace: true });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Impossible de modifier l’organisation.');
+    }
+  };
+
   // ── États de garde ──
 
-  if (role === 'ORGANISATION' && loadingOrganizations) {
+  if (loadingOrganizations) {
     return <div className="space-y-6"><Skeleton className="h-8 w-48" /><Skeleton className="h-24 w-full" /></div>;
   }
 
@@ -151,6 +200,24 @@ const OrganizationDetail: React.FC = () => {
   }
 
   const suspended = org.status?.toUpperCase() === 'SUSPENDED' || Boolean(org.isSuspended);
+  const canEditOrganization = role === 'SUPER_ADMIN'
+    || (
+      role === 'ORGANISATION'
+      && activeOrganization?.id === orgId
+      && ['OWNER', 'ADMIN'].includes(activeOrganization.membershipRole ?? '')
+    );
+  const createdAt = new Date(org.createdAt);
+  const createdAtLabel = Number.isNaN(createdAt.getTime())
+    ? undefined
+    : createdAt.toLocaleDateString('fr-FR');
+  const organizationDetails = [
+    { label: 'E-mail', value: org.email },
+    { label: 'Téléphone', value: org.phone },
+    { label: 'Adresse', value: org.address },
+    { label: 'Site web', value: org.website },
+    { label: 'Identifiant', value: org.slug },
+    { label: 'Créée le', value: createdAtLabel },
+  ];
 
   return (
     <div className="space-y-6">
@@ -163,12 +230,7 @@ const OrganizationDetail: React.FC = () => {
       {/* En-tête */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-center gap-4">
-          <div
-            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-xl font-semibold text-primary"
-            aria-hidden="true"
-          >
-            {getInitials(org.name)}
-          </div>
+          <OrganizationLogo name={org.name} logo={org.logo} />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="truncate text-2xl font-bold tracking-tight">{org.name}</h1>
@@ -188,12 +250,32 @@ const OrganizationDetail: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
+          {canEditOrganization && (
+            <Button size="sm" variant="outline" onClick={() => setShowEditOrganization(true)}>
+              <Pencil className="mr-2 h-4 w-4" />
+              Modifier
+            </Button>
+          )}
           <Button size="sm" onClick={() => setShowCreateTournoi(true)}>
             <PlusCircle className="mr-2 h-4 w-4" />
             Créer un tournoi
           </Button>
         </div>
       </div>
+
+      <Card>
+        <CardContent className="p-5">
+          <h2 className="font-semibold">Informations de l’organisation</h2>
+          <dl className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {organizationDetails.map(({ label, value }) => (
+              <div key={label} className="min-w-0 rounded-lg bg-muted/50 px-4 py-3">
+                <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</dt>
+                <dd className="mt-1 break-words text-sm font-medium">{value || 'Non renseigné'}</dd>
+              </div>
+            ))}
+          </dl>
+        </CardContent>
+      </Card>
 
       {/* Solde */}
       <Card>
@@ -381,6 +463,14 @@ const OrganizationDetail: React.FC = () => {
           onSuccess={handleCreateTournoiSuccess}
         />
       )}
+
+      <EditOrganizationDialog
+        organization={org}
+        open={showEditOrganization}
+        onOpenChange={setShowEditOrganization}
+        onSave={(data) => void handleUpdateOrganization(data)}
+        saving={updateOrganization.isPending}
+      />
     </div>
   );
 };

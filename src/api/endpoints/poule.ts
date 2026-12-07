@@ -1,9 +1,26 @@
 // api/endpoints/poule.ts — enrichi avec tournoiId
 import api from '../config/axios';
+import { organizationTournamentPath } from './organizationTournament';
 
 const POULE_ENDPOINT = '/poules';
 
 export const pouleEndpoints = {
+  createOrganizationTournamentPoule: (
+    organizationId: string,
+    tournoiId: string,
+    data: { name: string; equipes: string[] },
+  ) => api.post(organizationTournamentPath(organizationId, tournoiId, 'poules'), data),
+
+  updateOrganizationTournamentPoule: (
+    organizationId: string,
+    tournoiId: string,
+    pouleId: string,
+    data: { id: string; name?: string; equipes?: string[] },
+  ) => api.patch(organizationTournamentPath(organizationId, tournoiId, 'poules', pouleId), data),
+
+  deleteOrganizationTournamentPoule: (organizationId: string, tournoiId: string, pouleId: string) =>
+    api.delete(organizationTournamentPath(organizationId, tournoiId, 'poules', pouleId)),
+
   // Récupérer toutes les poules
   getAll: (params?: { tournoiId?: string }) =>
     api.get(POULE_ENDPOINT, { params }),

@@ -2,6 +2,7 @@
 import api from '../config/axios';
 import { PaginationQuery } from '@/data/models/Pagination';
 import { Team } from '@/data/models/Team';
+import { organizationTournamentPath } from './organizationTournament';
 
 const TEAMS_ENDPOINT = '/teams';
 type TeamListQuery = Partial<PaginationQuery>;
@@ -24,6 +25,30 @@ export const teamEndpoints = {
     api.post(TEAMS_ENDPOINT, teamData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     }),
+
+  createForOrganizationTournament: (
+    organizationId: string,
+    tournoiId: string,
+    teamData: Record<string, unknown> | FormData,
+  ) =>
+    api.post(
+      organizationTournamentPath(organizationId, tournoiId, 'equipes'),
+      teamData,
+      teamData instanceof FormData
+        ? { headers: { 'Content-Type': 'multipart/form-data' } }
+        : undefined,
+    ),
+
+  updateOrganizationTournamentTeam: (
+    organizationId: string,
+    tournoiId: string,
+    teamId: string,
+    data: Record<string, unknown>,
+  ) =>
+    api.patch(organizationTournamentPath(organizationId, tournoiId, 'equipes', teamId), data),
+
+  deleteOrganizationTournamentTeam: (organizationId: string, tournoiId: string, teamId: string) =>
+    api.delete(organizationTournamentPath(organizationId, tournoiId, 'equipes', teamId)),
 
   // Mettre à jour une équipe
   update: (teamData: FormData) =>

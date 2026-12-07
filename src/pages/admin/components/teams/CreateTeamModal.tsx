@@ -4,11 +4,18 @@ import { X, Camera, Upload, Loader2 } from "lucide-react";
 interface CreateTeamModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (formData: FormData) => Promise<void>;
+  onSubmit: (team: {
+    name: string;
+    coach: string;
+    commune: string;
+    logo?: File;
+  }) => Promise<void>;
 }
 
 const CreateTeamModal = ({ isOpen, onClose, onSubmit }: CreateTeamModalProps) => {
   const [name, setName] = useState("");
+  const [coach, setCoach] = useState("");
+  const [commune, setCommune] = useState("");
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -27,6 +34,8 @@ const CreateTeamModal = ({ isOpen, onClose, onSubmit }: CreateTeamModalProps) =>
 
   const resetForm = () => {
     setName("");
+    setCoach("");
+    setCommune("");
     setLogoFile(null);
     setLogoPreview(null);
   };
@@ -35,10 +44,12 @@ const CreateTeamModal = ({ isOpen, onClose, onSubmit }: CreateTeamModalProps) =>
     e.preventDefault();
     setSubmitting(true);
     try {
-      const formDataToSend = new FormData();
-      formDataToSend.append('name', name);
-      if (logoFile) formDataToSend.append('logo', logoFile);
-      await onSubmit(formDataToSend);
+      await onSubmit({
+        name: name.trim(),
+        coach: coach.trim(),
+        commune: commune.trim(),
+        logo: logoFile ?? undefined,
+      });
       resetForm();
       onClose();
     } catch (error) {
@@ -55,7 +66,7 @@ const CreateTeamModal = ({ isOpen, onClose, onSubmit }: CreateTeamModalProps) =>
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-xl max-w-md w-full p-6">
+      <div className="bg-white rounded-xl max-w-2xl max-h-[90vh] w-full p-6 overflow-y-auto">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-bold text-[#1E293B]">Ajouter une équipe</h2>
           <button onClick={handleClose} className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
@@ -63,9 +74,9 @@ const CreateTeamModal = ({ isOpen, onClose, onSubmit }: CreateTeamModalProps) =>
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-5">
           {/* Logo upload */}
-          <div className="flex justify-center mb-4">
+          <div className="flex justify-center">
             <div className="relative">
               <div className="w-24 h-24 rounded-xl bg-gray-100 border-2 border-dashed border-gray-300 flex items-center justify-center overflow-hidden">
                 {logoPreview ? (
@@ -90,18 +101,42 @@ const CreateTeamModal = ({ isOpen, onClose, onSubmit }: CreateTeamModalProps) =>
           </div>
 
           {/* Nom de l'équipe */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Nom de l'équipe *
-            </label>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-              className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:outline-none focus:border-[hsl(var(--primary))]"
-              placeholder="Ex: ESPERANCE FC"
-            />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Nom de l'équipe *
+              </label>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:outline-none focus:border-[hsl(var(--primary))]"
+                placeholder="Ex: ESPERANCE FC"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Entraîneur</label>
+              <input
+                type="text"
+                value={coach}
+                onChange={(e) => setCoach(e.target.value)}
+                className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:outline-none focus:border-[hsl(var(--primary))]"
+                placeholder="Ex: Jean Dupont"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Commune</label>
+              <input
+                type="text"
+                value={commune}
+                onChange={(e) => setCommune(e.target.value)}
+                className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:outline-none focus:border-[hsl(var(--primary))]"
+                placeholder="Ex: Lomé"
+              />
+            </div>
           </div>
 
           <div className="flex justify-end gap-3 mt-6">

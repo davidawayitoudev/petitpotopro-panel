@@ -1,5 +1,6 @@
 import { UpdateBetDTO } from '@/data/models/Bet';
 import api from '../config/axios';
+import { organizationTournamentPath } from './organizationTournament';
 
 const BETS_ENDPOINT = '/bets';
 
@@ -30,6 +31,17 @@ export const betEndpoints = {
     create: (betData: BetApiPayload) => api.post(BETS_ENDPOINT, betData, {
         headers: { 'Content-Type': 'application/json' }
     }),
+
+    createForOrganizationMatch: (
+        organizationId: string,
+        tournoiId: string,
+        matchId: string,
+        betData: Omit<BetApiPayload, 'matchId' | 'competitionId'>,
+    ) => api.post(
+        organizationTournamentPath(organizationId, tournoiId, 'matchs', matchId, 'bets'),
+        betData,
+        { headers: { 'Content-Type': 'application/json' } },
+    ),
     
     // Mettre à jour un bet
     update: (betData: UpdateBetDTO) => api.patch(BETS_ENDPOINT, betData, {

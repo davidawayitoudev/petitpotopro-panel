@@ -1,7 +1,7 @@
 // pages/admin/TournamentDashboard.tsx
 // Tableau de bord d'un tournoi. Toutes les stats sont isolées au tournoi actif.
 import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   Trophy, Users, Swords, Grid3x3, ArrowLeft,
   TrendingUp, CircleDot, CalendarDays, ShieldCheck,
@@ -13,41 +13,11 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { StatCard, StatsGrid } from '@/components/admin/StatCard';
 import { TournoiDisplay } from '@/data/models/Tournoi';
 import { MatchState } from '@/data/models/Match';
+import { getTournamentPath, getTournamentRouteKey } from '@/lib/tournamentRoutes';
 import competitionAdminService from '@/api/services/competitionAdminService';
-
-// ─── Stat card ────────────────────────────────────────────────────────────────
-
-interface StatCardProps {
-  title: string;
-  value: number | string;
-  icon: React.ReactNode;
-  description?: string;
-  loading?: boolean;
-}
-
-const StatCard: React.FC<StatCardProps> = ({ title, value, icon, description, loading }) => (
-  <Card>
-    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-      <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
-      <div className="text-primary">{icon}</div>
-    </CardHeader>
-    <CardContent>
-      {loading ? (
-        <>
-          <Skeleton className="h-8 w-16 mb-1" />
-          <Skeleton className="h-3 w-24" />
-        </>
-      ) : (
-        <>
-          <p className="text-2xl font-bold">{value}</p>
-          {description && <p className="text-xs text-muted-foreground mt-1">{description}</p>}
-        </>
-      )}
-    </CardContent>
-  </Card>
-);
 
 // ─── Chip statut tournoi ─────────────────────────────────────────────────────
 
@@ -68,7 +38,7 @@ const toDateTimeLocal = (value?: string | null): string => {
     .slice(0, 16);
 };
 
-const TournamentInviteSection: React.FC<{ tournamentId?: string; organizationId?: string; tournamentName?: string; navigate: (path: string) => void; }> = ({ tournamentId, organizationId, tournamentName, navigate }) => {
+const TournamentInviteSection: React.FC<{ tournamentId?: string; organizationId?: string; tournamentName?: string; tournamentRouteKey: string; navigate: (path: string) => void; }> = ({ tournamentId, organizationId, tournamentName, tournamentRouteKey, navigate }) => {
   const [invite, setInvite] = useState<{ id?: string; token?: string; isActive?: boolean; expiresAt?: string | null; maxRequests?: number | null; requestCount?: number } | null>(null);
   const [expiresAt, setExpiresAt] = useState('');
   const [maxRequests, setMaxRequests] = useState('');
@@ -209,7 +179,7 @@ const TournamentInviteSection: React.FC<{ tournamentId?: string; organizationId?
 
         <div className="flex flex-wrap gap-2">
           <Button onClick={saveInvite} disabled={loading || !organizationId || !tournamentId || !invite}>Enregistrer</Button>
-          <Button variant="outline" onClick={() => navigate(`/admin/registration-requests?tournamentId=${encodeURIComponent(tournamentId ?? '')}`)}>
+          <Button variant="outline" disabled={!tournamentRouteKey} onClick={() => navigate(`/admin/registration-requests?tournament=${encodeURIComponent(tournamentRouteKey)}`)}>
             Voir les demandes
           </Button>
           <Button
@@ -225,31 +195,16 @@ const TournamentInviteSection: React.FC<{ tournamentId?: string; organizationId?
 };
 
 const TournamentDashboard: React.FC = () => {
-  const { tournoiId } = useParams<{ tournoiId: string }>();
   const navigate = useNavigate();
-  const { activeOrganization, activeTournoi, tournois, selectTournoi } = useTournament();
+  const { activeOrganization, activeTournoi, organizations } = useTournament();
+  const tournoiId = activeTournoi?.id;
+  const currentTournoi: TournoiDisplay | null = activeTournoi;
 
-  // Synchroniser le contexte avec le paramètre URL
-  useEffect(() => {
-    if (tournoiId && activeTournoi?.id !== tournoiId) {
-      const found = tournois.find((t) => t.id === tournoiId);
-      if (found) {
-        selectTournoi(found);
-      } else if (tournois.length > 0) {
-        // Tournoi inaccessible → rediriger vers la sélection
-        navigate('/admin/tournois', { replace: true });
-      }
-    }
-  }, [tournoiId, activeTournoi, tournois, selectTournoi, navigate]);
-
-  const currentTournoi: TournoiDisplay | null = activeTournoi?.id === tournoiId
-    ? activeTournoi
-    : (tournois.find((t) => t.id === tournoiId) ?? null);
-
-  const { data: teams, isLoading: loadingTeams } = useTeams(tournoiId);
-  const { data: players, isLoading: loadingPlayers } = usePlayers(tournoiId);
-  const { data: matches, isLoading: loadingMatches } = useMatches(tournoiId);
-  const { data: referees, isLoading: loadingReferees } = useReferees(tournoiId);
+  const organizationId = currentTournoi?.organizationId || currentTournoi?.organization?.id || activeOrganization?.id;
+  const { data: teams, isLoading: loadingTeams } = useTeams(tournoiId, organizationId);
+  const { data: players, isLoading: loadingPlayers } = usePlayers(tournoiId, false, organizationId);
+  const { data: matches, isLoading: loadingMatches } = useMatches(tournoiId, organizationId);
+  const { data: referees, isLoading: loadingReferees } = useReferees(tournoiId, organizationId);
 
   const liveMatches = matches?.filter((match) => match.etat === MatchState.EN_COURS || match.isLive) ?? [];
   const upcomingMatches = matches?.filter((match) => match.etat === MatchState.A_VENIR) ?? [];
@@ -285,41 +240,46 @@ const TournamentDashboard: React.FC = () => {
       </div>
 
       {/* Statistiques principales */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <StatsGrid>
         <StatCard
-          title="Équipes"
+          label="Équipes"
           value={teams?.length ?? 0}
           icon={<ShieldCheck className="h-5 w-5" />}
+          accentClassName="text-primary bg-primary/10"
           description="inscrites au tournoi"
           loading={loadingTeams}
         />
         <StatCard
-          title="Joueurs"
+          label="Joueurs"
           value={players?.length ?? 0}
           icon={<Users className="h-5 w-5" />}
+          accentClassName="text-blue-600 bg-blue-50"
           description="inscrits"
           loading={loadingPlayers}
         />
         <StatCard
-          title="Matchs"
+          label="Matchs"
           value={matches?.length ?? 0}
           icon={<Swords className="h-5 w-5" />}
+          accentClassName="text-amber-600 bg-amber-50"
           description={`${finishedMatches.length} terminé(s) · ${upcomingMatches.length} à venir`}
           loading={loadingMatches}
         />
         <StatCard
-          title="Arbitres"
+          label="Arbitres"
           value={referees?.length ?? 0}
           icon={<TrendingUp className="h-5 w-5" />}
+          accentClassName="text-violet-600 bg-violet-50"
           description="disponibles"
           loading={loadingReferees}
         />
-      </div>
+      </StatsGrid>
 
       <TournamentInviteSection
         tournamentId={tournoiId}
         organizationId={activeOrganization?.id}
         tournamentName={currentTournoi?.name}
+        tournamentRouteKey={currentTournoi ? getTournamentRouteKey(currentTournoi, organizations, activeOrganization) : ''}
         navigate={navigate}
       />
 
@@ -416,7 +376,7 @@ const TournamentDashboard: React.FC = () => {
             <Card
               key={path}
               className="cursor-pointer hover:border-primary/50 hover:bg-accent/50 transition-colors"
-              onClick={() => navigate(`/admin/tournois/${tournoiId}/${path}`)}
+              onClick={() => currentTournoi && navigate(getTournamentPath(currentTournoi, organizations, path, activeOrganization))}
             >
               <CardContent className="flex flex-col items-center justify-center p-4 gap-2">
                 <Icon className="h-6 w-6 text-primary" />

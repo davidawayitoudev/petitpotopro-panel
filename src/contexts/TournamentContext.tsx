@@ -6,6 +6,7 @@ import tournoiService from '@/api/services/tournoiService';
 import organizationService from '@/api/services/organizationService';
 import { useAdminAuth } from '@/contexts/AdminAuthContext';
 import { useTournamentStore } from '@/stores/tournamentStore';
+import { getSessionGeneration, isCurrentSession, SESSION_CLEARED_EVENT } from '@/session/session';
 
 interface TournamentContextType {
   activeOrganization: Organization | null;
@@ -74,9 +75,13 @@ export const TournamentProvider: React.FC<React.PropsWithChildren> = ({ children
   );
 
   const refreshOrganizations = useCallback(async () => {
+    const requestGeneration = getSessionGeneration();
     if (!admin || !role) {
       setOrganizations([]);
+      setTournois([]);
       setLoadingOrganizations(false);
+      setLoadingTournois(false);
+      setError(null);
       return;
     }
     setLoadingOrganizations(true);
@@ -85,6 +90,7 @@ export const TournamentProvider: React.FC<React.PropsWithChildren> = ({ children
       const results = role === 'SUPER_ADMIN'
         ? await organizationService.getAllOrganizations()
         : await organizationService.getMyOrganizations();
+      if (!isCurrentSession(requestGeneration)) return;
       setOrganizations(results);
 
       const restored = results.find((organization) => organization.id === storedOrganizationId);
@@ -105,19 +111,21 @@ export const TournamentProvider: React.FC<React.PropsWithChildren> = ({ children
         setLoadingTournois(true);
       }
     } catch (cause) {
+      if (!isCurrentSession(requestGeneration)) return;
       setError(cause instanceof Error ? cause.message : 'Erreur lors du chargement des organisations.');
       setOrganizations([]);
       throw cause;
     } finally {
-      setLoadingOrganizations(false);
+      if (isCurrentSession(requestGeneration)) setLoadingOrganizations(false);
     }
   }, [admin, clearTournamentQueries, role, storedOrganizationId, storeSelectOrganization]);
 
   const refreshTournois = useCallback(async () => {
+    const requestGeneration = getSessionGeneration();
     const generation = ++tournamentLoadGeneration.current;
     if (!activeOrganization) {
       setTournois([]);
-      storeSelectTournament(null);
+      if (useTournamentStore.getState().activeTournamentId !== null) storeSelectTournament(null);
       setLoadingTournois(false);
       return;
     }
@@ -125,7 +133,7 @@ export const TournamentProvider: React.FC<React.PropsWithChildren> = ({ children
     setError(null);
     try {
       const results = await organizationService.getOrganizationTournois(activeOrganization.id);
-      if (generation !== tournamentLoadGeneration.current) return;
+      if (generation !== tournamentLoadGeneration.current || !isCurrentSession(requestGeneration)) return;
       const formatted = results.map((tournament) => tournoiService.formatForDisplay(tournament));
       setTournois(formatted);
 
@@ -133,11 +141,11 @@ export const TournamentProvider: React.FC<React.PropsWithChildren> = ({ children
       const nextTournament = restored ?? (role === 'ORGANISATION' ? chooseDefaultTournament(formatted) : null);
       storeSelectTournament(nextTournament?.id ?? null);
     } catch (cause) {
-      if (generation !== tournamentLoadGeneration.current) return;
+      if (generation !== tournamentLoadGeneration.current || !isCurrentSession(requestGeneration)) return;
       setError(cause instanceof Error ? cause.message : 'Erreur lors du chargement des tournois.');
       throw cause;
     } finally {
-      if (generation === tournamentLoadGeneration.current) setLoadingTournois(false);
+      if (generation === tournamentLoadGeneration.current && isCurrentSession(requestGeneration)) setLoadingTournois(false);
     }
   }, [activeOrganization, role, storeSelectTournament]);
 
@@ -159,6 +167,19 @@ export const TournamentProvider: React.FC<React.PropsWithChildren> = ({ children
   }, [clearTournamentQueries, tournois, storeSelectTournament]);
 
   useEffect(() => {
+    const clearSessionData = () => {
+      tournamentLoadGeneration.current += 1;
+      setOrganizations([]);
+      setTournois([]);
+      setLoadingOrganizations(false);
+      setLoadingTournois(false);
+      setError(null);
+    };
+    window.addEventListener(SESSION_CLEARED_EVENT, clearSessionData);
+    return () => window.removeEventListener(SESSION_CLEARED_EVENT, clearSessionData);
+  }, []);
+
+  useEffect(() => {
     void refreshOrganizations().catch((cause: unknown) => {
       console.error('Impossible de charger les organisations autorisées:', cause);
     });
@@ -167,7 +188,7 @@ export const TournamentProvider: React.FC<React.PropsWithChildren> = ({ children
   useEffect(() => {
     if (!activeOrganization) {
       setTournois([]);
-      storeSelectTournament(null);
+      if (useTournamentStore.getState().activeTournamentId !== null) storeSelectTournament(null);
       return;
     }
     void refreshTournois().catch((cause: unknown) => {

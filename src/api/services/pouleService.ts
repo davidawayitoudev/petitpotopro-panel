@@ -19,6 +19,71 @@ class PouleService {
     }
   }
 
+  async createOrganizationTournamentPoule(
+    organizationId: string,
+    tournoiId: string,
+    data: CreatePouleDTO,
+  ): Promise<Poule> {
+    if (data.equipes.length !== 4) {
+      throw new Error('Une poule doit contenir exactement 4 équipes');
+    }
+    try {
+      const response = await pouleEndpoints.createOrganizationTournamentPoule(
+        organizationId,
+        tournoiId,
+        { name: data.name, equipes: data.equipes },
+      );
+      return response.data.data || response.data;
+    } catch (error) {
+      console.error('Erreur création poule de l’organisation:', error);
+      if (axios.isAxiosError(error)) {
+        throw new Error(error.response?.data?.message || 'Erreur lors de la création de la poule');
+      }
+      throw error;
+    }
+  }
+
+  async updateOrganizationTournamentPoule(
+    organizationId: string,
+    tournoiId: string,
+    data: UpdatePouleDTO,
+  ): Promise<Poule> {
+    if (data.equipes && data.equipes.length !== 4) {
+      throw new Error('Une poule doit contenir exactement 4 équipes');
+    }
+    try {
+      const response = await pouleEndpoints.updateOrganizationTournamentPoule(
+        organizationId,
+        tournoiId,
+        data.id,
+        data,
+      );
+      return response.data.data || response.data;
+    } catch (error) {
+      console.error('Erreur modification poule de l’organisation:', error);
+      if (axios.isAxiosError(error)) {
+        throw new Error(error.response?.data?.message || 'Erreur lors de la modification de la poule');
+      }
+      throw error;
+    }
+  }
+
+  async deleteOrganizationTournamentPoule(
+    organizationId: string,
+    tournoiId: string,
+    pouleId: string,
+  ): Promise<void> {
+    try {
+      await pouleEndpoints.deleteOrganizationTournamentPoule(organizationId, tournoiId, pouleId);
+    } catch (error) {
+      console.error('Erreur suppression poule de l’organisation:', error);
+      if (axios.isAxiosError(error)) {
+        throw new Error(error.response?.data?.message || 'Erreur lors de la suppression de la poule');
+      }
+      throw error;
+    }
+  }
+
   // Créer une poule avec FormData
   async createPoule(data: CreatePouleDTO): Promise<Poule> {
     try {

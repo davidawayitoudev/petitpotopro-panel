@@ -4,22 +4,26 @@ import {
   Plus, Edit, Trash2, Play, Clock, CheckCircle,
   Search, Grid3x3, List, ChevronLeft, ChevronRight,
   Trophy, AlertCircle, Calendar, MapPin, Activity,
-  Maximize2, Minimize2, Eye, Radio, Ticket
+  Maximize2, Minimize2, Eye, Radio, Ticket, Loader
 } from "lucide-react";
 import matchService from "@/api/services/matchService";
 import { LoadingData } from "@/components/ui/LoadingData";
 import { useMatches } from "@/hooks/useAdminQueries";
 import betService from "@/api/services/betService";
 import { EventType, Match, MatchDisplay, MatchState } from "@/data/models/Match";
-import { CreateBetDTO, getCategoryLabel } from "@/data/models/Bet";
+import { CreateBetDTO, getCategoryLabel, getOrderedBetOdds } from "@/data/models/Bet";
 import MatchForm from "./components/matchs/MatchForm";
 import DeleteMatchModal from "./components/matchs/DeleteMatchModal";
 import BetFormModal from "./components/bets/BetForm.tsx";
+import ViewMatchDialog from "./components/matchs/ViewMatchDialog";
 import LiveMatchControl from "./components/matchs/LiveMatchControl";
 import { useAdminToast } from "@/components/ui/AdminToast";
 import { useWebSocket } from "@/contexts/WebSocketContext.tsx";
-import { useParams } from "react-router-dom";
 import { useTournament } from "@/contexts/TournamentContext";
+import { useGenerateTournamentMatches } from "@/hooks/useGroups";
+import { useAdminAuth } from "@/contexts/AdminAuthContext";
+import { can } from "@/auth/permissions";
+import { StatCard, StatsGrid } from "@/components/admin/StatCard";
 
 const statusConfig = {
   [MatchState.EN_COURS]: {
@@ -44,16 +48,31 @@ const statusConfig = {
 
 const EMPTY_MATCHES: MatchDisplay[] = [];
 
-const AdminMatches = () => {
-  const { tournoiId: paramTournoiId } = useParams<{ tournoiId: string }>();
-  const { activeTournoi } = useTournament();
-  const effectiveTournoiId = paramTournoiId || activeTournoi?.id;
+const getMatchBetSummaries = (match: MatchDisplay) =>
+  (match.bets ?? match.availableBets ?? []).map((bet) => {
+    return {
+      id: bet.id,
+      category: getCategoryLabel(bet.category),
+      isActive: bet.isActive,
+      odds: getOrderedBetOdds(bet.category, bet.odds),
+    };
+  });
 
-  const { data: matchesData = EMPTY_MATCHES, isLoading, isError, error, refetch } = useMatches(effectiveTournoiId);
+const AdminMatches = () => {
+  const { activeTournoi, activeOrganization } = useTournament();
+  const { role } = useAdminAuth();
+  const effectiveTournoiId = activeTournoi?.id;
+  const effectiveOrganizationId = activeTournoi?.id === effectiveTournoiId
+    ? activeTournoi.organizationId || activeTournoi.organization?.id || activeOrganization?.id
+    : activeOrganization?.id;
+
+  const { data: matchesData = EMPTY_MATCHES, isLoading, isError, error, refetch } =
+    useMatches(effectiveTournoiId, effectiveOrganizationId);
   const [matches, setMatches] = useState<MatchDisplay[]>(matchesData);
   const [filteredMatches, setFilteredMatches] = useState<MatchDisplay[]>([]);
   
   const toast = useAdminToast(); // ✅ Utilisation de useAdminToast
+  const generateMatches = useGenerateTournamentMatches();
   const { isConnected, matchesById, subscribeMatch, subscribeTournament, startMatch } = useWebSocket();
   const [liveMatchId, setLiveMatchId] = useState<string | null>(null);
   const [showLiveControl, setShowLiveControl] = useState(false);
@@ -67,6 +86,7 @@ const AdminMatches = () => {
   const [showForm, setShowForm] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [selectedMatch, setSelectedMatch] = useState<MatchDisplay | null>(null);
+  const [matchToView, setMatchToView] = useState<MatchDisplay | null>(null);
   const [formTitle, setFormTitle] = useState("");
 
   // Modal de création de bet
@@ -148,6 +168,10 @@ const AdminMatches = () => {
 
   const handleBetSubmit = async (bets: CreateBetDTO[]) => {
     if (!betTargetMatch || bets.length === 0) return;
+    if (role !== "SUPER_ADMIN" && (!effectiveOrganizationId || !effectiveTournoiId)) {
+      toast.error('Impossible de déterminer l’organisation et le tournoi du match.');
+      return;
+    }
 
     const results = {
       success: [] as string[],
@@ -159,7 +183,17 @@ const AdminMatches = () => {
       // Créer chaque bet individuellement
       for (const bet of bets) {
         try {
-          await betService.createBet(bet);
+          if (role === "SUPER_ADMIN") {
+            await betService.createBet(bet, betTargetMatch as unknown as Match);
+          } else {
+            await betService.createOrganizationMatchBet(
+              effectiveOrganizationId!,
+              effectiveTournoiId!,
+              betTargetMatch.id,
+              bet,
+              betTargetMatch as unknown as Match,
+            );
+          }
           results.success.push(getCategoryLabel(bet.category));
         } catch (error: any) {
           // Vérifier si c'est une erreur de conflit (bet déjà existant)
@@ -201,6 +235,16 @@ const AdminMatches = () => {
 
   const loadMatches = () => refetch();
 
+  const handleGenerateMatches = async () => {
+    if (!effectiveTournoiId) return;
+    try {
+      await generateMatches.mutateAsync(effectiveTournoiId);
+      toast.success('Le calendrier des matchs a été généré ou existait déjà.');
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : 'Impossible de générer le calendrier des matchs.');
+    }
+  };
+
   const filterMatches = () => {
     let filtered = [...matches];
     
@@ -241,6 +285,8 @@ const AdminMatches = () => {
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage
   );
+  const expandedMatchData = matches.find((match) => match.id === expandedMatch);
+  const expandedMatchBets = expandedMatchData ? getMatchBetSummaries(expandedMatchData) : [];
   const totalPages = Math.ceil(filteredMatches.length / itemsPerPage);
   const toggleExpand = (id: string) => setExpandedMatch(expandedMatch === id ? null : id);
 
@@ -263,11 +309,22 @@ const AdminMatches = () => {
 
   const handleFormSubmit = async (data: any) => {
     try {
+      if (!effectiveOrganizationId || !effectiveTournoiId) {
+        throw new Error('Impossible de déterminer l’organisation et le tournoi de ce match.');
+      }
       if (selectedMatch) {
-        await matchService.updateMatch(data);
+        await matchService.updateOrganizationTournamentMatch(
+          effectiveOrganizationId,
+          effectiveTournoiId,
+          data,
+        );
         toast.success('Match modifié avec succès');
       } else {
-        await matchService.createMatch(data);
+        await matchService.createOrganizationTournamentMatch(
+          effectiveOrganizationId,
+          effectiveTournoiId,
+          data,
+        );
         toast.success('Match créé avec succès');
       }
       await loadMatches();
@@ -281,7 +338,14 @@ const AdminMatches = () => {
   const handleDeleteConfirm = async () => {
     if (!selectedMatch) return;
     try {
-      await matchService.deleteMatch(selectedMatch.id);
+      if (!effectiveOrganizationId || !effectiveTournoiId) {
+        throw new Error('Impossible de déterminer l’organisation et le tournoi de ce match.');
+      }
+      await matchService.deleteOrganizationTournamentMatch(
+        effectiveOrganizationId,
+        effectiveTournoiId,
+        selectedMatch.id,
+      );
       await loadMatches();
       setShowDeleteModal(false);
       toast.success(`Match "${selectedMatch.homeName} vs ${selectedMatch.awayName}" supprimé avec succès`);
@@ -330,6 +394,11 @@ const AdminMatches = () => {
                       </div>
                       <div>
                         <p className="font-semibold text-[#1E293B]">{match.homeName} vs {match.awayName}</p>
+                        {(match.bets?.length ?? match.availableBets?.length ?? 0) > 0 && (
+                          <p className="mt-1 text-xs text-gray-500">
+                            {match.bets?.length ?? match.availableBets?.length} marché(s) associé(s)
+                          </p>
+                        )}
                       </div>
                     </div>
                   </td>
@@ -380,7 +449,7 @@ const AdminMatches = () => {
                           <Radio className="w-4 h-4" />
                         </button>
                       )}
-                      <button onClick={() => toggleExpand(match.id)} className="p-2 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-[hsl(var(--primary))] transition-colors" title="Détails">
+                      <button onClick={() => setMatchToView(match)} className="p-2 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-[hsl(var(--primary))] transition-colors" title="Voir le match">
                         <Eye className="w-4 h-4" />
                       </button>
                       <button onClick={() => handleEdit(match)} className="p-2 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-[hsl(var(--primary))] transition-colors" title="Modifier">
@@ -400,13 +469,13 @@ const AdminMatches = () => {
 
       {expandedMatch && (
         <div className="border-t border-gray-100 bg-gray-50/50 p-6">
-          {matches.find(m => m.id === expandedMatch)?.events?.length ? (
-            <div>
+          {expandedMatchData?.events?.length ? (
+            <div className="mb-5">
               <h4 className="text-sm font-semibold text-[#1E293B] mb-3 flex items-center gap-2">
                 <Activity className="w-4 h-4 text-[hsl(var(--primary))]" /> Événements du match
               </h4>
               <div className="space-y-2">
-                {matches.find(m => m.id === expandedMatch)?.events?.map((event, idx) => (
+                {expandedMatchData.events.map((event, idx) => (
                   <div key={idx} className="flex items-center gap-3 text-sm">
                     <span className="w-12 text-gray-400">{event.minute}'</span>
                     <span className={`w-2 h-2 rounded-full ${event.type === EventType.BUT ? 'bg-green-500' : 'bg-yellow-500'}`} />
@@ -415,9 +484,36 @@ const AdminMatches = () => {
                 ))}
               </div>
             </div>
-          ) : (
-            <p className="text-sm text-gray-400 text-center">Aucun événement enregistré</p>
-          )}
+          ) : null}
+          <div>
+            <h4 className="text-sm font-semibold text-[#1E293B] mb-3 flex items-center gap-2">
+              <Ticket className="w-4 h-4 text-[hsl(var(--primary))]" />
+              Marchés associés ({expandedMatchBets.length})
+            </h4>
+            {expandedMatchBets.length > 0 ? (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {expandedMatchBets.map((bet) => (
+                  <div key={bet.id} className="rounded-lg border border-gray-200 bg-white p-3">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <span className="text-sm font-medium text-gray-900">{bet.category}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-xs ${bet.isActive ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>
+                        {bet.isActive ? "Actif" : "Inactif"}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {bet.odds.map(({ key, value }) => (
+                        <span key={key} className="rounded bg-gray-50 px-2 py-1 text-xs text-gray-600">
+                          {key}: <strong>{value.toFixed(2)}</strong>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-gray-400">Aucun marché associé à ce match</p>
+            )}
+          </div>
         </div>
       )}
     </div>
@@ -429,6 +525,7 @@ const AdminMatches = () => {
       {paginatedMatches.map((match) => {
         const cfg = statusConfig[match.etat || MatchState.A_VENIR];
         const isExpanded = expandedMatch === match.id;
+        const matchBets = getMatchBetSummaries(match);
         return (
           <div key={match.id} className="bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all overflow-hidden">
             <div className="p-5 border-b border-gray-100">
@@ -439,7 +536,20 @@ const AdminMatches = () => {
                   {match.pouleName && (
                     <span className="text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">Poule {match.pouleName}</span>
                   )}
+                  {matchBets.length > 0 && (
+                    <span className="text-xs text-[hsl(var(--primary))] bg-[hsl(var(--primary))]/10 px-2 py-0.5 rounded-full">
+                      {matchBets.length} marché(s)
+                    </span>
+                  )}
                 </div>
+                <button
+                  onClick={() => setMatchToView(match)}
+                  title="Voir le match"
+                  aria-label={`Voir ${match.homeName} contre ${match.awayName}`}
+                  className="p-1.5 hover:bg-gray-100 rounded-lg text-gray-400 hover:text-[hsl(var(--primary))]"
+                >
+                  <Eye className="w-4 h-4" />
+                </button>
                 <button onClick={() => toggleExpand(match.id)} className="p-1.5 hover:bg-gray-100 rounded-lg text-gray-400 hover:text-[hsl(var(--primary))]">
                   {isExpanded ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
                 </button>
@@ -478,6 +588,34 @@ const AdminMatches = () => {
 
             {isExpanded && (
               <div className="p-5 bg-gray-50/50">
+                <div className="mb-4">
+                  <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 flex items-center gap-1">
+                    <Ticket className="w-3 h-3" /> Marchés associés ({matchBets.length})
+                  </h4>
+                  {matchBets.length > 0 ? (
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {matchBets.map((bet) => (
+                        <div key={bet.id} className="rounded-lg border border-gray-200 bg-white p-3">
+                          <div className="mb-2 flex items-center justify-between gap-2">
+                            <span className="text-xs font-medium text-gray-900">{bet.category}</span>
+                            <span className={`rounded-full px-2 py-0.5 text-[10px] ${bet.isActive ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>
+                              {bet.isActive ? "Actif" : "Inactif"}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {bet.odds.map(({ key, value }) => (
+                              <span key={key} className="rounded bg-gray-50 px-2 py-1 text-[10px] text-gray-600">
+                                {key}: <strong>{value.toFixed(2)}</strong>
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-gray-400">Aucun marché associé à ce match</p>
+                  )}
+                </div>
                 {match.events?.length ? (
                   <div className="mb-4">
                     <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 flex items-center gap-1">
@@ -564,27 +702,38 @@ const AdminMatches = () => {
           <span className="text-sm text-gray-600">{isConnected ? 'Temps réel activé' : 'Temps réel désactivé'}</span>
         </div>
 
-        <button onClick={handleCreate}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white font-medium text-sm bg-[hsl(var(--primary))] shadow-sm hover:bg-[hsl(var(--primary-hover))] hover:shadow-md transition-all">
-          <Plus className="w-4 h-4" /> Nouveau match
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {can(role, "matches:manage") && (
+            <button
+              onClick={handleGenerateMatches}
+              disabled={!effectiveTournoiId || generateMatches.isPending}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[hsl(var(--primary))]/30 text-[hsl(var(--primary))] font-medium text-sm bg-white hover:bg-gray-50 transition-all disabled:opacity-50"
+            >
+              {generateMatches.isPending
+                ? <Loader className="w-4 h-4 animate-spin" />
+                : <Calendar className="w-4 h-4" />}
+              {generateMatches.isPending ? "Génération..." : "Générer le calendrier"}
+            </button>
+          )}
+          <button onClick={handleCreate}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white font-medium text-sm bg-[hsl(var(--primary))] shadow-sm hover:bg-[hsl(var(--primary-hover))] hover:shadow-md transition-all">
+            <Plus className="w-4 h-4" /> Nouveau match
+          </button>
+        </div>
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
+      <StatsGrid className="lg:grid-cols-3 2xl:grid-cols-5">
         {[
-          { label: "Total matchs", val: stats.totalMatches, color: "text-[#1E293B]" },
-          { label: "À venir", val: stats.matchesAVenir, color: "text-blue-600" },
-          { label: "En cours", val: stats.matchesEnCours, color: "text-green-600" },
-          { label: "Terminés", val: stats.matchesTermines, color: "text-gray-600" },
-          { label: "Total buts", val: stats.totalButs, color: "text-[hsl(var(--primary))]" },
+          { label: "Total matchs", val: stats.totalMatches, icon: <Trophy className="h-5 w-5" /> },
+          { label: "À venir", val: stats.matchesAVenir, icon: <Clock className="h-5 w-5" /> },
+          { label: "En cours", val: stats.matchesEnCours, icon: <Play className="h-5 w-5" /> },
+          { label: "Terminés", val: stats.matchesTermines, icon: <CheckCircle className="h-5 w-5" /> },
+          { label: "Total buts", val: stats.totalButs, icon: <Activity className="h-5 w-5" /> },
         ].map(s => (
-          <div key={s.label} className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
-            <p className="text-sm text-gray-500 mb-1">{s.label}</p>
-            <p className={`text-2xl font-bold ${s.color}`}>{s.val}</p>
-          </div>
+          <StatCard key={s.label} label={s.label} value={s.val} icon={s.icon} />
         ))}
-      </div>
+      </StatsGrid>
 
       {/* Filtres */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
@@ -672,6 +821,7 @@ const AdminMatches = () => {
       <MatchForm 
         isOpen={showForm} 
         tournoiId={effectiveTournoiId}
+        organizationId={effectiveOrganizationId}
         onClose={() => setShowForm(false)} 
         onSubmit={handleFormSubmit} 
         initialData={selectedMatch} 
@@ -684,6 +834,14 @@ const AdminMatches = () => {
         onConfirm={handleDeleteConfirm}
         matchInfo={`${selectedMatch?.homeName} vs ${selectedMatch?.awayName}`} 
       />
+
+      {matchToView && (
+        <ViewMatchDialog
+          isOpen
+          match={matchToView}
+          onClose={() => setMatchToView(null)}
+        />
+      )}
 
       {/* BetFormModal */}
       {showBetModal && betTargetMatch && (
